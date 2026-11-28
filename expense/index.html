@@ -1085,8 +1085,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     ear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 20c-.3 0-.6-.1-.8-.2-.7-.4-1.2-.9-1.7-2.4-.5-1.6-1.5-2.4-2.4-3.1-.8-.6-1.6-1.3-2.3-2.5-.5-.9-.8-1.9-.8-2.8 0-2.8 2.2-5 5-5s5 2.2 5 5h2c0-3.9-3.1-7-7-7S7 4.1 7 8c0 1.3.4 2.6 1 3.8.9 1.6 1.9 2.4 2.8 3.1.8.6 1.4 1.1 1.7 2.1.6 1.8 1.4 2.8 2.7 3.5.6.3 1.2.5 1.8.5 2.2 0 4-1.8 4-4h-2c0 1.1-.9 2-2 2zM7.6 2.1 6.2.7A10 10 0 0 0 3 8a10 10 0 0 0 3.2 7.3l1.4-1.4A8 8 0 0 1 5 8c0-2.3 1-4.4 2.6-5.9zM11.5 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0z"/></svg>'
   };
   var CT0 = { video: 'Video', camOn: '{0} turned on the camera', calling: 'Calling…', ringing: 'Ringing…', connecting: 'Connecting…', reconnecting: 'Reconnecting…', inVoice: 'Incoming voice call', inVideo: 'Incoming video call',
-    picked: 'Answered — connecting…', accept: 'Accept', decline: 'Decline', end: 'End', mute: 'Mute', unmute: 'Unmute', cam: 'Camera', flip: 'Flip', ear: 'Ear', earHint: 'Tap twice to light the screen', ended: 'Call ended', declined: 'Declined', busy: 'Busy',
-    noanswer: 'No answer', speaker: 'Speaker', failed: 'The call could not connect', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
+    picked: 'Answered on their iPhone — connecting when they open the app…', accept: 'Accept', decline: 'Decline', end: 'End', mute: 'Mute', unmute: 'Unmute', cam: 'Camera', flip: 'Flip', ear: 'Ear', earHint: 'Tap twice to light the screen', ended: 'Call ended', declined: 'Declined', busy: 'Busy',
+    noanswer: 'No answer', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
   function ct(k, a) { var t = (CV && CV.txt && CV.txt[k]) || CT0[k] || k; return a === undefined ? t : String(t).replace('{0}', a); }
   function cvSend(m) {
     try { if (CV && CV.src) { CV.src.postMessage(m, CV.org); return; } } catch (e) {}
@@ -1475,13 +1475,22 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         if (NAT.on && c.natOn) setTimeout(function () { if (CV === c) natSend({ t: 'call', st: 'live', video: !!c.video }); }, 250);
       }
     };
+    /* 2.1.1: the two phones could not reach each other. Without the call relay (TURN) that is what happens between most
+       mobile networks: say so (the Admin can set it up), instead of only "could not connect" */
+    var noRelay = !servers.some(function (sv) { return [].concat(sv.urls || []).some(function (u) { return /^turns?:/.test(String(u)); }); });
+    var failMsg = function () { return noRelay ? ct('failedRelay') : ct('failed'); };
     p.pc.onconnectionstatechange = function () {
       if (CV !== c || c.peers[id] !== p) return;
       var s = p.pc.connectionState;
+      if (s !== 'connecting') { clearTimeout(p.connT); p.connT = 0; }
       if (s === 'connected') { p.connected = true; cvVoiceFirst(p); cvLive(); cvPeerUi(); }
+      else if (s === 'connecting' && !c.group && !p.connT) {
+        /* both phones answered and look for a way to each other: not found within 25 s, it will not come */
+        p.connT = setTimeout(function () { if (CV === c && c.peers[id] === p && !p.connected && p.pc.connectionState === 'connecting') { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); } }, 25000);
+      }
       else if (s === 'disconnected') { if (!c.group) cvStatus(ct('reconnecting')); p.connected = false; cvPeerUi(); }
       else if (s === 'failed') {
-        if (!c.group) { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(ct('failed')); }
+        if (!c.group) { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); }
         else { cvSend({ type: 'tem-call-peer-fail', peer: id }); cvPeerGone(id); }
       }
     };
