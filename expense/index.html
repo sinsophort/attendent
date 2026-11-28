@@ -86,8 +86,11 @@
   #callView.has-remote .cv-top { margin-top: 0; } #callView.has-remote .cv-av { display: none; }
   .cv-av { width: 112px; height: 112px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center; font-size: 40px; font-weight: 800; overflow: hidden;
     box-shadow: 0 0 0 8px rgba(255, 255, 255, .06), 0 18px 40px rgba(0, 0, 0, .4); }
-  #callView:not(.live) .cv-av { animation: cvPulse 1.8s ease-in-out infinite; }
-  @keyframes cvPulse { 50% { box-shadow: 0 0 0 20px rgba(255, 255, 255, .08), 0 18px 40px rgba(0, 0, 0, .4); } }
+  /* 2.1.3: the ringing photo pulses by its size only (no shadow drawn again every frame); over the camera of a video
+     call it stays still: the shadow pulse over the full-screen camera made the picture stutter until the answer */
+  #callView:not(.live) .cv-av { animation: cvPulse 1.8s ease-in-out infinite; will-change: transform; }
+  #callView.video .cv-av, #callView.video .cv-avw::before, #callView.video .cv-avw::after { animation: none !important; will-change: auto; }
+  @keyframes cvPulse { 50% { transform: scale(1.06); } }
   .cv-av img { width: 100%; height: 100%; object-fit: cover; }
   #cvName { font-size: 26px; margin: 0 0 6px; font-weight: 700; }
   #cvSt { opacity: .88; font-size: 15px; margin: 0; min-height: 20px; }
@@ -1276,7 +1279,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (CV.ringApp) return;
     /* 1.1.39: inside our Android app the "calling…" tone comes from the app on the call's own sound line: the earpiece for a
        voice call (it was the loudspeaker), the loudspeaker for a video call */
-    if (kind === 'out' && NAT.on && NAT.tone) { CV.natTone = true; natSend({ t: 'tone', kind: 'out' }); return; }
+    /* 2.1.3: not for a video call (it rings on the loudspeaker anyway): the iPhone app changes the call's sound to play it,
+       and doing that while the camera runs made the picture stutter until the other person answered */
+    if (kind === 'out' && NAT.on && NAT.tone && !(CV.video && NAT.platform === 'ios')) { CV.natTone = true; natSend({ t: 'tone', kind: 'out' }); return; }
     try {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       var ac = CV.ac || (CV.ac = new AC());
