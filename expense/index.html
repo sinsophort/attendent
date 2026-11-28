@@ -250,8 +250,8 @@
 
 <div id="setup" class="layer hidden"><form class="box" id="setupForm" novalidate>
   <img class="logo" src="icon-192.png" alt="">
-  <h1>Connect the app</h1><p>Paste the Web App link (it starts with https://script.google.com/macros/s/ ... /exec)</p>
-  <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+  <h1>Connect the app</h1><p>Paste the app link (it starts with https:// and ends with /exec)</p>
+  <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://trip-app.your-name.workers.dev/exec">
   <div class="err" id="err"></div>
   <button class="btn" type="submit">Save and open</button>
 </form></div>
@@ -313,9 +313,14 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var $ = function (id) { return document.getElementById(id); };
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
-  function valid(u) { return /^https:\/\/script\.google\.com\/(a\/macros\/[^\/\s]+|macros)\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(String(u || '').trim()); }
+  /* 1.1.52: the app's own server on Cloudflare (https://….workers.dev/exec or your own domain), or the old Google one */
+  function valid(u) { u = String(u || '').trim(); return /^https:\/\/script\.google\.com\/(a\/macros\/[^\/\s]+|macros)\/s\/[A-Za-z0-9_-]+\/exec\/?$/.test(u) || /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(:\d+)?(\/[A-Za-z0-9._~-]+)*\/exec\/?$/i.test(u); }
   function saved() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function appUrl() { return valid(APP_URL) ? APP_URL.trim() : (valid(saved()) ? saved() : ''); }
+  /* the app said it moved to a new address: that one wins (until config.js names the same one) */
+  function moved() { try { return localStorage.getItem('tem_launcher_moved') || ''; } catch (e) { return ''; } }
+  function appUrl() { var m = moved(); if (valid(m)) return m; return valid(APP_URL) ? APP_URL.trim() : (valid(saved()) ? saved() : ''); }
+  function appOrigin() { try { return new URL(appUrl()).origin; } catch (e) { return ''; } }
+  window.__temMoved = function (u) { if (!valid(u) || u === appUrl()) return; try { localStorage.setItem('tem_launcher_moved', u); } catch (e) {} frame.src = 'about:blank'; setTimeout(open, 50); };
   function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
   function open() {
     var u = appUrl();
@@ -332,7 +337,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       slowTimer = setTimeout(function () {
         $('opening').classList.add('hidden'); $('patience').classList.add('hidden');
         $('slowWhy').textContent = navigator.onLine === false ? 'No internet connection.' :
-          'If this keeps happening, the admin should check Settings → Phone app → "Allow embedding in the PWA Launcher" and deploy a new version.';
+          'If this keeps happening, ask the admin to check the app link.';
         $('slow').classList.remove('hidden');
       }, 75000);
     }, 12000);
@@ -350,8 +355,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   $('setupForm').onsubmit = function (e) {
     e.preventDefault();
     var u = $('url').value.trim();
-    if (!valid(u)) { $('err').textContent = 'Invalid link — it must start with https://script.google.com/ and end with /exec'; return; }
-    try { localStorage.setItem(KEY, u); } catch (er) {}
+    if (!valid(u)) { $('err').textContent = 'Invalid link — it must start with https:// and end with /exec'; return; }
+    try { localStorage.setItem(KEY, u); localStorage.removeItem('tem_launcher_moved'); } catch (er) {}
     APP_URL = u; $('err').textContent = ''; open();
   };
   /* offline / online */
@@ -655,7 +660,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
-  function okOrigin(o) { return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(o) || o === 'https://script.google.com'; }
+  function okOrigin(o) { return /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(o) || o === 'https://script.google.com' || (!!o && o === appOrigin()); }
   /* 1.1.46: the app opened a chat / an alert / an expense / a request: its notifications leave the phone's list
      (the alerts of this website, and the phone app's own). '*' = all but chats and calls, 'chat:*' = all chats */
   function ntfMatch(g, want) {
@@ -688,6 +693,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (!okOrigin(e.origin) || !e.data || typeof e.data !== 'object') return;
     if (e.source && e.data.type !== 'tem-go') { APPWIN = e.source; APPORIGIN = e.origin; if (PENDING_GO && e.data.type === 'tem-ready') sendGo(PENDING_GO, PENDING_MSG); }
     if (e.data.type === 'tem-ready') { hideSplash(); natToApp(); barSync(); insetTell(true); }
+    /* 1.1.52: the old server says the app moved: open the new address from now on */
+    if (e.data.type === 'tem-moved') { window.__temMoved(String(e.data.url || '')); return; }
     /* 1.1.42: the app's colours (for the strip under the clock), and asks for the phone app */
     if (e.data.type === 'tem-theme') {
       THEME.dark = !!e.data.dark;
