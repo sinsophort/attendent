@@ -1,0 +1,1703 @@
+/* GO/7 Bank v4 — client app (vanilla JS, no build step)
+ * Security notes:
+ *  - every dynamic value goes through html`` which HTML-escapes it
+ *  - no inline scripts / handlers (CSP script-src 'self'); events are delegated
+ *  - the server re-checks every permission; hiding a button here is only UX
+ */
+(function () {
+'use strict';
+
+const APP_VERSION = '4.0.0';
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('go7v4.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('go7v4.' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('go7v4.' + k); } catch (e) {} }
+};
+
+// ---------------------------------------------------------------------------
+// Safe templating
+// ---------------------------------------------------------------------------
+const RAW = '__raw__';
+function esc(v) {
+  return String(v === null || v === undefined ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function raw(s) { return { [RAW]: true, s: String(s) }; }
+function rv(v) {
+  if (v === null || v === undefined || v === false) return '';
+  if (Array.isArray(v)) return v.map(rv).join('');
+  if (typeof v === 'object' && v[RAW]) return v.s;
+  return esc(v);
+}
+function html(strings, ...vals) {
+  let out = '';
+  strings.forEach((s, i) => { out += s; if (i < vals.length) out += rv(vals[i]); });
+  return raw(out);
+}
+function mount(el, tpl) { if (typeof el === 'string') el = document.querySelector(el); if (el) el.innerHTML = rv(tpl); return el; }
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+
+// ---------------------------------------------------------------------------
+// i18n (ខ្មែរ ជាចម្បង)
+// ---------------------------------------------------------------------------
+let LANG = LS.get('lang', 'km');
+const T = {
+  appName: ['GO/7 Bank', 'GO/7 Bank'],
+  dashboard: ['ផ្ទាំងសង្ខេប', 'Dashboard'], banks: ['ធនាគារ', 'Banks'], approvals: ['សំណើ Approve', 'Approvals'],
+  counter: ['Counter', 'Counter'], stock: ['ស្តុកទូរស័ព្ទ', 'Phone stock'], roster: ['Roster ប្រចាំខែ', 'Monthly roster'],
+  reports: ['របាយការណ៍', 'Reports'], notifications: ['ការជូនដំណឹង', 'Notifications'], settings: ['ការកំណត់', 'Settings'],
+  logs: ['កំណត់ហេតុប្រព័ន្ធ', 'Audit logs'], myLogs: ['សកម្មភាពរបស់ខ្ញុំ', 'My activity'], more: ['ផ្សេងៗ', 'More'], home: ['ដើម', 'Home'],
+  login: ['ចូលប្រព័ន្ធ', 'Log in'], logout: ['ចាកចេញ', 'Log out'], username: ['ឈ្មោះគណនី', 'Account'], password: ['ពាក្យសម្ងាត់', 'Password'],
+  loginHint: ['ប្រើគណនីដដែលនឹងប្រព័ន្ធចាស់', 'Use the same account as the old system'],
+  search: ['ស្វែងរក ធនាគារ ឈ្មោះ លេខ IMEI…', 'Search bank, name, number, IMEI…'],
+  all: ['ទាំងអស់', 'All'], save: ['រក្សាទុក', 'Save'], cancel: ['បោះបង់', 'Cancel'], close: ['បិទ', 'Close'], next: ['បន្ទាប់', 'Next'], back: ['ថយក្រោយ', 'Back'],
+  confirm: ['បញ្ជាក់', 'Confirm'], refresh: ['ផ្ទុកឡើងវិញ', 'Refresh'], export: ['ទាញយក CSV', 'Export CSV'], loading: ['កំពុងផ្ទុក…', 'Loading…'],
+  actionPwd: ['Password បញ្ជាក់សកម្មភាព', 'Confirm with your password'], actionPwdHint: ['វាយ Password គណនីរបស់អ្នក ដើម្បីបញ្ជាក់', 'Type your account password to confirm'],
+  addBank: ['បញ្ចូលធនាគារថ្មី', 'Add new bank'], startUse: ['Start Use', 'Start Use'], stopUse: ['Stop Use', 'Stop Use'], reuse: ['Reuse', 'Reuse'],
+  payback: ['Agent Payback', 'Agent Payback'], counterRec: ['Counter ទទួល', 'Counter receive'], counterRet: ['ប្រគល់ឱ្យ Agent', 'Return to Agent'],
+  editStart: ['កែ Start Date', 'Edit start date'], editStop: ['កែ Stop Date', 'Edit stop date'], editStaffBill: ['កែ Staff & Bill', 'Edit staff & bill'],
+  approve: ['Approve', 'Approve'], reject: ['Reject', 'Reject'], pending: ['រង់ចាំ', 'Pending'], history: ['ប្រវត្តិ', 'History'],
+  bankType: ['ប្រភេទធនាគារ', 'Bank type'], bankName: ['ឈ្មោះគណនី', 'Account name'], bankNumber: ['លេខគណនី', 'Account number'],
+  agent: ['Agent', 'Agent'], prevAgent: ['Agent មុន', 'Previous agent'], phone: ['ទូរស័ព្ទ', 'Phone'], imei: ['IMEI', 'IMEI'], status: ['ស្ថានភាព', 'Status'],
+  startDate: ['Start Date', 'Start date'], stopDate: ['Stop Date', 'Stop date'], count1M: ['ថ្ងៃប្រើខែនេះ', 'Days this month'], totalUse: ['ថ្ងៃប្រើសរុប', 'Total days'],
+  shortFloat: ['Short Float (បំណុល)', 'Short float (debt)'], amtPay: ['Agent បានសង', 'Agent paid'], payCount: ['ចំនួនដងសង', 'Paybacks'], firstPay: ['ថ្ងៃសងដំបូង', 'First payback'],
+  remark: ['កំណត់ចំណាំ', 'Remark'], dateReturn: ['ថ្ងៃ Staff ប្រគល់', 'Date returned by staff'], counterStatus: ['ស្ថានភាព Counter', 'Counter status'],
+  staffInUse: ['Staff កំពុងប្រើ', 'Staff in use'], billType: ['ប្រភេទ Bill', 'Bill type'], model: ['ម៉ូដែល', 'Model'], color: ['ពណ៌', 'Color'],
+  condition: ['ស្ថានភាពទូរស័ព្ទ', 'Phone condition'], good: ['ល្អ', 'Good'], damaged: ['ខូច', 'Damaged'], damageDetail: ['ខូចត្រង់ណា', 'What is damaged'],
+  note: ['កំណត់ចំណាំ', 'Note'], amount: ['ចំនួនទឹកប្រាក់ (VND)', 'Amount (VND)'], hiddenCol: ['🔒 លាក់', '🔒 Hidden'],
+  photoPhone: ['រូបទូរស័ព្ទ', 'Phone photo'], photoImei: ['រូប IMEI', 'IMEI photo'], photoReceiver: ['រូបអ្នកទទួល', 'Receiver photo'], photoSign: ['ក្រដាសហត្ថលេខា', 'Signed paper'],
+  photoCounterPhone: ['រូបទូរស័ព្ទ (Counter)', 'Phone (counter)'], photoCounterImei: ['រូប IMEI (Counter)', 'IMEI (counter)'],
+  tapToShoot: ['ចុចដើម្បីថត / ជ្រើសរូប', 'Tap to take / choose'],
+  noData: ['មិនទាន់មានទិន្នន័យ', 'Nothing here yet'], offline: ['គ្មានអ៊ីនធឺណិត — កំពុងរង់ចាំភ្ជាប់ឡើងវិញ', 'Offline — waiting for connection'],
+  synced: ['បានធ្វើបច្ចុប្បន្នភាព', 'Synced'], theme: ['ពន្លឺ / ងងឹត', 'Light / dark'],
+  enableNotif: ['បើកការជូនដំណឹងលើឧបករណ៍', 'Enable device notifications'], markAllRead: ['សម្គាល់ថាបានអានទាំងអស់', 'Mark all as read'],
+  installApp: ['ដំឡើងជា App', 'Install app'], changePwd: ['ប្តូរ Password', 'Change password'], oldPwd: ['Password បច្ចុប្បន្ន', 'Current password'],
+  newPwd: ['Password ថ្មី', 'New password'], confirmPwd: ['វាយ Password ថ្មីម្តងទៀត', 'Repeat new password'], pwdRule: ['យ៉ាងហោច 6 តួ មានទាំងអក្សរ និងលេខ', 'At least 6 characters with letters and numbers'],
+  mustChange: ['សូមកំណត់ Password ផ្ទាល់ខ្លួន មុនចូលប្រើ', 'Please set your own password before continuing'],
+  telegram: ['Telegram', 'Telegram'], link: ['ភ្ជាប់', 'Link'], unlink: ['ផ្តាច់', 'Unlink'], users: ['គណនីអ្នកប្រើ', 'User accounts'], rolePerms: ['សិទ្ធិតាម Role', 'Role permissions'],
+  agents: ['ប្រភេទ Agent', 'Agent types'], rate: ['អត្រាប្តូរប្រាក់', 'Exchange rate'], profile: ['គណនីរបស់ខ្ញុំ', 'My account'],
+  bigBill: ['💎 Big Bill', '💎 Big Bill'], smallBill: ['🪙 Small Bill', '🪙 Small Bill'],
+  legacy: ['ពីប្រព័ន្ធចាស់', 'From old system'], requestedBy: ['ស្នើដោយ', 'Requested by'], decidedBy: ['សម្រេចដោយ', 'Decided by'],
+  chooseAgent: ['ជ្រើស Agent ដើម្បី Approve', 'Choose an agent to approve'], waitingCounter: ['រង់ចាំមក Counter', 'Waiting at counter'],
+  holding: ['Counter កំពុងរក្សា', 'Held at counter'], returnedLog: ['ប្រវត្តិ Counter', 'Counter history'],
+  newPhone: ['ទូរស័ព្ទថ្មី', 'New phone'], sparePhone: ['ទូរស័ព្ទពីស្តុក', 'Phone from stock'], samePhone: ['ទូរស័ព្ទដដែល', 'Same phone'],
+  offset: ['កាត់កងស្តុកចាស់ (Offset)', 'Offset old stock'], none: ['គ្មាន', 'None'], autoOffset: ['ស្វ័យប្រវត្តិពេល Approve', 'Automatically on approval'],
+  addPhone: ['បញ្ចូលទូរស័ព្ទក្នុងស្តុក', 'Add phone to stock'], owner: ['ម្ចាស់ស្តុក', 'Stock owner'], stockStatus: ['ស្ថានភាពស្តុក', 'Stock status'],
+  markDamaged: ['កំណត់ថាខូច', 'Mark damaged'], restore: ['ស្តារ / Available', 'Restore / Available'], toStaff: ['ទៅស្តុកដៃ Staff', 'Move to staff stock'],
+  returnAgent: ['ប្រគល់ឱ្យ Agent', 'Return to agent'], offsetPhone: ['Offset', 'Offset'],
+  month: ['ខែ', 'Month'], today: ['ថ្ងៃនេះ', 'Today'],
+  photos: ['រូបថត', 'Photos'], timeline: ['ដំណើរការ', 'Timeline'], details: ['ព័ត៌មានលម្អិត', 'Details'], paybacks: ['ប្រវត្តិការសង', 'Payback history'],
+  cycles: ['ជុំប្រើប្រាស់ (Reuse)', 'Usage cycles (reuse)'],
+  apiSetup: ['ភ្ជាប់ទៅ Server v4', 'Connect to the v4 server'], apiUrl: ['Link Web App (…/exec)', 'Web app link (…/exec)'],
+  apiHint: ['ចម្លងពី Apps Script → Deploy → Web app URL', 'Copy it from Apps Script → Deploy → Web app URL'],
+  sessionExpired: ['Session ផុតកំណត់ សូម Login ម្តងទៀត', 'Session expired, please log in again']
+};
+function t(k) { const v = T[k]; return v ? (LANG === 'en' ? v[1] : v[0]) : k; }
+function msg(m) { if (!m) return ''; if (typeof m === 'string') return m; return LANG === 'en' ? (m.en || m.km) : (m.km || m.en); }
+function L(km, en) { return LANG === 'en' ? en : km; }
+
+const STATUS_KM = {
+  'Pending': ['រង់ចាំ Approve', 'Pending approval'], 'Approved': ['បាន Approve', 'Approved'], 'Pending Start': ['រង់ចាំ Start', 'Pending start'],
+  'In Use': ['កំពុងប្រើ', 'In use'], 'Stopped': ['បានឈប់', 'Stopped'], 'Rejected': ['បានបដិសេធ', 'Rejected'],
+  'Available': ['នៅដៃ Staff', 'At staff'], 'Returned to Agent': ['ប្រគល់ Agent', 'Returned to agent'], 'Damaged': ['ខូច', 'Damaged'], 'Offset': ['Offset', 'Offset'],
+  'Pending Counter': ['រង់ចាំ Counter', 'Pending counter'], 'Counter Received': ['Counter បានទទួល', 'Counter received'], 'Phone Reused': ['ទូរស័ព្ទ Reuse', 'Phone reused'], '-': ['-', '-']
+};
+function stLabel(s) { const v = STATUS_KM[s]; return v ? (LANG === 'en' ? v[1] : v[0]) : s; }
+function stBadge(s) { if (s === null || s === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return html`<span class="badge st-${String(s).replace(/\s+/g, '')}">${stLabel(s)}</span>`; }
+function billBadge(b) { if (b === null) return html`<span class="lock">${t('hiddenCol')}</span>`; return b === 'Small Bill' ? html`<span class="badge bill-small">🪙 Small</span>` : html`<span class="badge bill-big">💎 Big</span>`; }
+function hv(v, fmt) { if (v === null || v === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return fmt ? fmt(v) : (v === '' ? '-' : v); }
+function vnd(n) { return Number(n || 0).toLocaleString('en-US') + ' ₫'; }
+function usd(n) { const r = (S.data && S.data.settings.exchangeRate) || 25400; return '$' + (Number(n || 0) / r).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+function initials(s) { return String(s || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'; }
+const BANK_COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#dc2626', '#4f46e5', '#0d9488', '#ca8a04'];
+function bankColor(type) { let h = 0; String(type || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return BANK_COLORS[h % BANK_COLORS.length]; }
+function todayYmd() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function timeAgo(ms) {
+  if (!ms) return '';
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return L('ទើបតែ', 'just now');
+  const m = Math.round(s / 60); if (m < 60) return L(m + ' នាទីមុន', m + ' min ago');
+  const h = Math.round(m / 60); if (h < 24) return L(h + ' ម៉ោងមុន', h + ' h ago');
+  const d = Math.round(h / 24); return L(d + ' ថ្ងៃមុន', d + ' d ago');
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+const S = {
+  api: (window.GO7_V4_API || LS.get('api', '') || '').trim(),
+  token: LS.get('token', ''),
+  profile: LS.get('profile', null),
+  data: null,
+  loading: false,
+  lastSync: 0,
+  online: navigator.onLine,
+  notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {} },
+  ui: { bankFilter: 'all', bankQuery: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '' },
+  photoCache: {}
+};
+function can(btn) { return !!(S.data && S.data.perms && S.data.perms.btns[btn]); }
+function canAny(list) { return list.some(can); }
+function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
+
+// ---------------------------------------------------------------------------
+// API
+// ---------------------------------------------------------------------------
+class ApiError extends Error { constructor(res) { super(msg(res.message) || res.code || 'Error'); this.code = res.code; this.res = res; } }
+async function api(action, data, opts) {
+  const o = opts || {};
+  if (!S.api) throw new ApiError({ code: 'NO_API', message: { km: 'មិនទាន់កំណត់ Link Server', en: 'Server link not set' } });
+  const body = JSON.stringify({ action, token: S.token, data: data || {}, meta: { ua: navigator.userAgent.slice(0, 160), v: APP_VERSION } });
+  let res;
+  try {
+    const r = await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow', credentials: 'omit', cache: 'no-store' });
+    const txt = await r.text();
+    try { res = JSON.parse(txt); } catch (e) { throw new ApiError({ code: 'BAD_RESPONSE', message: { km: 'Server ឆ្លើយតបមិនត្រឹមត្រូវ (ពិនិត្យ Link Web App)', en: 'Unexpected server response (check the web app link)' } }); }
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError({ code: 'NETWORK', message: { km: 'មិនអាចភ្ជាប់ទៅ Server បាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot reach the server, check your connection' } });
+  }
+  if (!res.ok) {
+    if ((res.code === 'AUTH') && !o.silentAuth) { onSessionLost(msg(res.message)); }
+    if (res.code === 'MUST_CHANGE_PASSWORD') { S.profile = Object.assign({}, S.profile, { mustChange: true }); render(); }
+    throw new ApiError(res);
+  }
+  return res;
+}
+function onSessionLost(text) {
+  S.token = ''; LS.del('token'); S.data = null;
+  stopPolling();
+  closeAllModals();
+  render();
+  toast(text || t('sessionExpired'), 'warn');
+}
+
+// ---------------------------------------------------------------------------
+// Toasts & modals
+// ---------------------------------------------------------------------------
+function toast(text, kind, title, onClick) {
+  const root = $('#toast-root');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.innerHTML = rv(html`<div>${kind === 'ok' ? '✅' : kind === 'bad' ? '⛔' : kind === 'warn' ? '⚠️' : '🔔'}</div><div class="grow">${title ? html`<div class="ti">${title}</div>` : ''}<div>${text}</div></div>`);
+  el.addEventListener('click', () => { el.remove(); if (onClick) onClick(); });
+  root.appendChild(el);
+  setTimeout(() => el.remove(), kind === 'bad' ? 7000 : 4500);
+}
+let modalStack = [];
+function openModal(opts) {
+  const root = $('#modal-root');
+  const ov = document.createElement('div');
+  ov.className = 'overlay';
+  ov.innerHTML = rv(html`<div class="modal ${opts.size || ''}" role="dialog" aria-modal="true">
+    <div class="modal-h"><h3>${opts.title}</h3><button class="icon-btn" data-close aria-label="${t('close')}">✕</button></div>
+    <div class="modal-b"></div>
+    <div class="modal-f"></div></div>`);
+  root.appendChild(ov);
+  const m = { el: ov, body: $('.modal-b', ov), foot: $('.modal-f', ov), close: () => closeModal(m), opts: opts };
+  ov.addEventListener('click', (e) => {
+    if (e.target === ov && !opts.sticky) m.close();
+    if (e.target.closest('[data-close]')) m.close();
+  });
+  modalStack.push(m);
+  document.body.style.overflow = 'hidden';
+  if (opts.render) opts.render(m);
+  return m;
+}
+function closeModal(m) {
+  if (!m || !m.el.parentNode) return;
+  m.el.remove();
+  modalStack = modalStack.filter(x => x !== m);
+  if (!modalStack.length) document.body.style.overflow = '';
+  if (m.opts.onClose) m.opts.onClose();
+}
+function closeAllModals() { modalStack.slice().forEach(closeModal); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalStack.length) closeModal(modalStack[modalStack.length - 1]); });
+
+function busy(btn, on) {
+  if (!btn) return;
+  if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span>'; }
+  else { btn.disabled = false; if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
+}
+
+// Password field markup
+function pwdField(id, label, opts) {
+  const o = opts || {};
+  return html`<div class="field"><label for="${id}" class="${o.req === false ? '' : 'req'}">${label}</label>
+    <div class="pwd-wrap"><input class="input" type="password" id="${id}" autocomplete="${o.ac || 'current-password'}" ${o.autofocus ? raw('autofocus') : ''} />
+    <button type="button" class="eye" data-act="togglePwd" data-for="${id}" aria-label="show">👁️</button></div>
+    ${o.hint ? html`<div class="hint">${o.hint}</div>` : ''}</div>`;
+}
+function actionPwdField() { return pwdField('f_actionPwd', '🔐 ' + t('actionPwd'), { hint: t('actionPwdHint') }); }
+function val(id, root) { const el = (root || document).querySelector('#' + id); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; }
+
+// Generic "submit with password" footer
+function submitFoot(m, label, kind, onSubmit) {
+  mount(m.foot, html`<button class="btn ghost" data-close>${t('cancel')}</button><button class="btn ${kind || ''}" data-submit>${label}</button>`);
+  const btn = $('[data-submit]', m.foot);
+  btn.addEventListener('click', async () => {
+    busy(btn, true);
+    try { await onSubmit(btn); } catch (e) { toast(e.message, 'bad'); } finally { if (btn.isConnected) busy(btn, false); }
+  });
+  const pwd = $('#f_actionPwd', m.body);
+  if (pwd) pwd.addEventListener('keydown', (e) => { if (e.key === 'Enter') btn.click(); });
+}
+
+// Bank summary pill used inside modals
+function bankPill(b) {
+  return html`<div class="bank-pill"><div class="item-logo" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(b.bankType)}">${String(b.bankType).slice(0, 4)}</div>
+    <div class="grow"><div class="b">${b.bankName}</div><div class="small muted mono">${b.bankNumber} • ${b.recordId}</div></div>${stBadge(b.status)}</div>`;
+}
+
+// ---------------------------------------------------------------------------
+// Photos: compress before upload, lazy-load private Drive photos through API
+// ---------------------------------------------------------------------------
+function compressImage(file, maxSide, quality) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) return reject(new Error(L('សូមជ្រើសរូបភាព', 'Please choose an image')));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = maxSide || 1600;
+      let w = img.naturalWidth, h = img.naturalHeight;
+      if (Math.max(w, h) > max) { const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', quality || 0.8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(L('មិនអាចអានរូបបាន', 'Cannot read this image'))); };
+    img.src = url;
+  });
+}
+const PHOTO_LABEL = { addPhone: 'photoPhone', addImei: 'photoImei', counterPhone: 'photoCounterPhone', counterImei: 'photoCounterImei', receiver: 'photoReceiver', signature: 'photoSign' };
+function photoGrid(list) {
+  if (!list || !list.length) return html`<div class="muted small">${L('គ្មានរូប ឬគ្មានសិទ្ធិមើល', 'No photos, or no permission to view')}</div>`;
+  return html`<div class="photos">${list.map(p => html`<button class="ph" data-act="viewPhoto" data-url="${p.url}" data-cap="${t(PHOTO_LABEL[p.k] || 'photos')}"><div class="ph-load" data-photo="${p.url}">⏳</div><div class="cap">${t(PHOTO_LABEL[p.k] || 'photos')}</div></button>`)}</div>`;
+}
+const photoQueue = [];
+let photoActive = 0;
+function hydratePhotos(root) {
+  $$('[data-photo]', root).forEach(el => {
+    const url = el.getAttribute('data-photo');
+    if (S.photoCache[url]) { el.outerHTML = `<img alt="" src="${esc(S.photoCache[url])}">`; return; }
+    photoQueue.push({ el, url });
+  });
+  pumpPhotos();
+}
+function pumpPhotos() {
+  while (photoActive < 3 && photoQueue.length) {
+    const job = photoQueue.shift();
+    if (!job.el.isConnected) continue;
+    photoActive++;
+    api('photo', { url: job.url }, { silentAuth: true }).then(r => {
+      S.photoCache[job.url] = r.dataUri;
+      if (job.el.isConnected) job.el.outerHTML = `<img alt="" src="${esc(r.dataUri)}">`;
+    }).catch(e => { if (job.el.isConnected) job.el.textContent = '⚠️ ' + e.message; })
+      .finally(() => { photoActive--; pumpPhotos(); });
+  }
+}
+function viewPhoto(url, cap) {
+  const lb = document.createElement('div');
+  lb.className = 'lightbox';
+  lb.innerHTML = rv(html`<button class="icon-btn close" aria-label="close">✕</button><div><div data-ph>${S.photoCache[url] ? html`<img alt="" src="${S.photoCache[url]}">` : html`<div class="spinner"></div>`}</div><div class="cap">${cap}</div></div>`);
+  lb.addEventListener('click', (e) => { if (e.target === lb || e.target.closest('.close')) lb.remove(); });
+  document.body.appendChild(lb);
+  if (!S.photoCache[url]) api('photo', { url }).then(r => { S.photoCache[url] = r.dataUri; const box = $('[data-ph]', lb); if (box) box.innerHTML = `<img alt="" src="${esc(r.dataUri)}">`; }).catch(e => { const box = $('[data-ph]', lb); if (box) box.textContent = e.message; });
+}
+
+// Photo input slot (camera)
+function photoSlot(key, labelKey, required) {
+  return html`<label class="pslot" data-slot="${key}" data-label="${t(labelKey)}"><input type="file" accept="image/*" capture="environment" data-photo-in="${key}" />
+    <span class="lab"><span class="ic">📷</span>${t(labelKey)}${required ? ' *' : ''}<br><span class="xs muted">${t('tapToShoot')}</span></span></label>`;
+}
+function bindPhotoSlots(root, store) {
+  $$('[data-photo-in]', root).forEach(inp => {
+    inp.addEventListener('change', async () => {
+      const key = inp.getAttribute('data-photo-in');
+      const slot = inp.closest('.pslot');
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      slot.classList.remove('done');
+      const lab = $('.lab', slot);
+      const old = lab.innerHTML;
+      lab.innerHTML = '⏳';
+      try {
+        const data = await compressImage(f, 1600, 0.8);
+        store[key] = data;
+        slot.classList.add('done');
+        let img = $('img', slot); if (!img) { img = document.createElement('img'); slot.insertBefore(img, lab); }
+        img.src = data;
+        lab.textContent = '✓ ' + (slot.dataset.label || '');
+      } catch (e) { lab.innerHTML = old; toast(e.message, 'bad'); }
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Data loading & polling
+// ---------------------------------------------------------------------------
+async function loadData(quiet) {
+  if (!S.token) return;
+  if (S.loading) return;
+  S.loading = true;
+  try {
+    const r = await api('bootstrap', {});
+    S.data = r;
+    S.profile = r.profile; LS.set('profile', r.profile);
+    S.lastSync = Date.now();
+    S.notif.pendingApprovals = r.pendingApprovals || 0;
+    render();
+  } catch (e) {
+    if (!quiet && e.code !== 'AUTH') toast(e.message, 'bad');
+  } finally { S.loading = false; }
+}
+let pollTimer = null;
+function startPolling() {
+  stopPolling();
+  const tick = async () => {
+    if (!S.token) return;
+    try {
+      const r = await api('notifications', { sinceMs: S.notif.lastMs || 0 }, { silentAuth: false });
+      const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
+      if (!S.notif.lastMs) { S.notif.items = r.items || []; }
+      else if (fresh.length) { S.notif.items = fresh.concat(S.notif.items).slice(0, 120); }
+      fresh.forEach(n => { S.notif.seen[n.id] = true; });
+      const maxMs = (r.items || []).reduce((m, n) => Math.max(m, n.ms), S.notif.lastMs || 0);
+      const first = !S.notif.lastMs;
+      S.notif.lastMs = maxMs || r.serverMs; LS.set('ntLast', S.notif.lastMs);
+      S.notif.unread = r.unread; S.notif.lastReadMs = r.lastReadMs;
+      const pendChanged = r.pendingApprovals !== S.notif.pendingApprovals;
+      S.notif.pendingApprovals = r.pendingApprovals;
+      if (!first && fresh.length) {
+        fresh.slice(0, 3).forEach(n => {
+          toast(n.body, n.level === 'danger' ? 'bad' : n.level === 'warning' ? 'warn' : n.level === 'success' ? 'ok' : '', n.title, () => go(n.link || '#/notifications'));
+          deviceNotify(n);
+        });
+        loadData(true);
+      } else if (pendChanged) { loadData(true); }
+      updateBadges();
+      if ((first || fresh.length) && !modalStack.length && ['dashboard', 'notifications'].indexOf(route().name) >= 0 && S.data) render();
+      S.online = true; setSyncState();
+    } catch (e) { if (e.code === 'NETWORK') { S.online = false; setSyncState(); } }
+  };
+  tick();
+  pollTimer = setInterval(() => { if (document.visibilityState === 'visible' || Date.now() % 4 === 0) tick(); }, 30000);
+}
+function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.token && Date.now() - S.lastSync > 60000) loadData(true);
+});
+window.addEventListener('online', () => { S.online = true; setSyncState(); if (S.token) loadData(true); });
+window.addEventListener('offline', () => { S.online = false; setSyncState(); });
+
+function deviceNotify(n) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'notify', title: n.title, body: n.body, tag: n.id, link: n.link });
+    } else { new Notification(n.title, { body: n.body, icon: 'icons/icon-192.png', tag: n.id }); }
+  } catch (e) {}
+}
+async function enableDeviceNotifications() {
+  if (!('Notification' in window)) { toast(L('ឧបករណ៍នេះមិនគាំទ្រការជូនដំណឹង', 'This device does not support notifications'), 'warn'); return; }
+  const p = await Notification.requestPermission();
+  toast(p === 'granted' ? L('បានបើកការជូនដំណឹង ✅', 'Notifications enabled ✅') : L('ការជូនដំណឹងត្រូវបានបិទក្នុង Browser', 'Notifications are blocked in the browser settings'), p === 'granted' ? 'ok' : 'warn');
+  render();
+}
+function setSyncState() {
+  const el = $('#syncState');
+  if (el) mount(el, html`<span class="dotlive ${S.online ? '' : 'off'}"></span>${S.online ? (S.lastSync ? new Date(S.lastSync).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'km-KH', { hour: '2-digit', minute: '2-digit' }) : '') : 'offline'}`);
+  const ob = $('#offlineBar'); if (ob) ob.classList.toggle('hidden', S.online);
+}
+function updateBadges() {
+  $$('[data-badge="notif"]').forEach(el => { el.textContent = S.notif.unread > 99 ? '99+' : S.notif.unread; el.classList.toggle('hidden', !S.notif.unread); });
+  $$('[data-badge="ap"]').forEach(el => { el.textContent = S.notif.pendingApprovals; el.classList.toggle('hidden', !S.notif.pendingApprovals); });
+  document.title = (S.notif.pendingApprovals && can('inAppTgApprove') ? `(${S.notif.pendingApprovals}) ` : '') + 'GO/7 Bank v4';
+}
+
+// ---------------------------------------------------------------------------
+// Router
+// ---------------------------------------------------------------------------
+function route() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [name, arg] = h.split('/');
+  return { name: name || 'dashboard', arg: arg ? decodeURIComponent(arg) : '' };
+}
+function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+window.addEventListener('hashchange', () => { closeAllModals(); render(); window.scrollTo(0, 0); });
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'navigate' && e.data.link) go(e.data.link); });
+
+function navItems() {
+  const d = S.data;
+  if (!d) return [];
+  const items = [];
+  items.push({ id: 'dashboard', ic: '🏠', label: t('dashboard') });
+  if (canAny(['bankProcessing', 'viewBanksReport', 'viewOperating']) || d.banks.length) items.push({ id: 'banks', ic: '🏦', label: t('banks') });
+  if (can('inAppTgApprove')) items.push({ id: 'approvals', ic: '✅', label: t('approvals'), badge: 'ap' });
+  if (canAny(['counterRec', 'counterRet', 'viewCounterHistory'])) items.push({ id: 'counter', ic: '🏢', label: t('counter') });
+  if (canAny(['phoneInv', 'phoneInvAdd', 'phoneInvManage', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged'])) items.push({ id: 'stock', ic: '📱', label: t('stock') });
+  if (can('viewRoster')) items.push({ id: 'roster', ic: '📅', label: t('roster') });
+  if (canAny(['viewDetailReport', 'exportBank', 'exportPhone', 'exportRoster', 'viewBanksReport'])) items.push({ id: 'reports', ic: '📊', label: t('reports') });
+  items.push({ id: 'notifications', ic: '🔔', label: t('notifications'), badge: 'notif' });
+  if (can('auditLogs')) items.push({ id: 'logs', ic: '🛡️', label: t('logs') });
+  else if (can('myLogs')) items.push({ id: 'mylogs', ic: '📜', label: t('myLogs') });
+  items.push({ id: 'settings', ic: '⚙️', label: t('settings') });
+  return items;
+}
+
+// ---------------------------------------------------------------------------
+// Render root
+// ---------------------------------------------------------------------------
+function render() {
+  const app = $('#app');
+  if (!S.api) return renderApiSetup(app);
+  if (!S.token) return renderLogin(app);
+  if (S.profile && S.profile.mustChange) return renderMustChange(app);
+  if (!S.data) { mount(app, html`<div class="boot"><img src="icons/logo.svg" alt="" width="72" height="72"><div class="boot-title">GO/7 Bank</div><div class="spinner"></div><div class="small" style="color:#cbd5e1">${t('loading')}</div></div>`); loadData(); return; }
+  renderShell(app);
+}
+
+function langThemeTools() {
+  return html`<button class="chip" data-act="toggleLang">${LANG === 'en' ? 'ខ្មែរ' : 'EN'}</button>
+    <button class="chip" data-act="toggleTheme" aria-label="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>`;
+}
+
+function renderApiSetup(app) {
+  mount(app, html`<div class="auth"><div class="auth-hero">${heroBlock()}</div><div class="auth-main"><div class="auth-card">
+    <div class="auth-tools">${langThemeTools()}</div>
+    <div class="auth-logo"><img src="icons/logo.svg" alt=""><div><div class="t">${t('apiSetup')}</div><div class="small muted">v${APP_VERSION}</div></div></div>
+    <div class="field"><label class="req" for="apiUrl">${t('apiUrl')}</label><input class="input mono" id="apiUrl" placeholder="https://script.google.com/macros/s/…/exec" inputmode="url" autocomplete="off"><div class="hint">${t('apiHint')}</div></div>
+    <button class="btn block lg" data-act="saveApi">${t('save')}</button></div></div></div>`);
+}
+function heroBlock() {
+  return html`<div class="row"><img src="icons/logo.svg" alt="" width="44" height="44"><b style="font-size:18px">GO/7 Bank</b><span class="badge" style="background:rgba(255,255,255,.12);color:#fde68a">v4</span></div>
+    <div style="position:relative;z-index:1"><h1>${L('គ្រប់គ្រងធនាគារ ទូរស័ព្ទ និង Counter ក្នុងកន្លែងតែមួយ', 'Banks, phones and counter in one place')}</h1>
+    <p>${L('ដំណើរការដូចប្រព័ន្ធចាស់ ១០០% ប៉ុន្តែលឿនជាង មានសុវត្ថិភាពជាង និងមានការជូនដំណឹងភ្លាមៗ', 'The same flow as before — faster, safer, with instant notifications')}</p>
+    <div class="auth-feats">
+      <div class="auth-feat"><div>🔐</div><div><b>${L('សុវត្ថិភាពខ្ពស់', 'Secure by design')}</b><span>${L('Password ត្រូវបាន hash, session ១ ឧបករណ៍, រូបថតឯកជន', 'Hashed passwords, one device per session, private photos')}</span></div></div>
+      <div class="auth-feat"><div>⚡</div><div><b>${L('Approve ពី App ឬ Telegram', 'Approve in the app or Telegram')}</b><span>${L('តែអ្នកមានសិទ្ធិប៉ុណ្ណោះដែលចុចបាន', 'Only authorised people can decide')}</span></div></div>
+      <div class="auth-feat"><div>🔔</div><div><b>${L('ការជូនដំណឹងថ្មី', 'New notifications')}</b><span>${L('សំណើថ្មី រំលឹក និងសង្ខេបប្រចាំថ្ងៃ', 'New requests, reminders and a daily summary')}</span></div></div>
+    </div></div><div class="small" style="color:#94a3b8;position:relative;z-index:1">© GO/7 • v${APP_VERSION}</div>`;
+}
+function renderLogin(app) {
+  mount(app, html`<div class="auth"><div class="auth-hero">${heroBlock()}</div><div class="auth-main"><form class="auth-card" id="loginForm" autocomplete="on">
+    <div class="auth-tools">${langThemeTools()}</div>
+    <div class="auth-logo"><img src="icons/logo.svg" alt=""><div><div class="t">${t('login')}</div><div class="small muted">${t('loginHint')}</div></div></div>
+    <div class="field"><label class="req" for="lgUser">${t('username')}</label><input class="input upper" id="lgUser" autocomplete="username" autocapitalize="characters" value="${(S.profile && S.profile.username) || ''}"></div>
+    ${pwdField('lgPass', t('password'), {})}
+    <div id="lgErr" class="err" role="alert"></div>
+    <button class="btn block lg" type="submit" id="lgBtn">${t('login')} →</button>
+    <div class="row between" style="margin-top:16px"><span class="xs muted mono">v${APP_VERSION}</span><button type="button" class="chip" data-act="resetApi">⚙️ Server</button></div>
+  </form></div></div>`);
+  const f = $('#loginForm');
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#lgBtn'); busy(btn, true); $('#lgErr').textContent = '';
+    try {
+      const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value });
+      S.token = r.token; LS.set('token', r.token);
+      S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword }); LS.set('profile', S.profile);
+      S.notif.lastMs = 0; S.notif.seen = {};
+      render();
+      if (!r.mustChangePassword) startPolling();
+    } catch (err) { $('#lgErr').textContent = err.message; } finally { busy(btn, false); }
+  });
+  setTimeout(() => { const u = $('#lgUser'); (u && u.value ? $('#lgPass') : u).focus(); }, 50);
+}
+function renderMustChange(app) {
+  mount(app, html`<div class="auth"><div class="auth-hero">${heroBlock()}</div><div class="auth-main"><form class="auth-card" id="mcForm">
+    <div class="auth-tools">${langThemeTools()}</div>
+    <div class="auth-logo"><img src="icons/logo.svg" alt=""><div><div class="t">${t('changePwd')}</div><div class="small muted">${S.profile.username}</div></div></div>
+    <div class="banner warn">${t('mustChange')}</div>
+    ${pwdField('mcOld', t('oldPwd'))}${pwdField('mcNew', t('newPwd'), { ac: 'new-password', hint: t('pwdRule') })}${pwdField('mcNew2', t('confirmPwd'), { ac: 'new-password' })}
+    <div id="mcErr" class="err"></div>
+    <button class="btn block lg" type="submit" id="mcBtn">${t('save')}</button>
+    <button class="btn block ghost" type="button" data-act="logout" style="margin-top:10px">${t('logout')}</button></form></div></div>`);
+  $('#mcForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#mcBtn'); busy(btn, true);
+    try {
+      const r = await api('changePassword', { oldPassword: $('#mcOld').value, newPassword: $('#mcNew').value, confirmPassword: $('#mcNew2').value });
+      if (r.token) { S.token = r.token; LS.set('token', r.token); }
+      S.profile.mustChange = false; LS.set('profile', S.profile);
+      toast(msg(r.message), 'ok');
+      render(); startPolling();
+    } catch (err) { $('#mcErr').textContent = err.message; } finally { busy(btn, false); }
+  });
+}
+
+function renderShell(app) {
+  const r = route();
+  const items = navItems();
+  const allowed = items.map(i => i.id).concat(['bank', 'mylogs']);
+  const name = allowed.indexOf(r.name) >= 0 ? r.name : 'dashboard';
+  const cur = items.find(i => i.id === name) || { label: name === 'bank' ? t('banks') : t(name) };
+  const mobileMain = items.filter(i => ['dashboard', 'banks', 'approvals', 'counter', 'stock'].indexOf(i.id) >= 0).slice(0, 4);
+  const p = S.profile || {};
+  mount(app, html`<div class="shell">
+    <aside class="sidebar">
+      <div class="sb-brand"><img src="icons/logo.svg" alt=""><div><div class="t">GO/7 Bank</div><div class="v">v${APP_VERSION}</div></div></div>
+      ${items.map(i => html`<button class="nav-a ${name === i.id || (name === 'bank' && i.id === 'banks') ? 'on' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span>${i.label}${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
+      <div class="sb-foot"><div class="sb-user"><div class="avatar">${initials(p.username)}</div><div class="grow"><div class="b ellipsis" style="color:#fff">${p.username}</div><div class="xs" style="color:#94a3b8">${p.role}${p.staffName ? ' • ' + p.staffName : ''}</div></div>
+      <button class="icon-btn" style="background:transparent;border-color:rgba(255,255,255,.15);color:#cbd5e1" data-act="logout" title="${t('logout')}">⎋</button></div></div>
+    </aside>
+    <div class="main">
+      <div id="offlineBar" class="offline-bar ${S.online ? 'hidden' : ''}">${t('offline')}</div>
+      <header class="topbar">
+        <img class="hide-d" src="icons/logo.svg" alt="" width="30" height="30">
+        <h2 class="grow ellipsis">${cur.label}</h2>
+        <span class="sync hide-m" id="syncState"></span>
+        <button class="icon-btn" data-act="refresh" title="${t('refresh')}">⟳</button>
+        <button class="icon-btn" data-go="#/notifications" title="${t('notifications')}">🔔<span class="badge n hidden" data-badge="notif"></span></button>
+        <button class="icon-btn hide-m" data-act="toggleTheme" title="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
+        <button class="chip hide-m" data-act="toggleLang">${LANG === 'en' ? 'ខ្មែរ' : 'EN'}</button>
+      </header>
+      <main class="content" id="view"></main>
+    </div>
+    <nav class="bottomnav">
+      ${mobileMain.map(i => html`<button class="bn ${name === i.id || (name === 'bank' && i.id === 'banks') ? 'on' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span>${i.label.split(' ')[0]}${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
+      <button class="bn ${mobileMain.some(i => i.id === name) || name === 'bank' ? '' : 'on'}" data-act="moreMenu"><span class="ic">☰</span>${t('more')}<span class="badge n hidden" data-badge="notif"></span></button>
+    </nav>
+  </div>`);
+  const view = $('#view');
+  const views = { dashboard: viewDashboard, banks: viewBanks, bank: viewBank, approvals: viewApprovals, counter: viewCounter, stock: viewStock, roster: viewRoster, reports: viewReports, notifications: viewNotifications, settings: viewSettings, logs: viewLogs, mylogs: viewLogs };
+  try { (views[name] || viewDashboard)(view, r.arg); } catch (e) { console.error(e); mount(view, html`<div class="banner bad">${e.message}</div>`); }
+  hydratePhotos(view);
+  updateBadges();
+  setSyncState();
+}
+
+function moreMenu() {
+  const items = navItems();
+  openModal({ title: t('more'), render(m) {
+    mount(m.body, html`<div class="list">${items.map(i => html`<button class="item" data-go="#/${i.id}"><span style="font-size:20px">${i.ic}</span><div class="grow t1">${i.label}</div>${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
+      <div class="row wrap" style="margin-top:6px">${langThemeTools()}<button class="chip" data-act="logout">⎋ ${t('logout')}</button></div></div>`);
+    mount(m.foot, html`<div class="xs muted grow">${(S.profile || {}).username} • ${(S.profile || {}).role} • v${APP_VERSION}</div>`);
+    updateBadges();
+  } });
+}
+
+// ---------------------------------------------------------------------------
+// Shared view helpers
+// ---------------------------------------------------------------------------
+const ACTIONS = {}; // data-act handlers: ACTIONS[name](el, event)
+function isCounterRole() { return /counter/i.test((S.profile || {}).role || ''); }
+function bankLogo(b) { return html`<div class="logo" style="background:${bankColor(b.bankType)}">${String(b.bankType || '?').slice(0, 4)}</div>`; }
+function emptyBox(ic, text) { return html`<div class="empty"><div class="ic">${ic}</div><div>${text || t('noData')}</div></div>`; }
+function daysNum(b) { return b.totalDaysNum ? b.totalDaysNum + L(' ថ្ងៃ', ' d') : ''; }
+function fmtDate(s) { return !s || s === '-' ? '-' : s; }
+function bankByRec(rec) { return (S.data.banks || []).find(b => b.recordId === rec); }
+function phoneById(id) { return (S.data.phones || []).find(p => p.phoneId === id); }
+function agentVisible() { return canCol('agent'); }
+function matchQ(q, parts) { if (!q) return true; const s = parts.join(' ').toLowerCase(); return q.toLowerCase().split(/\s+/).every(w => s.indexOf(w) >= 0); }
+
+// Operating cards — same 7 rules as v3.6.91 (doesRowMatchOpCard)
+const OP_DEFS = [
+  { key: 'START_USE', perm: 'opCardStartUse', ic: '▶️', tone: 'tone-ok', km: 'រង់ចាំ Start Use', en: 'Ready to start' },
+  { key: 'STOP_USE', perm: 'opCardStopUse', ic: '🛑', tone: 'tone-bad', km: 'កំពុងប្រើ (Stop បាន)', en: 'In use (can stop)' },
+  { key: 'REUSE', perm: 'opCardReuse', ic: '🔄', tone: 'tone-violet', km: 'អាច Reuse', en: 'Can reuse' },
+  { key: 'PAYBACK', perm: 'opCardPayback', ic: '💰', tone: 'tone-warn', km: 'មានបំណុល (Payback)', en: 'Has debt (payback)' },
+  { key: 'WAITING_APPROVAL', perm: 'opCardWaiting', ic: '⏳', tone: 'tone-warn', km: 'រង់ចាំ Approve', en: 'Waiting approval' },
+  { key: 'PENDING_COUNTER_REC', perm: 'opCardPendingCounter', ic: '📥', tone: 'tone-info', km: 'រង់ចាំ Counter ទទួល', en: 'Pending counter receive' },
+  { key: 'RETURNED_TO_AGENT', perm: 'opCardReturnedAgent', ic: '📤', tone: 'tone-violet', km: 'ប្រគល់ឱ្យ Agent', en: 'Return to agent' }
+];
+function opVisible(key) { const d = OP_DEFS.find(x => x.key === key); return !!d && can('viewOperating') && can(d.perm); }
+function waitingAllowed(b) {
+  const add = can('addBank'), st = can('startUse'), re = can('reuse'), pb = can('payback');
+  const any = add || st || re || pb;
+  if (b.status === 'Pending') return add || !any;
+  if (b.status === 'Pending Start') { const isReuse = b.prevAgent && b.prevAgent !== '-'; return isReuse ? (re || st || !any) : (st || add || !any); }
+  if (b.pendingPaybackCount > 0) return pb || !any;
+  return false;
+}
+function bankMatchesOp(b, key) {
+  if (b.isRejected) return false;
+  const notReusedStopped = b.status === 'Stopped' && !b.hasBeenReused && !b.isPhoneReused && b.counterStatus !== 'Phone Reused';
+  switch (key) {
+    case 'START_USE': return b.status === 'Approved' && b.can.startUse && can('startUse');
+    case 'STOP_USE': return b.status === 'In Use' && b.can.stopUse && can('stopUse');
+    case 'REUSE': return b.status === 'Stopped' && b.can.reuse && can('reuse');
+    case 'PAYBACK': return b.can.payback && can('payback') && !b.pendingPaybackCount;
+    case 'WAITING_APPROVAL': return (b.status === 'Pending' || b.status === 'Pending Start' || b.pendingPaybackCount > 0) && waitingAllowed(b);
+    case 'PENDING_COUNTER_REC':
+      if (isCounterRole() || opVisible('RETURNED_TO_AGENT')) return notReusedStopped && b.can.counterReceive && can('counterRec');
+      return notReusedStopped && b.counterStatus !== 'Returned to Agent';
+    case 'RETURNED_TO_AGENT':
+      if (isCounterRole() && opVisible('PENDING_COUNTER_REC')) return notReusedStopped && b.counterStatus === 'Counter Received' && b.can.counterReturn && can('counterRet');
+      return notReusedStopped && b.counterStatus !== 'Returned to Agent' && b.can.counterReturn && can('counterRet');
+  }
+  return false;
+}
+
+// CSV export (UTF-8 BOM so Excel shows Khmer correctly) + audit like the old logUserAction
+function csvCell(v) {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (/^[=+\-@]/.test(s)) s = "'" + s; // no formula injection when opened in Excel
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadCsv(name, header, rows, logType) {
+  const body = [header].concat(rows).map(r => r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob(['﻿' + body], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  if (logType) api('logAction', { type: logType, details: `${name} (${rows.length} rows)` }).catch(() => {});
+  toast(L('បានទាញយក ', 'Downloaded ') + name, 'ok');
+}
+
+function bankItem(b) {
+  const stripe = b.reuseColor ? html`<span class="stripe" style="background:${b.reuseColor}"></span>` : '';
+  const pend = b.pending && b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : '';
+  return html`<button class="item" data-go="#/bank/${encodeURIComponent(b.recordId)}">${stripe}${bankLogo(b)}
+    <div class="grow"><div class="t1 ellipsis">${b.bankName}</div>
+    <div class="t2 ellipsis"><span class="mono">${b.bankNumber}</span> • ${b.bankType}${agentVisible() && b.agent ? ' • ' + b.agent : ''}${b.staffInUse && b.staffInUse !== '-' ? ' • 👤 ' + b.staffInUse : ''}</div></div>
+    <div class="right">${b.statusVisible ? stBadge(b.status) : ''}${pend}<span class="xs muted mono">${daysNum(b)}${b.counterStatus && b.counterStatus !== '-' && b.status === 'Stopped' ? ' • ' + stLabel(b.counterStatus) : ''}</span></div></button>`;
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard
+// ---------------------------------------------------------------------------
+function viewDashboard(el) {
+  const d = S.data, banks = d.banks.filter(b => !b.isRejected);
+  const p = S.profile || {};
+  const inUse = banks.filter(b => b.status === 'In Use').length;
+  const debt = canCol('shortFloat') ? banks.reduce((s, b) => s + (b.shortFloat || 0), 0) : null;
+  const paid = canCol('amtPay') ? banks.reduce((s, b) => s + (b.amtPay || 0), 0) : null;
+  const pendC = banks.filter(b => b.status === 'Stopped' && !b.hasBeenReused && !b.isPhoneReused && (b.counterStatus === 'Pending Counter' || b.counterStatus === '-')).length;
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? L('អរុណសួស្តី', 'Good morning') : hour < 17 ? L('ទិវាសួស្តី', 'Good afternoon') : L('សាយណ្ហសួស្តី', 'Good evening');
+  const ops = OP_DEFS.filter(o => opVisible(o.key)).map(o => Object.assign({}, o, { n: banks.filter(b => bankMatchesOp(b, o.key)).length }));
+  const kpis = [];
+  kpis.push(html`<button class="kpi hero" data-go="#/banks"><div class="k">🏦 ${L('ធនាគារកំពុងប្រើ', 'Banks in use')}</div><div class="v">${inUse}</div><div class="s">${L('សរុប', 'Total')} ${banks.length} • ${d.today}</div></button>`);
+  if (can('inAppTgApprove')) kpis.push(html`<button class="kpi tone-warn" data-go="#/approvals"><div class="k"><span class="ic">✅</span>${t('approvals')}</div><div class="v">${S.notif.pendingApprovals || d.pendingApprovals || 0}</div><div class="s">${L('សំណើកំពុងរង់ចាំអ្នកសម្រេច', 'Requests waiting for a decision')}</div></button>`);
+  if (canAny(['counterRec', 'counterRet', 'viewCounterHistory'])) kpis.push(html`<button class="kpi tone-info" data-go="#/counter"><div class="k"><span class="ic">📥</span>${t('waitingCounter')}</div><div class="v">${pendC}</div><div class="s">${L('ទូរស័ព្ទត្រូវយកមក Counter', 'Phones to bring to the counter')}</div></button>`);
+  if (debt !== null) kpis.push(html`<button class="kpi tone-bad" data-act="opFilter" data-op="PAYBACK"><div class="k"><span class="ic">⚠️</span>${t('shortFloat')}</div><div class="v" style="font-size:22px">${vnd(debt)}</div><div class="s">${usd(debt)}${paid !== null ? ' • ' + L('បានសង ', 'paid ') + vnd(paid) : ''}</div></button>`);
+  if (d.phones.length) kpis.push(html`<button class="kpi tone-ok" data-go="#/stock"><div class="k"><span class="ic">📱</span>${L('ទូរស័ព្ទនៅដៃ Staff', 'Phones at staff')}</div><div class="v">${d.stock.staff}</div><div class="s">${L('កំពុងប្រើ', 'In use')} ${d.stock.inUse} • ${L('ខូច', 'Damaged')} ${d.stock.damaged}</div></button>`);
+
+  const notifs = (S.notif.items || []).slice(0, 6);
+  mount(el, html`<div class="page-head"><div><h1>${greet}, ${p.staffName || p.username} 👋</h1><p>${L('សង្ខេបការងារថ្ងៃនេះ', "Here's today's overview")} • ${p.role}</p></div>
+    <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${can('phoneInvAdd') ? html`<button class="btn ghost" data-act="addPhone">📱 ${t('addPhone')}</button>` : ''}</div></div>
+    <div class="kpis">${kpis.slice(0, 4)}</div>
+    ${ops.length ? html`<div class="section-title"><h3>⚡ ${L('ប្រតិបត្តិការ', 'Operating')}</h3><span class="xs muted">${L('ចុចដើម្បីមើលបញ្ជី', 'Tap to open the list')}</span></div>
+      <div class="ops">${ops.map(o => html`<button class="op ${o.tone}" data-act="opFilter" data-op="${o.key}"><span class="ic">${o.ic}</span><div><div class="t">${L(o.km, o.en)}</div><div class="xs muted">${o.key.replace(/_/g, ' ')}</div></div><span class="c">${o.n}</span></button>`)}</div>` : ''}
+    <div class="two" style="margin-top:22px">
+      <div class="card"><div class="card-h"><h3>🔔 ${L('ការជូនដំណឹងថ្មីៗ', 'Latest notifications')}</h3><button class="chip" data-go="#/notifications">${t('all')} →</button></div>
+        <div>${notifs.length ? notifs.map(notifRow) : emptyBox('🔕')}</div></div>
+      ${stockByAgentCard()}
+    </div>`);
+}
+function stockByAgentCard() {
+  const d = S.data;
+  const by = d.stock.byAgent || {};
+  const keys = Object.keys(by).sort();
+  if (!d.phones.length || !keys.length) {
+    const waiting = d.banks.filter(b => !b.isRejected && (b.status === 'Pending' || b.status === 'Pending Start')).slice(0, 6);
+    return html`<div class="card"><div class="card-h"><h3>⏳ ${L('ធនាគាររង់ចាំ', 'Waiting banks')}</h3></div><div class="card-b list">${waiting.length ? waiting.map(bankItem) : emptyBox('✨', L('គ្មានអ្វីរង់ចាំ', 'Nothing waiting'))}</div></div>`;
+  }
+  return html`<div class="card"><div class="card-h"><h3>📱 ${L('ស្តុកតាម Agent', 'Stock by agent')}</h3><button class="chip" data-go="#/stock">${t('stock')} →</button></div><div class="card-b">
+    <div class="stock-row xs muted b"><div>${t('agent')}</div><div class="n">${L('ដៃ Staff', 'Staff')}</div><div class="n">${L('ដៃ Agent', 'Agent')}</div><div class="n">${L('ប្រើ', 'In use')}</div><div class="n">${L('ខូច', 'Dmg')}</div></div>
+    ${keys.map(k => html`<div class="stock-row"><div class="b ellipsis">${k}</div><div class="n" style="color:var(--info)">${by[k].staff}</div><div class="n" style="color:var(--violet)">${by[k].agent}</div><div class="n" style="color:var(--ok)">${by[k].inUse}</div><div class="n" style="color:var(--bad)">${by[k].damaged}</div></div>`)}
+  </div></div>`;
+}
+ACTIONS.opFilter = (b) => { S.ui.bankFilter = 'op:' + b.dataset.op; S.ui.bankQuery = ''; go('#/banks'); };
+
+// ---------------------------------------------------------------------------
+// Banks list
+// ---------------------------------------------------------------------------
+function bankFilters() {
+  const f = [{ id: 'all', label: t('all') }, { id: 'active', label: L('កំពុងប្រើ', 'In use') }, { id: 'waiting', label: L('រង់ចាំ', 'Waiting') },
+    { id: 'stopped', label: L('បានឈប់', 'Stopped') }, { id: 'rejected', label: L('បដិសេធ', 'Rejected') }];
+  OP_DEFS.filter(o => opVisible(o.key)).forEach(o => f.push({ id: 'op:' + o.key, label: o.ic + ' ' + L(o.km, o.en) }));
+  return f;
+}
+function filterBanks(list, f) {
+  switch (f) {
+    case 'all': return list.filter(b => !b.isRejected);
+    case 'active': return list.filter(b => b.status === 'In Use');
+    case 'waiting': return list.filter(b => ['Pending', 'Approved', 'Pending Start'].indexOf(b.status) >= 0);
+    case 'stopped': return list.filter(b => b.status === 'Stopped');
+    case 'rejected': return list.filter(b => b.isRejected);
+  }
+  if (f.indexOf('op:') === 0) return list.filter(b => bankMatchesOp(b, f.slice(3)));
+  return list;
+}
+function viewBanks(el) {
+  const filters = bankFilters();
+  if (!filters.some(f => f.id === S.ui.bankFilter)) S.ui.bankFilter = 'all';
+  const all = S.data.banks;
+  mount(el, html`<div class="page-head"><div><h1>🏦 ${t('banks')}</h1><p>${all.filter(b => !b.isRejected).length} ${L('ធនាគារ', 'banks')}</p></div>
+    <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('export')}</button>` : ''}</div></div>
+    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" placeholder="${t('search')}" value="${S.ui.bankQuery}"></div></div>
+    <div class="chips" style="margin-bottom:12px">${filters.map(f => html`<button class="chip ${S.ui.bankFilter === f.id ? 'on' : ''}" data-act="bankFilter" data-f="${f.id}">${f.label} <span class="n">${filterBanks(all, f.id).length}</span></button>`)}</div>
+    <div id="bankList"></div>`);
+  const draw = () => {
+    const q = S.ui.bankQuery;
+    const list = filterBanks(all, S.ui.bankFilter).filter(b => matchQ(q, [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent || '', b.imei || '', b.phoneId || '', b.staffInUse || '', b.phoneModel || ''])).slice().reverse();
+    const box = $('#bankList', el);
+    if (!list.length) return mount(box, emptyBox('🔍'));
+    const shown = list.slice(0, 300);
+    mount(box, html`<div class="hide-d list">${shown.map(bankItem)}</div>
+      <div class="hide-m tbl-wrap"><table class="tbl"><thead><tr><th>${t('bankType')}</th><th>${t('bankName')}</th><th>${t('bankNumber')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('billType')}</th><th>${t('status')}</th><th>${t('startDate')}</th><th>${t('stopDate')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}<th>${t('counterStatus')}</th></tr></thead>
+      <tbody>${shown.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
+        <td><span class="badge" style="background:${bankColor(b.bankType)};color:#fff">${b.bankType}</span></td><td class="b">${b.bankName}</td><td class="mono">${b.bankNumber}</td>
+        ${agentVisible() ? html`<td>${hv(b.agent)}</td>` : ''}<td>${hv(b.staffInUse)}</td><td>${billBadge(b.billType)}</td>
+        <td>${b.statusVisible ? stBadge(b.status) : html`<span class="lock">${t('hiddenCol')}</span>`}${b.pending.length ? html` <span class="badge st-Pending">⏳</span>` : ''}</td>
+        <td class="mono">${hv(b.startDate, fmtDate)}</td><td class="mono">${hv(b.stopDate, fmtDate)}</td><td class="r mono">${hv(b.totalUse)}</td>
+        ${canCol('shortFloat') ? html`<td class="r mono">${b.shortFloat ? vnd(b.shortFloat) : '-'}</td>` : ''}<td>${b.counterStatus && b.counterStatus !== '-' ? stBadge(b.counterStatus) : hv(b.counterStatus)}</td></tr>`)}</tbody></table></div>
+      ${list.length > shown.length ? html`<div class="small muted" style="margin-top:8px">${L('បង្ហាញ 300 ដំបូង — សូមស្វែងរកឱ្យចំ', 'Showing the first 300 — refine your search')}</div>` : ''}`);
+  };
+  let tmr;
+  $('#bankQ', el).addEventListener('input', (e) => { clearTimeout(tmr); tmr = setTimeout(() => { S.ui.bankQuery = e.target.value.trim(); draw(); }, 150); });
+  draw();
+}
+ACTIONS.bankFilter = (b) => { S.ui.bankFilter = b.dataset.f; render(); };
+ACTIONS.exportBanks = () => {
+  const rows = filterBanks(S.data.banks, S.ui.bankFilter).map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.status,
+    b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark]
+    .map(v => v === null ? '🔒' : v));
+  downloadCsv(`GO7_Banks_${todayYmd()}.csv`, ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
+    '1 Month Use', 'Total Use', 'Short Float', 'Amt Agent Pay', 'Payback Count', 'First Payback', 'Date Return', 'Counter Status', 'Phone ID', 'Model', 'Color', 'IMEI', 'Remark'], rows, 'EXPORT_BANK_REPORT');
+};
+
+// ---------------------------------------------------------------------------
+// Bank detail
+// ---------------------------------------------------------------------------
+function bankActions(b) {
+  const c = b.can, a = [];
+  if (c.startUse && can('startUse')) a.push(html`<button class="btn ok" data-act="startUse" data-rec="${b.recordId}">▶️ ${t('startUse')}</button>`);
+  if (c.stopUse && can('stopUse')) a.push(html`<button class="btn bad" data-act="stopUse" data-rec="${b.recordId}">🛑 ${t('stopUse')}</button>`);
+  if (c.reuse && can('reuse')) a.push(html`<button class="btn" style="background:var(--violet)" data-act="reuse" data-rec="${b.recordId}">🔄 ${t('reuse')}</button>`);
+  if (c.payback && can('payback')) a.push(html`<button class="btn gold" data-act="payback" data-rec="${b.recordId}">💰 ${t('payback')}</button>`);
+  if (c.counterReceive && can('counterRec')) a.push(html`<button class="btn soft" data-act="counterRec" data-rec="${b.recordId}">📥 ${t('counterRec')}</button>`);
+  if (c.counterReturn && can('counterRet')) a.push(html`<button class="btn soft" data-act="counterRet" data-rec="${b.recordId}">📤 ${t('counterRet')}</button>`);
+  if (c.editStart && can('editStartDate')) a.push(html`<button class="btn ghost sm" data-act="editStart" data-rec="${b.recordId}">✏️ ${t('editStart')}</button>`);
+  if (c.editStop && can('editStopDate')) a.push(html`<button class="btn ghost sm" data-act="editStop" data-rec="${b.recordId}">✏️ ${t('editStop')}</button>`);
+  if (c.editStaffBill && can('editStaffBill')) a.push(html`<button class="btn ghost sm" data-act="editStaffBill" data-rec="${b.recordId}">✏️ ${t('editStaffBill')}</button>`);
+  return a;
+}
+function kvBox(label, v, fmt) { return html`<div><div class="k">${label}</div><div class="v">${hv(v, fmt)}</div></div>`; }
+function bankTimeline(b) {
+  const ev = [];
+  ev.push({ when: b.recordId, t: L('ចុះឈ្មោះធនាគារ', 'Bank registered'), cls: '' });
+  if (b.startDate && b.startDate !== '-') ev.push({ when: b.startDate, t: L('ចាប់ផ្តើមប្រើ (Start Use)', 'Start use'), cls: 'ok' });
+  if (b.billLog && b.billLog !== '-') String(b.billLog).split(/\n|\s\|\|\s|(?=\[\d{4}-\d{2}-\d{2})/).map(s => s.trim()).filter(Boolean).forEach(s => {
+    const m = s.match(/^\[([^\]]+)\]\s*(.*)$/); ev.push({ when: m ? m[1] : '', t: '💵 ' + (m ? m[2] : s), cls: 'warn' });
+  });
+  if (b.stopDate && b.stopDate !== '-') ev.push({ when: b.stopDate, t: L('បញ្ឈប់ (Stop Use)', 'Stopped') + (b.shortFloat ? ' • ' + t('shortFloat') + ' ' + vnd(b.shortFloat) : ''), cls: 'bad' });
+  if (b.dateReturn && b.dateReturn !== '-') ev.push({ when: b.dateReturn, t: L('Staff ប្រគល់ទូរស័ព្ទ', 'Staff returned the phone'), cls: '' });
+  if (b.counterReceivedInfo && b.counterReceivedInfo !== '-') ev.push({ when: b.counterReceivedInfo.split('|')[0], t: '📥 ' + L('Counter បានទទួល', 'Counter received') + ' — ' + b.counterReceivedInfo.split('|').slice(1).join('|'), cls: 'ok' });
+  if (b.returnInfo && b.returnInfo !== '-') ev.push({ when: b.returnInfo.split('|')[0], t: '📤 ' + L('ប្រគល់ឱ្យ Agent', 'Returned to agent') + ' — ' + b.returnInfo.split('|').slice(1).join('|'), cls: 'ok' });
+  (b.payLogs || []).forEach(p => ev.push({ when: p.payDate, t: `💰 Payback ${vnd(p.payAmount)} • ${L('នៅសល់', 'remaining')} ${vnd(p.remainingDebt)} • ${p.approvedBy}`, cls: 'ok' }));
+  return html`<div class="timeline">${ev.map(e => html`<div class="tl ${e.cls}"><div class="when">${e.when}</div><div>${e.t}</div></div>`)}</div>`;
+}
+function cyclesBlock(list) {
+  if (!list || !list.length) return '';
+  return html`<div class="section-title"><h3>🔁 ${t('cycles')}</h3></div><div class="list">${list.map(c => html`<div class="card"><div class="card-b">
+    <div class="row between wrap"><div class="b">#${c.n} ${c.isReuse ? '🔄 Reuse' : L('ដំបូង', 'First')} • <span class="mono">${c.recordId}</span></div>${stBadge(c.status)}</div>
+    <div class="small muted" style="margin:6px 0 10px">${c.bankType} • ${c.bankName} • <span class="mono">${c.bankNumber}</span>${c.agent ? ' • ' + c.agent : ''} • ${c.startDate} → ${c.stopDate}</div>${photoGrid(c.photos)}</div></div>`)}</div>`;
+}
+function viewBank(el, rec) {
+  const b = bankByRec(rec);
+  if (!b) { mount(el, html`${emptyBox('🔍', L('រកមិនឃើញធនាគារនេះ ឬអ្នកគ្មានសិទ្ធិមើល', 'Bank not found, or you cannot view it'))}<div class="row" style="justify-content:center"><button class="btn ghost" data-go="#/banks">← ${t('banks')}</button></div>`); return; }
+  const acts = bankActions(b);
+  const pendTypes = { ADD: L('បញ្ចូលថ្មី', 'New bank'), START: 'Start Use', REUSE: 'Reuse', PAYBACK: 'Payback' };
+  mount(el, html`<button class="chip" data-act="back" style="margin-bottom:12px">← ${t('back')}</button>
+    <div class="detail-head"><div class="row between wrap"><div class="row">${bankLogo(b)}<div><div class="b" style="font-size:18px">${b.bankName}</div><div class="muted small">${b.bankType} • ${b.recordId}</div></div></div>
+      <div class="row wrap">${b.statusVisible ? stBadge(b.status) : ''}${b.billType ? billBadge(b.billType) : ''}</div></div>
+      <div class="num-big" style="margin-top:12px">${b.bankNumber}</div>
+      <div class="muted small">${agentVisible() ? html`🕵️ ${b.agent}${b.prevAgent && b.prevAgent !== '-' ? ' • ⏪ ' + b.prevAgent : ''} • ` : ''}👤 ${hv(b.staffInUse)} • 📊 ${hv(b.totalUse)}</div></div>
+    ${b.pending.length ? html`<div class="banner warn" style="margin-top:14px">⏳ ${L('កំពុងរង់ចាំ Approve៖ ', 'Waiting for approval: ')}${b.pending.map(x => pendTypes[x] || x).join(', ')}${b.pendingPayback ? ' • ' + vnd(b.pendingPayback) : ''}
+      ${can('inAppTgApprove') ? html` <button class="chip" data-go="#/approvals" style="margin-left:6px">${t('approvals')} →</button>` : ''}</div>` : ''}
+    ${b.isRejected ? html`<div class="banner bad" style="margin-top:14px">⛔ ${L('ធនាគារនេះត្រូវបាន Reject', 'This bank was rejected')}</div>` : ''}
+    ${acts.length ? html`<div class="actions" style="margin:14px 0">${acts}</div>` : html`<div style="height:14px"></div>`}
+    <div class="two"><div>
+      <div class="card"><div class="card-h"><h3>📋 ${t('details')}</h3></div><div class="card-b"><div class="kv">
+        ${kvBox(t('startDate'), b.startDate)}${kvBox(t('stopDate'), b.stopDate)}${kvBox(t('count1M'), b.count1M)}${kvBox(t('totalUse'), b.totalUse)}
+        ${kvBox(t('shortFloat'), b.shortFloat, v => vnd(v) + ' (' + usd(v) + ')')}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(t('payCount'), b.payCount)}${kvBox(t('firstPay'), b.firstPay)}
+        ${kvBox(t('dateReturn'), b.dateReturn)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}
+        ${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor}) • ${b.phoneId}`)}${kvBox(t('imei'), b.imei, v => html`<span class="mono">${v}</span>`)}
+        ${kvBox(t('condition'), b.phoneCondition)}
+      </div>
+      ${can('viewBillPeriods') && b.billPeriodsText ? html`<div class="banner info" style="margin:12px 0 0">💵 ${b.billPeriodsText}${b.billDaysSummary ? html`<br><b>${b.billDaysSummary}</b>` : ''}</div>` : ''}
+      ${b.remark !== null && b.remark && b.remark !== '-' ? html`<div style="margin-top:12px"><div class="lbl">📝 ${t('remark')}</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${can('viewRemarkDetail') ? b.remark : String(b.remark).slice(0, 160) + (String(b.remark).length > 160 ? '…' : '')}</div></div>` : ''}
+      </div></div>
+      ${(b.photos || []).length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(b.photos)}` : ''}
+      ${cyclesBlock(b.cycles)}
+    </div>
+    <div class="card"><div class="card-h"><h3>🕒 ${t('timeline')}</h3></div><div class="card-b">${bankTimeline(b)}</div></div></div>`);
+}
+ACTIONS.back = () => { if (history.length > 1) history.back(); else go('#/banks'); };
+
+// ---------------------------------------------------------------------------
+// Approvals inbox (in-app approve / reject — same rules as Telegram)
+// ---------------------------------------------------------------------------
+const AP_TYPE = { ADD: ['➕ បញ្ចូលធនាគារថ្មី', '➕ New bank'], START: ['▶️ Start Use', '▶️ Start use'], REUSE: ['🔄 Reuse', '🔄 Reuse'], PAYBACK: ['💰 Agent Payback', '💰 Agent payback'] };
+const AP_COLOR = { ADD: 'var(--primary)', START: 'var(--ok)', REUSE: 'var(--violet)', PAYBACK: 'var(--gold)' };
+let apSeq = 0;
+function viewApprovals(el) {
+  const scope = S.ui.apScope;
+  mount(el, html`<div class="page-head"><div><h1>✅ ${t('approvals')}</h1><p>${L('Approve ឬ Reject ពីទីនេះ ឬពី Telegram — លទ្ធផលដូចគ្នា', 'Approve or reject here or in Telegram — same result')}</p></div>
+    <div class="seg"><button class="${scope === 'pending' ? 'on' : ''}" data-act="apScope" data-s="pending">${t('pending')}</button><button class="${scope === 'history' ? 'on' : ''}" data-act="apScope" data-s="history">${t('history')}</button></div></div>
+    <div id="apList"><div class="list">${[1, 2, 3].map(() => html`<div class="skeleton" style="height:130px"></div>`)}</div></div>`);
+  const my = ++apSeq;
+  api('approvals', { scope }).then(r => {
+    if (my !== apSeq) return;
+    const box = $('#apList', el); if (!box) return;
+    S.notif.pendingApprovals = r.pendingCount; updateBadges();
+    S.ui.apCache = r.approvals;
+    if (!r.approvals.length) return mount(box, emptyBox(scope === 'pending' ? '🎉' : '🗂️', scope === 'pending' ? L('គ្មានសំណើរង់ចាំ', 'No pending requests') : t('noData')));
+    mount(box, html`<div class="list">${r.approvals.map(apCard)}</div>`);
+    hydratePhotos(box);
+  }).catch(e => { const box = $('#apList', el); if (box) mount(box, html`<div class="banner bad">${e.message}</div>`); });
+}
+function apCard(a) {
+  const bk = a.bank || {};
+  const pend = a.status === 'Pending';
+  const multi = (a.type === 'ADD' || a.type === 'REUSE') && a.choices.length > 1;
+  const photos = (a.photoLinks || []).filter(u => u && u !== '-').map((u, i) => ({ k: i === 0 ? 'addPhone' : 'addImei', url: u }));
+  return html`<div class="ap" data-ap="${a.id}" style="border-left:4px solid ${AP_COLOR[a.type] || 'var(--border)'}">
+    <div class="row between wrap"><span class="typ" style="color:${AP_COLOR[a.type]}">${L((AP_TYPE[a.type] || [a.type])[0], (AP_TYPE[a.type] || [a.type, a.type])[1])}</span>
+      <span class="row">${a.legacy ? html`<span class="badge st-Pending">${t('legacy')}</span>` : ''}${pend ? stBadge('Pending') : html`<span class="badge ${a.decision === 'Approved' ? 'st-InUse' : 'st-Stopped'}">${a.decision || a.status}</span>`}</span></div>
+    <div class="row">${bk.type ? html`<div class="logo" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(bk.type)}">${String(bk.type).slice(0, 4)}</div>` : ''}
+      <div class="grow"><div class="b">${bk.name || a.recordId}</div><div class="small muted"><span class="mono">${bk.number || ''}</span> • ${bk.type || ''} • <a href="#/bank/${encodeURIComponent(a.recordId)}">${a.recordId}</a></div></div></div>
+    <div class="small" style="display:grid;gap:3px">
+      ${bk.phoneModel ? html`<div>📱 ${bk.phoneModel} (${bk.phoneColor}) • ${bk.phoneId} • <span class="mono">${bk.imei}</span></div>` : ''}
+      ${bk.agent ? html`<div>🕵️ ${bk.agent}${bk.prevAgent && bk.prevAgent !== '-' ? ' • ⏪ ' + bk.prevAgent : ''}</div>` : ''}
+      ${bk.staff ? html`<div>👤 ${bk.staff} • ${bk.bill === 'Small Bill' ? '🪙 Small Bill' : '💎 Big Bill'}</div>` : ''}
+      ${a.type === 'PAYBACK' ? html`<div class="b" style="color:var(--gold)">💵 ${vnd(a.amount)} • ${L('បំណុលបច្ចុប្បន្ន', 'Current debt')} ${vnd(bk.shortFloat)}${a.remark ? ' • ' + a.remark : ''}</div>` : ''}
+      <div class="muted">🙋 ${t('requestedBy')} ${a.requestedBy} • ${a.requestedAt}</div>
+      ${!pend ? html`<div class="muted">⚖️ ${t('decidedBy')} ${a.decidedBy || '-'} • ${a.decidedAt || ''}${a.note ? ' • ' + a.note : ''}</div>` : ''}
+    </div>
+    ${photos.length ? photoGrid(photos) : ''}
+    ${pend ? html`${multi ? html`<div><div class="lbl" style="margin-bottom:6px">${t('chooseAgent')}</div><div class="agent-pick">${a.choices.map((c, i) => html`<button class="chip" data-act="apPick" data-ap="${a.id}" data-i="${i}">${c}</button>`)}</div></div>` : ''}
+      <div class="actions"><button class="btn ok" data-act="apDecide" data-ap="${a.id}" data-ok="1" ${multi ? raw('disabled') : ''}>✓ ${t('approve')}${!multi && a.choices[0] && a.type !== 'PAYBACK' ? ' • ' + a.choices[0] : ''}</button>
+      <button class="btn bad-ghost" data-act="apDecide" data-ap="${a.id}" data-ok="0">✕ ${t('reject')}</button></div>` : ''}
+  </div>`;
+}
+ACTIONS.apScope = (b) => { S.ui.apScope = b.dataset.s; render(); };
+ACTIONS.apPick = (b) => {
+  const card = b.closest('.ap');
+  $$('[data-act="apPick"]', card).forEach(x => x.classList.toggle('on', x === b));
+  card.dataset.pick = b.dataset.i;
+  const ok = $('[data-act="apDecide"][data-ok="1"]', card); ok.disabled = false; ok.textContent = '✓ ' + t('approve') + ' • ' + b.textContent;
+};
+ACTIONS.apDecide = (b) => {
+  const card = b.closest('.ap');
+  const a = (S.ui.apCache || []).find(x => x.id === b.dataset.ap);
+  if (!a) return;
+  const approve = b.dataset.ok === '1';
+  const idx = card.dataset.pick !== undefined ? parseInt(card.dataset.pick, 10) : 0;
+  const bk = a.bank || {};
+  openModal({ title: approve ? '✓ ' + t('approve') : '✕ ' + t('reject'), render(m) {
+    mount(m.body, html`<div class="bank-pill"><div class="grow"><div class="b">${L((AP_TYPE[a.type] || [a.type])[0], (AP_TYPE[a.type] || [a.type, a.type])[1])}</div><div class="small muted">${bk.type || ''} • <span class="mono">${bk.number || ''}</span> • ${a.recordId}</div></div></div>
+      ${approve && a.choices[idx] && a.type !== 'PAYBACK' ? html`<div class="banner info">🕵️ ${a.choices[idx]}</div>` : ''}
+      ${approve && a.type === 'PAYBACK' ? html`<div class="banner info">💵 ${vnd(a.amount)}</div>` : ''}
+      ${!approve ? html`<div class="banner warn">${a.type === 'REUSE' ? L('Reject Reuse នឹងត្រឡប់ទិន្នន័យទៅដូចមុន (rollback)', 'Rejecting a reuse rolls the data back') : L('សំណើនេះនឹងត្រូវបដិសេធ', 'This request will be rejected')}</div>` : ''}
+      ${actionPwdField()}`);
+    submitFoot(m, approve ? '✓ ' + t('approve') : '✕ ' + t('reject'), approve ? 'ok' : 'bad', async () => {
+      const r = await api('decide', { approvalId: a.id, approve, choiceIndex: idx, actionPassword: $('#f_actionPwd', m.body).value });
+      m.close(); toast(msg(r.message), 'ok');
+      await loadData(true);
+    });
+    setTimeout(() => $('#f_actionPwd', m.body).focus(), 50);
+  } });
+};
+
+// ---------------------------------------------------------------------------
+// Counter
+// ---------------------------------------------------------------------------
+function viewCounter(el) {
+  const d = S.data;
+  const live = d.banks.filter(b => !b.isRejected && b.status === 'Stopped' && !b.hasBeenReused && !b.isPhoneReused);
+  const pending = live.filter(b => b.can.counterReceive && b.counterStatus !== 'Counter Received');
+  const holding = live.filter(b => b.counterStatus === 'Counter Received' && b.can.counterReturn);
+  const stockRet = can('counterRet') ? d.phones.filter(p => p.can.returnToAgent && (p.stockStatus === 'Available' || p.stockStatus === 'Damaged')) : [];
+  const tabs = [];
+  if (can('counterRec') || can('counterRet')) tabs.push({ id: 'pending', label: '📥 ' + t('waitingCounter'), n: pending.length });
+  if (can('counterRet')) tabs.push({ id: 'holding', label: '🏢 ' + t('holding'), n: holding.length });
+  if (stockRet.length) tabs.push({ id: 'stock', label: '📱 ' + L('ពីស្តុក', 'From stock'), n: stockRet.length });
+  if (can('viewCounterHistory')) tabs.push({ id: 'history', label: '🗂️ ' + t('returnedLog'), n: d.counterLogs.length });
+  if (!tabs.length) return mount(el, emptyBox('🔒', L('គ្មានសិទ្ធិ', 'No permission')));
+  if (!tabs.some(x => x.id === S.ui.counterTab)) S.ui.counterTab = tabs[0].id;
+  const tab = S.ui.counterTab;
+  let body;
+  const q = S.ui.counterQuery || '';
+  if (tab === 'pending' || tab === 'holding') {
+    const list = (tab === 'pending' ? pending : holding).filter(b => matchQ(q, [b.recordId, b.bankNumber, b.bankName, b.bankType, b.imei || '', b.phoneId || '', b.agent || '']));
+    body = list.length ? html`<div class="list">${list.map(b => html`<div class="item" style="cursor:default">${bankLogo(b)}<div class="grow">
+      <div class="t1 ellipsis">${b.bankName} • <span class="mono">${b.bankNumber}</span></div>
+      <div class="t2">📱 ${hv(b.phoneModel)} (${b.phoneColor}) • ${b.phoneId} • <span class="mono">${hv(b.imei)}</span>${agentVisible() ? ' • ' + b.agent : ''}</div>
+      <div class="t2">🛑 ${hv(b.stopDate)}${b.dateReturn && b.dateReturn !== '-' ? ' • 📆 ' + b.dateReturn : ''} • ${stBadge(b.counterStatus === '-' ? 'Pending Counter' : b.counterStatus)}</div></div>
+      <div class="right">${tab === 'pending' && can('counterRec') && b.can.counterReceive ? html`<button class="btn sm" data-act="counterRec" data-rec="${b.recordId}">📥 ${t('counterRec')}</button>` : ''}
+      ${can('counterRet') && b.can.counterReturn ? html`<button class="btn sm soft" data-act="counterRet" data-rec="${b.recordId}">📤 ${t('counterRet')}</button>` : ''}
+      <button class="chip" data-go="#/bank/${encodeURIComponent(b.recordId)}">${t('details')}</button></div></div>`)}</div>` : emptyBox('✨', L('គ្មានទូរស័ព្ទរង់ចាំ', 'Nothing waiting'));
+  } else if (tab === 'stock') {
+    const list = stockRet.filter(p => matchQ(q, [p.phoneId, p.model, p.imei || '', p.owner || '']));
+    body = html`<div class="banner info">${L('ប្រគល់ទូរស័ព្ទពីស្តុកដៃ Staff ទៅ Agent (ត្រូវការរូប 4)', 'Return a phone from staff stock to its agent (4 photos)')}</div>
+      <div class="list">${list.map(p => html`<div class="item" style="cursor:default"><div class="logo" style="background:var(--info)">📱</div><div class="grow"><div class="t1">${p.model} (${p.color}) • ${p.phoneId}</div><div class="t2"><span class="mono">${hv(p.imei)}</span>${p.owner ? ' • ' + p.owner : ''} • ${stBadge(p.stockStatus)}</div></div>
+      <div class="right"><button class="btn sm soft" data-act="counterRetStock" data-ph="${p.phoneId}">📤 ${t('counterRet')}</button></div></div>`)}</div>`;
+  } else {
+    const list = d.counterLogs.filter(c => matchQ(q, [c.recordId, c.bankNumber, c.bankName, c.imei || '', c.model, c.handledBy, c.agent || '']));
+    body = list.length ? html`<div class="list">${list.slice(0, 200).map(c => html`<div class="card"><div class="card-b">
+      <div class="row between wrap"><div class="b">${c.action === 'Counter Received' ? '📥' : '📤'} ${stLabel(c.action)} • <span class="mono">${c.recordId}</span></div><span class="xs muted mono">${c.timestamp}</span></div>
+      <div class="small muted" style="margin:4px 0 8px">${c.bankType} ${c.bankName} • <span class="mono">${c.bankNumber}</span>${c.agent ? ' • ' + c.agent : ''} • 📱 ${c.model} (${c.color}) • <span class="mono">${hv(c.imei)}</span> • ${c.condition} • ${L('ដោយ', 'by')} ${c.handledBy}</div>
+      ${c.note && c.note !== '-' ? html`<div class="small" style="margin-bottom:8px">📝 ${c.note}</div>` : ''}${c.photos.length ? photoGrid(c.photos) : ''}</div></div>`)}</div>` : emptyBox('🗂️');
+  }
+  mount(el, html`<div class="page-head"><div><h1>🏢 ${t('counter')}</h1><p>${L('ទទួលទូរស័ព្ទពី Staff និងប្រគល់ឱ្យ Agent', 'Receive phones from staff and return them to agents')}</p></div></div>
+    <div class="chips" style="margin-bottom:12px">${tabs.map(x => html`<button class="chip ${tab === x.id ? 'on' : ''}" data-act="counterTab" data-t="${x.id}">${x.label} <span class="n">${x.n}</span></button>`)}</div>
+    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="cnQ" type="search" placeholder="${t('search')}" value="${q}"></div></div>
+    <div id="cnBody">${body}</div>`);
+  const qi = $('#cnQ', el); let tmr;
+  qi.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { S.ui.counterQuery = qi.value.trim(); render(); const n = $('#cnQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 300); });
+}
+ACTIONS.counterTab = (b) => { S.ui.counterTab = b.dataset.t; render(); };
+
+// ---------------------------------------------------------------------------
+// Phone stock
+// ---------------------------------------------------------------------------
+const STOCK_FILTERS = [['all', 'all'], ['Available', 'Available'], ['Returned to Agent', 'Returned to Agent'], ['In Use', 'In Use'], ['Damaged', 'Damaged'], ['Offset', 'Offset'], ['Rejected', 'Rejected']];
+function viewStock(el) {
+  const d = S.data, ph = d.phones, st = d.stock;
+  const f = S.ui.stockFilter;
+  mount(el, html`<div class="page-head"><div><h1>📱 ${t('stock')}</h1><p>${ph.length} ${L('គ្រឿង', 'phones')}</p></div>
+    <div class="actions">${can('phoneInvAdd') ? html`<button class="btn" data-act="addPhone">➕ ${t('addPhone')}</button>` : ''}${can('exportPhone') ? html`<button class="btn ghost" data-act="exportPhones">⬇️ ${t('export')}</button>` : ''}</div></div>
+    <div class="kpis" style="margin-bottom:14px">
+      <button class="kpi tone-info" data-act="stockFilter" data-f="Available"><div class="k"><span class="ic">🔵</span>${stLabel('Available')}</div><div class="v">${st.staff}</div></button>
+      <button class="kpi tone-violet" data-act="stockFilter" data-f="Returned to Agent"><div class="k"><span class="ic">🟣</span>${stLabel('Returned to Agent')}</div><div class="v">${st.agent}</div></button>
+      <button class="kpi tone-ok" data-act="stockFilter" data-f="In Use"><div class="k"><span class="ic">🟢</span>${stLabel('In Use')}</div><div class="v">${st.inUse}</div></button>
+      <button class="kpi tone-bad" data-act="stockFilter" data-f="Damaged"><div class="k"><span class="ic">🔴</span>${stLabel('Damaged')}</div><div class="v">${st.damaged}</div><div class="s">Offset ${st.offset} • Rejected ${st.rejected}</div></button></div>
+    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="stQ" type="search" placeholder="${t('search')}" value="${S.ui.stockQuery}"></div></div>
+    <div class="chips" style="margin-bottom:12px">${STOCK_FILTERS.map(([id]) => html`<button class="chip ${f === id ? 'on' : ''}" data-act="stockFilter" data-f="${id}">${id === 'all' ? t('all') : stLabel(id)} <span class="n">${id === 'all' ? ph.length : ph.filter(p => p.stockStatus === id).length}</span></button>`)}</div>
+    <div id="stList"></div>`);
+  const draw = () => {
+    const list = ph.filter(p => f === 'all' || p.stockStatus === f).filter(p => matchQ(S.ui.stockQuery, [p.phoneId, p.model, p.color, p.imei || '', p.owner || '', p.bankNumber, p.bankName, p.recordId])).slice().reverse();
+    const box = $('#stList', el);
+    if (!list.length) return mount(box, emptyBox('📭'));
+    mount(box, html`<div class="list">${list.slice(0, 300).map(p => html`<button class="item" data-act="phoneDetail" data-ph="${p.phoneId}">
+      <div class="logo" style="background:${p.stockStatus === 'Damaged' ? 'var(--bad)' : p.stockStatus === 'In Use' ? 'var(--ok)' : p.stockStatus === 'Returned to Agent' ? 'var(--violet)' : p.excluded ? 'var(--muted)' : 'var(--info)'}">📱</div>
+      <div class="grow"><div class="t1 ellipsis">${p.model} <span class="muted">(${p.color})</span> • <span class="mono">${p.phoneId}</span></div>
+      <div class="t2 ellipsis"><span class="mono">${hv(p.imei)}</span>${p.owner ? ' • ' + t('owner') + ': ' + p.owner : ''}${p.isCrossAgentUse ? ' • ⚠️ ' + p.usingAgent : ''}${p.bankNumber && p.bankNumber !== '-' ? ' • 🏦 ' + p.bankNumber : ''}</div></div>
+      <div class="right">${stBadge(p.stockStatus)}<span class="xs muted">${p.condition}</span></div></button>`)}</div>`);
+  };
+  let tmr;
+  $('#stQ', el).addEventListener('input', (e) => { clearTimeout(tmr); tmr = setTimeout(() => { S.ui.stockQuery = e.target.value.trim(); draw(); }, 150); });
+  draw();
+}
+ACTIONS.stockFilter = (b) => { S.ui.stockFilter = b.dataset.f; render(); };
+ACTIONS.exportPhones = () => {
+  const rows = S.data.phones.map(p => [p.phoneId, p.owner, p.usingAgent, p.model, p.color, p.imei, p.condition, p.stockStatus, p.bankType, p.bankName, p.bankNumber, p.recordId, p.receivedDate, p.returnedDate, p.history, p.remark, p.details].map(v => v === null ? '🔒' : v));
+  downloadCsv(`GO7_PhoneStock_${todayYmd()}.csv`, ['Phone ID', 'Owner', 'Using Agent', 'Model', 'Color', 'IMEI', 'Condition', 'Stock Status', 'Bank Type', 'Bank Name', 'Bank Number', 'Record ID', 'Received', 'Returned', 'History', 'Remark', 'Details'], rows, 'EXPORT_PHONE_STOCK');
+};
+function phoneActions(p) {
+  const c = p.can, a = [];
+  if (c.markDamaged && canAny(['invDamaged', 'phoneInvManage'])) a.push(html`<button class="btn bad sm" data-act="phoneStatus" data-ph="${p.phoneId}" data-mode="damaged">🔴 ${t('markDamaged')}</button>`);
+  if (c.restore && canAny(['phoneInvManage', 'invToStaff'])) a.push(html`<button class="btn ok sm" data-act="phoneStatus" data-ph="${p.phoneId}" data-mode="restore">🛠️ ${t('restore')}</button>`);
+  if (c.moveToAvailable && canAny(['invToStaff', 'phoneInvManage'])) a.push(html`<button class="btn soft sm" data-act="phoneStatus" data-ph="${p.phoneId}" data-mode="toStaff">🔵 ${t('toStaff')}</button>`);
+  if (c.returnToAgent && canAny(['invReturnAgent', 'phoneInvManage'])) a.push(html`<button class="btn sm" style="background:var(--violet)" data-act="phoneStatus" data-ph="${p.phoneId}" data-mode="toAgent">📤 ${t('returnAgent')}</button>`);
+  if (c.returnToAgent && can('counterRet') && (p.stockStatus === 'Available' || p.stockStatus === 'Damaged')) a.push(html`<button class="btn ghost sm" data-act="counterRetStock" data-ph="${p.phoneId}">📸 ${L('ប្រគល់ (Counter 4 រូប)', 'Return (counter, 4 photos)')}</button>`);
+  if (c.offset && canAny(['invOffset', 'phoneInvManage'])) a.push(html`<button class="btn ghost sm" data-act="offsetPhone" data-ph="${p.phoneId}">🔄 ${t('offsetPhone')}</button>`);
+  return a;
+}
+ACTIONS.phoneDetail = (b) => {
+  const p = phoneById(b.dataset.ph); if (!p) return;
+  openModal({ title: '📱 ' + p.phoneId, size: 'wide', render(m) {
+    const acts = phoneActions(p);
+    mount(m.body, html`<div class="row between wrap" style="margin-bottom:12px"><div><div class="b" style="font-size:17px">${p.model} (${p.color})</div><div class="mono small muted">${hv(p.imei)}</div></div><div class="row">${stBadge(p.stockStatus)}<span class="badge st-${p.condition === 'Damaged' ? 'Damaged' : 'Available'}">${p.condition}</span></div></div>
+      ${p.isCrossAgentUse ? html`<div class="banner warn">⚠️ ${L('ទូរស័ព្ទរបស់ ', 'Phone of ')}${p.owner}${L(' កំពុងប្រើដោយ ', ' is used by ')}${p.usingAgent}</div>` : ''}
+      ${acts.length ? html`<div class="actions" style="margin-bottom:14px">${acts}</div>` : ''}
+      <div class="kv">${kvBox(t('owner'), p.owner)}${kvBox(L('Agent កំពុងប្រើ', 'Using agent'), p.usingAgent)}${kvBox(L('ធនាគារ', 'Bank'), `${p.bankType} ${p.bankName} (${p.bankNumber})`)}
+        ${kvBox('Record', p.recordId)}${kvBox(L('ស្ថានភាពធនាគារ', 'Bank status'), p.linkedBankStatus)}${kvBox(L('ថ្ងៃទទួល', 'Received'), p.receivedDate)}${kvBox(L('ថ្ងៃប្រគល់', 'Returned'), p.returnedDate)}</div>
+      <div style="margin-top:12px" class="small"><div class="lbl">🔗 ${t('history')}</div><div style="margin:4px 0 10px">${p.history}</div><div class="lbl">📝 ${t('remark')}</div><div style="white-space:pre-wrap;margin-top:4px">${p.details !== '-' ? p.details : p.remark}</div></div>
+      ${p.photos.length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(p.photos)}` : ''}${cyclesBlock(p.cycles)}
+      ${p.recordId && p.recordId !== '-' && bankByRec(p.recordId) ? html`<div style="margin-top:14px"><button class="btn ghost" data-go="#/bank/${encodeURIComponent(p.recordId)}">🏦 ${L('មើលធនាគារ', 'Open bank')} ${p.recordId}</button></div>` : ''}`);
+    mount(m.foot, html`<button class="btn ghost" data-close>${t('close')}</button>`);
+    hydratePhotos(m.body);
+  } });
+};
+
+// ---------------------------------------------------------------------------
+// Monthly roster
+// ---------------------------------------------------------------------------
+function monthOptions() {
+  const set = {}; const now = new Date();
+  for (let i = 0; i < 6; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); set[d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')] = true; }
+  (S.data.rosterMonths || []).forEach(n => { const m = n.match(/^Roster_(\d{4})_(\d{2})$/); if (m) set[m[1] + '-' + m[2]] = true; });
+  return Object.keys(set).sort().reverse();
+}
+let rosterSeq = 0;
+function viewRoster(el) {
+  const months = monthOptions();
+  if (!S.ui.rosterMonth) S.ui.rosterMonth = months[0];
+  mount(el, html`<div class="page-head"><div><h1>📅 ${t('roster')}</h1><p>${L('គណនាផ្ទាល់ពី Database (ដូច Sheet Roster)', 'Calculated live from the database (same as the Roster sheet)')}</p></div>
+    <div class="actions"><select class="input" id="rsMonth" style="width:auto;min-width:150px">${months.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${m}</option>`)}</select>
+    ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}</div></div>
+    <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--roster-b)"></i>B = Big Bill</span><span><i style="background:var(--roster-s)"></i>S = Small Bill</span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')}</span></div>
+    <div id="rsBody"><div class="skeleton" style="height:320px"></div></div>`);
+  $('#rsMonth', el).addEventListener('change', (e) => { S.ui.rosterMonth = e.target.value; render(); });
+  const my = ++rosterSeq;
+  api('roster', { month: S.ui.rosterMonth }).then(r => {
+    if (my !== rosterSeq) return;
+    S.ui.rosterData = r;
+    const box = $('#rsBody', el); if (!box) return;
+    if (!r.rows.length) return mount(box, emptyBox('📅'));
+    const days = Array.from({ length: r.daysInMonth }, (_, i) => i + 1);
+    const now = new Date(); const isCur = now.getFullYear() === r.year && now.getMonth() + 1 === r.month;
+    const dow = d => ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(r.year, r.month - 1, d).getDay()];
+    mount(box, html`<div class="roster-wrap"><table class="roster"><thead><tr><th class="sticky">${t('banks')} (${r.rows.length})</th>${days.map(d => html`<th class="${isCur && d === now.getDate() ? 'today' : ''}">${d}<br><span class="xs">${dow(d)}</span></th>`)}<th>${t('count1M')}</th><th>${t('totalUse')}</th><th>${t('staffInUse')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}</tr></thead>
+      <tbody>${r.rows.map(x => html`<tr><td class="sticky" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><a href="#/bank/${encodeURIComponent(x.recordId)}" class="b">${x.bankType} • ${x.bankNumber}</a><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
+        ${x.days.map(v => html`<td class="d ${v}">${v}</td>`)}<td class="sum">${hv(x.monthDays)}</td><td class="sum">${hv(x.totalDays)}</td><td class="sum">${hv(x.staff)}</td>${agentVisible() ? html`<td class="sum">${hv(x.agent)}</td>` : ''}</tr>`)}</tbody></table></div>`);
+  }).catch(e => { const box = $('#rsBody', el); if (box) mount(box, html`<div class="banner bad">${e.message}</div>`); });
+}
+ACTIONS.exportRoster = () => {
+  const r = S.ui.rosterData; if (!r) return;
+  const days = Array.from({ length: r.daysInMonth }, (_, i) => String(i + 1));
+  downloadCsv(`GO7_Roster_${r.year}_${String(r.month).padStart(2, '0')}.csv`, ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Start Date', 'Stop Date'].concat(days, ['1 Month Use', 'Total Use', 'Staff In Use', 'Bill Type']),
+    r.rows.map(x => [x.recordId, x.bankType, x.bankName, x.bankNumber, x.agent, x.prevAgent, x.startDate, x.stopDate].concat(x.days, [x.monthDays, x.totalDays, x.staff, x.bill]).map(v => v === null ? '🔒' : v)), 'EXPORT_ROSTER');
+};
+
+// ---------------------------------------------------------------------------
+// Reports
+// ---------------------------------------------------------------------------
+function viewReports(el) {
+  const d = S.data, banks = d.banks.filter(b => !b.isRejected);
+  const showAg = agentVisible();
+  const by = {};
+  banks.forEach(b => {
+    const k = showAg ? (b.agent || '-') : (b.bankType || '-');
+    const o = by[k] = by[k] || { total: 0, inUse: 0, stopped: 0, waiting: 0, debt: 0, paid: 0 };
+    o.total++; if (b.status === 'In Use') o.inUse++; else if (b.status === 'Stopped') o.stopped++; else o.waiting++;
+    o.debt += b.shortFloat || 0; o.paid += b.amtPay || 0;
+  });
+  const keys = Object.keys(by).sort();
+  const debtRows = banks.filter(b => (b.shortFloat || 0) > 0 || (b.amtPay || 0) > 0).sort((a, b) => (b.shortFloat || 0) - (a.shortFloat || 0));
+  mount(el, html`<div class="page-head"><div><h1>📊 ${t('reports')}</h1><p>${d.today}</p></div>
+    <div class="actions">${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('banks')}</button>` : ''}${can('exportPhone') && d.phones.length ? html`<button class="btn ghost" data-act="exportPhones">⬇️ ${t('stock')}</button>` : ''}
+    ${can('exportBank') && d.payLogs.length ? html`<button class="btn ghost" data-act="exportPaybacks">⬇️ ${t('paybacks')}</button>` : ''}${can('exportBank') && d.counterLogs.length ? html`<button class="btn ghost" data-act="exportCounter">⬇️ ${t('counter')}</button>` : ''}</div></div>
+    ${can('viewBanksReport') ? html`<div class="card"><div class="card-h"><h3>🏦 ${showAg ? L('សង្ខេបតាម Agent', 'Summary by agent') : L('សង្ខេបតាមប្រភេទធនាគារ', 'Summary by bank type')}</h3></div>
+      <div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th><th class="r">${t('all')}</th><th class="r">${stLabel('In Use')}</th><th class="r">${stLabel('Stopped')}</th><th class="r">${t('pending')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}${canCol('amtPay') ? html`<th class="r">${t('amtPay')}</th>` : ''}</tr></thead>
+      <tbody>${keys.map(k => html`<tr style="cursor:default"><td class="b">${k}</td><td class="r mono">${by[k].total}</td><td class="r mono">${by[k].inUse}</td><td class="r mono">${by[k].stopped}</td><td class="r mono">${by[k].waiting}</td>${canCol('shortFloat') ? html`<td class="r mono">${vnd(by[k].debt)}</td>` : ''}${canCol('amtPay') ? html`<td class="r mono">${vnd(by[k].paid)}</td>` : ''}</tr>`)}</tbody></table></div></div>` : ''}
+    ${can('viewDetailReport') && canCol('shortFloat') ? html`<div class="section-title"><h3>💸 ${L('របាយការណ៍បំណុល / ការសង', 'Debt / payback report')}</h3><span class="small muted">${debtRows.length}</span></div>
+      ${debtRows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th><th class="r">${t('shortFloat')}</th><th class="r">${t('amtPay')}</th><th class="r">${t('payCount')}</th><th>${t('firstPay')}</th></tr></thead>
+      <tbody>${debtRows.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td><td class="r mono" style="color:var(--ok)">${hv(b.amtPay, vnd)}</td><td class="r mono">${hv(b.payCount)}</td><td class="mono">${hv(b.firstPay)}</td></tr>`)}</tbody></table></div>` : emptyBox('✨')}` : ''}
+    ${!can('viewBanksReport') && !can('viewDetailReport') ? emptyBox('📊', L('ប្រើប៊ូតុងខាងលើដើម្បីទាញយក', 'Use the buttons above to download')) : ''}`);
+}
+ACTIONS.exportPaybacks = () => downloadCsv(`GO7_Paybacks_${todayYmd()}.csv`, ['Log ID', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Pay Amount', 'Remaining Debt', 'Pay Date', 'Remark', 'Approved By'],
+  S.data.payLogs.map(p => [p.logId, p.recordId, p.bankType, p.bankName, p.bankNumber, p.agent === null ? '🔒' : p.agent, p.payAmount, p.remainingDebt, p.payDate, p.payRemark, p.approvedBy]), 'EXPORT_PAYBACK_LOG');
+ACTIONS.exportCounter = () => downloadCsv(`GO7_Counter_${todayYmd()}.csv`, ['Time', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Phone ID', 'Action', 'Model', 'Color', 'IMEI', 'Condition', 'Note', 'Handled By'],
+  S.data.counterLogs.map(c => [c.timestamp, c.recordId, c.bankType, c.bankName, c.bankNumber, c.agent === null ? '🔒' : c.agent, c.phoneId, c.action, c.model, c.color, c.imei === null ? '🔒' : c.imei, c.condition, c.note, c.handledBy]), 'EXPORT_COUNTER_LOG');
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+const LV_IC = { action: '⚡', success: '✅', danger: '🚨', warning: '⚠️', info: 'ℹ️' };
+function notifRow(n) {
+  const unread = n.ms > (S.notif.lastReadMs || 0);
+  return html`<div class="nt lv-${n.level || 'info'} ${unread ? 'unread' : ''}" data-act="openNotif" data-link="${n.link || (n.rec ? '#/bank/' + n.rec : '')}">
+    <div class="ic">${LV_IC[n.level] || '🔔'}</div><div class="grow"><div class="t1 b small">${n.title}</div><div class="small muted">${n.body}</div><div class="xs muted mono" style="margin-top:2px">${timeAgo(n.ms)} • ${n.time}</div></div></div>`;
+}
+function viewNotifications(el) {
+  const items = S.notif.items || [];
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  mount(el, html`<div class="page-head"><div><h1>🔔 ${t('notifications')}</h1><p>${S.notif.unread ? S.notif.unread + L(' មិនទាន់អាន', ' unread') : L('បានអានទាំងអស់', 'All caught up')}</p></div>
+    <div class="actions">${perm === 'default' ? html`<button class="btn soft" data-act="enableNotif">🔔 ${t('enableNotif')}</button>` : ''}<button class="btn ghost" data-act="markAllRead">✓ ${t('markAllRead')}</button></div></div>
+    ${perm === 'denied' ? html`<div class="banner warn">${L('ការជូនដំណឹងលើឧបករណ៍ត្រូវបានបិទក្នុង Browser — បើកវិញក្នុង Site settings', 'Device notifications are blocked — allow them in the browser site settings')}</div>` : ''}
+    <div class="card">${items.length ? items.map(notifRow) : emptyBox('🔕')}</div>`);
+}
+ACTIONS.openNotif = (b) => { const l = b.dataset.link; if (l) go(l.charAt(0) === '#' ? l : '#/bank/' + l); };
+ACTIONS.enableNotif = () => enableDeviceNotifications();
+ACTIONS.markAllRead = async () => {
+  try { await api('markNotificationsRead', {}); S.notif.unread = 0; S.notif.lastReadMs = Date.now(); updateBadges(); render(); } catch (e) { toast(e.message, 'bad'); }
+};
+
+// ---------------------------------------------------------------------------
+// Audit logs / my logs
+// ---------------------------------------------------------------------------
+let logSeq = 0;
+function viewLogs(el) {
+  const mine = route().name === 'mylogs' || !can('auditLogs');
+  mount(el, html`<div class="page-head"><div><h1>${mine ? '📜 ' + t('myLogs') : '🛡️ ' + t('logs')}</h1><p>${mine ? L('200 សកម្មភាពចុងក្រោយ', 'Last 200 actions') : L('400 សកម្មភាពចុងក្រោយ', 'Last 400 actions')}</p></div></div>
+    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="lgQ" type="search" placeholder="${L('ស្វែងរក ឈ្មោះ ប្រភេទ ឬព័ត៌មាន…', 'Search user, type or detail…')}" value="${S.ui.logQuery || ''}"></div><button class="btn ghost" id="lgGo">🔍</button></div>
+    <div id="lgBody"><div class="skeleton" style="height:240px"></div></div>`);
+  const load = () => {
+    const my = ++logSeq;
+    S.ui.logQuery = $('#lgQ', el).value.trim();
+    api('logs', { scope: mine ? 'mine' : 'all', q: S.ui.logQuery }).then(r => {
+      if (my !== logSeq) return;
+      const box = $('#lgBody', el); if (!box) return;
+      if (!r.logs.length) return mount(box, emptyBox('📜'));
+      const danger = /FAIL|LOCK|DENIED|SECURITY|INVALID|REJECT/;
+      mount(box, html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('ពេលវេលា', 'Time')}</th>${mine ? '' : html`<th>${t('username')}</th><th>Role</th>`}<th>${L('ប្រភេទ', 'Type')}</th><th>${t('details')}</th><th>${L('ឧបករណ៍', 'Device')}</th></tr></thead>
+        <tbody>${r.logs.map(x => html`<tr style="cursor:default"><td class="mono xs" style="white-space:nowrap">${x.time}</td>${mine ? '' : html`<td class="b">${x.username}</td><td class="small">${x.role}</td>`}
+        <td><span class="badge ${danger.test(x.type) ? 'st-Stopped' : 'st-Available'}">${x.type}</span></td><td class="small" style="min-width:260px">${x.details}</td><td class="xs muted" style="max-width:200px">${x.device}</td></tr>`)}</tbody></table></div>`);
+    }).catch(e => { const box = $('#lgBody', el); if (box) mount(box, html`<div class="banner bad">${e.message}</div>`); });
+  };
+  $('#lgGo', el).addEventListener('click', load);
+  $('#lgQ', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
+  load();
+}
+
+// ---------------------------------------------------------------------------
+// Settings: profile, password, Telegram, exchange rate, agents, users, roles
+// ---------------------------------------------------------------------------
+const ROLES_CFG = ['Manager', 'Executive', 'Senior Controller', 'Controller', 'Counter'];
+const PERM_COL_LABELS = {
+  agent: '🕵️ Agent F/M/SG', prevAgent: '⏪ Previous Agent (Reuse)', phone: '📱 Phone Model, Color & Photo', imei: '🔢 Phone IMEI & Document Photos',
+  status: '📌 Status', startDate: '📅 Start Date', stopDate: '🛑 Stop Date', count1M: '🗓️ 1 Month Use', totalUse: '📊 Total Date Use',
+  shortFloat: '⚠️ Short Float (Debt)', amtPay: '✅ Amt Agent Pay', payCount: '🔢 Payback Count', firstPay: '📆 First Payback Date', remark: '📝 Remark',
+  dateReturn: '📥 Date Return from Staff', counterStatus: '🏢 Counter Status', staffInUse: '👤 Staff In Use', billType: '💵 Bill Type (Big / Small Bill & Days)'
+};
+const PERM_BTN_LABELS = {
+  bankProcessing: '🔄 Open Bank Processing Page', addBank: '➕ Add Bank', refreshData: '🔄 Refresh Data', viewOperating: '⚡ Open Operating Page',
+  opCardStartUse: '▶️ Operating: Start Use', opCardStopUse: '🛑 Operating: Stop Use', opCardReuse: '🔄 Operating: Reuse', opCardPayback: '💰 Operating: Payback',
+  opCardWaiting: '⏳ Operating: Waiting Approval', opCardPendingCounter: '📥 Operating: Pending Counter Receive', opCardReturnedAgent: '📤 Operating: Return to Agent',
+  startUse: '▶️ Start Use', stopUse: '🛑 Stop Use', reuse: '🔄 Reuse', payback: '💰 Agent Payback', editStartDate: '📅 Edit Start Date (✏️)', editStopDate: '🛑 Edit Stop Date (✏️)',
+  editStaffBill: '👤 Edit Staff In Use & Big/Small Bill (✏️)', viewBillPeriods: '👁️ View Bill Usage Periods', viewRemarkDetail: '📝 View Full Remark',
+  viewImeiPhotos: '🔢 View IMEI & 6 Staged Photos', resetBillHistory: '🔄 Reset Old Bill Switch History', inAppTgApprove: '⚡ In-App / Telegram Approve & Reject',
+  counterRec: '📥 Counter Received', counterRet: '📤 Return to Agent', viewCounterHistory: '🏢 Counter History', phoneInv: '📱 Open Phone Stock',
+  phoneInvAdd: '➕ Add Phone to Stock', invReturnAgent: '📤 Return to Agent (Phone Stock)', invToStaff: '🔵 To Staff Stock', invOffset: '🔄 Offset Old Phone Stock',
+  invDamaged: '🔴 Mark Phone Damaged', phoneInvManage: '🛠️ Available / Restore Phone', viewBanksReport: '🏦 Banks Data Explorer', viewDetailReport: '📊 Detailed Debt/Pay Report',
+  viewRoster: '📅 Monthly Roster', exportBank: '📥 Export Bank Report', exportPhone: '📥 Export Phone Stock', exportRoster: '📥 Export Roster',
+  myLogs: '📜 My Activity Logs', changeOwnPwd: '🔑 Change Own Password', roleSettings: '⚙️ Role & Account Settings', auditLogs: '🛡️ All System Audit Logs', saveExchangeRate: '💾 Save Exchange Rate'
+};
+const PERM_GROUPS = [
+  { t: '⚡ 1. Operating', keys: ['viewOperating', 'opCardStartUse', 'opCardStopUse', 'opCardReuse', 'opCardPayback', 'opCardWaiting', 'opCardPendingCounter', 'opCardReturnedAgent'] },
+  { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove'] },
+  { t: '🏢 3. Counter', keys: ['viewCounterHistory', 'counterRec', 'counterRet'] },
+  { t: '📱 4. Phone stock', keys: ['phoneInv', 'phoneInvAdd', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged', 'phoneInvManage'] },
+  { t: '📊 5. Reports & export', keys: ['viewBanksReport', 'viewDetailReport', 'viewRoster', 'exportBank', 'exportPhone', 'exportRoster'] },
+  { t: '⚙️ 6. System', keys: ['refreshData', 'changeOwnPwd', 'myLogs', 'roleSettings', 'auditLogs', 'saveExchangeRate'] }
+];
+const LINKED_PAIRS = {
+  startUse: ['opCardStartUse'], opCardStartUse: ['startUse'], stopUse: ['opCardStopUse'], opCardStopUse: ['stopUse'],
+  reuse: ['opCardReuse'], opCardReuse: ['reuse'], payback: ['opCardPayback'], opCardPayback: ['payback'],
+  counterRec: ['opCardPendingCounter'], opCardPendingCounter: ['counterRec'], counterRet: ['opCardReturnedAgent', 'invReturnAgent'], opCardReturnedAgent: ['counterRet'],
+  invReturnAgent: ['counterRet', 'phoneInvManage'], invToStaff: ['phoneInvManage'], invOffset: ['phoneInvManage'], invDamaged: ['phoneInvManage'],
+  phoneInv: ['phoneInvAdd', 'phoneInvManage', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged']
+};
+
+function viewSettings(el) {
+  const p = S.profile || {}, d = S.data;
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const sections = [];
+  sections.push(html`<div class="card"><div class="card-h"><h3>👤 ${t('profile')}</h3></div><div class="card-b">
+    <div class="row" style="margin-bottom:14px"><div class="avatar" style="width:52px;height:52px;font-size:18px">${initials(p.username)}</div><div><div class="b" style="font-size:17px">${p.username}</div><div class="small muted">${p.staffName || '-'} • ${p.staffId || '-'} • ${p.role}</div></div></div>
+    <div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
+      ${perm === 'default' ? html`<button class="btn ghost" data-act="enableNotif">🔔 ${t('enableNotif')}</button>` : html`<span class="badge ${perm === 'granted' ? 'st-InUse' : 'st-Rejected'}">🔔 ${perm === 'granted' ? L('ការជូនដំណឹងបើក', 'Notifications on') : perm === 'denied' ? L('ការជូនដំណឹងបិទ', 'Notifications blocked') : L('មិនគាំទ្រ', 'Not supported')}</span>`}
+      <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button><button class="btn ghost" data-act="toggleLang">🌐 ${LANG === 'en' ? 'ខ្មែរ' : 'English'}</button>
+      <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div></div></div>`);
+  sections.push(html`<div class="card"><div class="card-h"><h3>✈️ ${t('telegram')}</h3>${p.telegramLinked ? html`<span class="badge st-InUse">✓ ${L('បានភ្ជាប់', 'Linked')}</span>` : html`<span class="badge st-Rejected">${L('មិនទាន់ភ្ជាប់', 'Not linked')}</span>`}</div><div class="card-b">
+    <p class="small muted" style="margin-top:0">${L('ភ្ជាប់គណនី Telegram របស់អ្នក ដើម្បីទទួលការជូនដំណឹង ហើយ (បើមានសិទ្ធិ) ចុច Approve / Reject ក្នុង Telegram បាន។ អ្នកដែលមិនបានភ្ជាប់ នឹងមិនអាចចុចប៊ូតុងក្នុង Group បានទេ។', 'Link your Telegram account to receive alerts and, if permitted, approve or reject in Telegram. Unlinked people cannot use the group buttons.')}</p>
+    <div id="tgBox" class="actions">${p.telegramLinked ? html`<button class="btn bad-ghost" data-act="tgUnlink" data-u="">${t('unlink')}</button>` : html`<button class="btn" data-act="tgLink">🔗 ${t('link')} Telegram</button>`}</div></div></div>`);
+  if (can('saveExchangeRate')) sections.push(html`<div class="card"><div class="card-h"><h3>💱 ${t('rate')}</h3></div><div class="card-b">
+    <div class="field"><label for="setRate">1 USD = ? VND</label><input class="input mono" id="setRate" type="number" inputmode="numeric" min="1000" max="100000" value="${d.settings.exchangeRate}"></div>
+    <button class="btn" data-act="saveRate">💾 ${t('save')}</button></div></div>`);
+  if (d.settings.agents && d.settings.agents.length) sections.push(html`<div class="card"><div class="card-h"><h3>🕵️ ${t('agents')}</h3></div><div class="card-b">
+    <div class="row wrap" style="margin-bottom:12px">${d.settings.agents.map(a => html`<span class="chip" style="cursor:default">${a}</span>`)}</div>
+    ${p.isPrimaryAdmin ? html`<div class="row"><input class="input" id="newAgent" placeholder="Agent A"><button class="btn" data-act="addAgent">➕</button></div>` : html`<div class="xs muted">${L('មានតែ ADMIN ទេដែលបង្កើត Agent ថ្មីបាន', 'Only ADMIN can create new agents')}</div>`}</div></div>`);
+  const admin = can('roleSettings');
+  mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>v${APP_VERSION} • ${L('Server', 'Server')} v${d.version}</p></div></div>
+    <div class="two"><div class="col" style="gap:var(--gap)">${sections.slice(0, 2)}</div><div class="col" style="gap:var(--gap)">${sections.slice(2)}</div></div>
+    ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div><div id="usersBox"><div class="skeleton" style="height:160px"></div></div>` : ''}
+    ${admin && d.settings.rolePermissions ? html`<div class="section-title"><h3>🛡️ ${t('rolePerms')}</h3><button class="btn sm" data-act="saveRoles">💾 ${t('save')}</button></div>
+      <div class="banner warn">${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4) ដើម្បីកុំឱ្យជាន់គ្នា។', 'While the old system and v4 run side by side, edit permissions in one place only (v4) to avoid overwriting.')}</div>
+      <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>` : ''}`);
+  if (admin) loadUsers();
+}
+
+function permMatrix(rp) {
+  S.ui.permDraft = JSON.parse(JSON.stringify(rp));
+  const primary = (S.profile || {}).isPrimaryAdmin;
+  const cell = (role, kind, key) => {
+    const v = !!(((rp[role] || {})[kind] || {})[key]);
+    const dis = role === 'Manager' && !primary;
+    return html`<td><input type="checkbox" data-perm="${role}|${kind}|${key}" ${v ? raw('checked') : ''} ${dis ? raw('disabled') : ''} aria-label="${role} ${key}"></td>`;
+  };
+  return html`<div class="tbl-wrap" style="max-height:70dvh"><table class="tbl perm-tbl"><thead><tr><th>${L('សិទ្ធិ', 'Permission')}</th>${ROLES_CFG.map(r => html`<th>${r}</th>`)}</tr></thead><tbody>
+    <tr class="perm-grp"><td colspan="${ROLES_CFG.length + 1}">👁️ ${L('ជួរឈរដែលអាចមើល', 'Visible columns')}</td></tr>
+    ${Object.keys(PERM_COL_LABELS).map(k => html`<tr style="cursor:default"><td>${PERM_COL_LABELS[k]}</td>${ROLES_CFG.map(r => cell(r, 'cols', k))}</tr>`)}
+    ${PERM_GROUPS.map(g => html`<tr class="perm-grp"><td colspan="${ROLES_CFG.length + 1}">${g.t}</td></tr>${g.keys.map(k => html`<tr style="cursor:default"><td>${PERM_BTN_LABELS[k] || k}</td>${ROLES_CFG.map(r => cell(r, 'btns', k))}</tr>`)}`)}
+  </tbody></table></div>`;
+}
+document.addEventListener('change', (e) => {
+  const cb = e.target.closest && e.target.closest('[data-perm]');
+  if (!cb || !S.ui.permDraft) return;
+  const [role, kind, key] = cb.dataset.perm.split('|');
+  const set = (k, v) => {
+    const r = S.ui.permDraft[role] = S.ui.permDraft[role] || { cols: {}, btns: {} };
+    (r[kind] = r[kind] || {})[k] = v;
+    const box = document.querySelector(`[data-perm="${role}|${kind}|${k}"]`); if (box) box.checked = v;
+  };
+  set(key, cb.checked);
+  if (kind === 'btns' && cb.checked && LINKED_PAIRS[key]) LINKED_PAIRS[key].forEach(k => set(k, true));
+});
+ACTIONS.saveRoles = () => confirmPwd(t('rolePerms'), async (pwd) => {
+  const r = await api('saveSettings', { rolePermissions: S.ui.permDraft, actionPassword: pwd });
+  toast(msg(r.message), 'ok'); await loadData(true);
+});
+ACTIONS.saveRate = () => {
+  const rate = Number(val('setRate'));
+  confirmPwd(t('rate') + ': ' + rate.toLocaleString('en-US'), async (pwd) => {
+    const r = await api('saveSettings', { exchangeRate: rate, actionPassword: pwd });
+    toast(msg(r.message), 'ok'); await loadData(true);
+  });
+};
+ACTIONS.addAgent = () => {
+  const name = val('newAgent'); if (!name) return;
+  confirmPwd(t('agents') + ': ' + name, async (pwd) => { const r = await api('addAgent', { agentName: name, actionPassword: pwd }); toast(msg(r.message), 'ok'); await loadData(true); });
+};
+
+// Simple "type your password to confirm" modal
+function confirmPwd(title, fn, opts) {
+  const o = opts || {};
+  openModal({ title: title, render(m) {
+    mount(m.body, html`${o.note ? html`<div class="banner ${o.tone || 'info'}">${o.note}</div>` : ''}${actionPwdField()}`);
+    submitFoot(m, o.label || t('confirm'), o.kind || '', async () => { await fn($('#f_actionPwd', m.body).value); m.close(); });
+    setTimeout(() => $('#f_actionPwd', m.body).focus(), 50);
+  } });
+}
+
+ACTIONS.changePwd = () => openModal({ title: '🔑 ' + t('changePwd'), render(m) {
+  mount(m.body, html`${pwdField('cpOld', t('oldPwd'))}${pwdField('cpNew', t('newPwd'), { ac: 'new-password', hint: t('pwdRule') })}${pwdField('cpNew2', t('confirmPwd'), { ac: 'new-password' })}`);
+  submitFoot(m, t('save'), '', async () => {
+    const r = await api('changePassword', { oldPassword: $('#cpOld', m.body).value, newPassword: $('#cpNew', m.body).value, confirmPassword: $('#cpNew2', m.body).value });
+    if (r.token) { S.token = r.token; LS.set('token', r.token); }
+    m.close(); toast(msg(r.message), 'ok');
+  });
+} });
+
+ACTIONS.tgLink = async (b) => {
+  busy(b, true);
+  try {
+    const r = await api('telegramLinkCode', {});
+    const box = $('#tgBox');
+    mount(box, html`<div class="col" style="width:100%"><div class="banner info">${L('ផ្ញើពាក្យខាងក្រោមទៅ Bot (មានសុពលភាព 10 នាទី)៖', 'Send this to the bot (valid for 10 minutes):')}<div class="mono b" style="font-size:20px;margin-top:6px">/start ${r.code}</div></div>
+      <div class="actions">${r.deepLink ? html`<a class="btn" href="${r.deepLink}" target="_blank" rel="noopener noreferrer">✈️ ${L('បើក Telegram', 'Open Telegram')}${r.botUsername ? ' @' + r.botUsername : ''}</a>` : ''}<button class="btn ghost" data-act="tgCheck">✓ ${L('ខ្ញុំបានផ្ញើរួច', 'I have sent it')}</button></div></div>`);
+  } catch (e) { toast(e.message, 'bad'); busy(b, false); }
+};
+ACTIONS.tgCheck = async () => { await loadData(true); toast(S.profile.telegramLinked ? L('បានភ្ជាប់ Telegram ✅', 'Telegram linked ✅') : L('មិនទាន់ឃើញការភ្ជាប់ សូមព្យាយាមម្តងទៀត', 'Not linked yet, please try again'), S.profile.telegramLinked ? 'ok' : 'warn'); };
+ACTIONS.tgUnlink = async (b) => {
+  const u = b.dataset.u || '';
+  try { const r = await api('telegramUnlink', { username: u }); toast(msg(r.message), 'ok'); if (u) loadUsers(); else await loadData(true); } catch (e) { toast(e.message, 'bad'); }
+};
+
+// ---- Users ----
+async function loadUsers() {
+  const box = $('#usersBox'); if (!box) return;
+  try {
+    const r = await api('users', {});
+    S.ui.users = r.users;
+    if (!$('#usersBox')) return;
+    mount($('#usersBox'), html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t('username')}</th><th>${L('ឈ្មោះ', 'Name')}</th><th>Staff ID</th><th>Role</th><th>${t('status')}</th><th>Telegram</th><th>${L('Login ចុងក្រោយ', 'Last login')}</th><th></th></tr></thead><tbody>
+      ${r.users.map(u => html`<tr style="cursor:default"><td class="b mono">${u.username}${u.mustChange ? html` <span class="badge st-Pending" title="must change">🔑</span>` : ''}${u.hashed ? '' : html` <span class="badge st-Rejected" title="${L('មិនទាន់ hash (Login v4 ម្តងនឹង hash)', 'Not hashed yet (hashed at first v4 login)')}">#</span>`}</td>
+        <td>${u.staffName}</td><td class="mono">${u.staffId}</td><td>${u.role}</td>
+        <td>${u.status === 'Active' ? html`<span class="badge st-InUse">Active</span>` : html`<span class="badge st-Stopped">${u.status}</span>`}${u.failed ? html` <span class="xs muted">✕${u.failed}</span>` : ''}</td>
+        <td>${u.telegramLinked ? html`<button class="chip" data-act="tgUnlink" data-u="${u.username}" title="${t('unlink')}">✓ ✕</button>` : '-'}</td><td class="xs mono">${u.lastLogin || '-'}</td>
+        <td style="white-space:nowrap">${u.role !== 'Admin' ? html`<button class="chip" data-act="userEdit" data-u="${u.username}">✏️</button> <button class="chip" data-act="userReset" data-u="${u.username}">🔑</button> <button class="chip" data-act="userActive" data-u="${u.username}" data-on="${u.status === 'Active' ? '0' : '1'}">${u.status === 'Active' ? '⛔' : '✅'}</button>` : html`<button class="chip" data-act="userReset" data-u="${u.username}">🔑</button>`}</td></tr>`)}
+    </tbody></table></div>`);
+  } catch (e) { mount(box, html`<div class="banner bad">${e.message}</div>`); }
+}
+ACTIONS.userEdit = (b) => {
+  const u = (S.ui.users || []).find(x => x.username === b.dataset.u);
+  const roles = ROLES_CFG.filter(r => r !== 'Manager' || (S.profile || {}).isPrimaryAdmin || (u && u.role === 'Manager'));
+  openModal({ title: u ? '✏️ ' + u.username : '➕ ' + L('គណនីថ្មី', 'New account'), render(m) {
+    mount(m.body, html`<div class="field"><label class="req" for="uName">${t('username')}</label><input class="input upper mono" id="uName" value="${u ? u.username : ''}" ${u ? raw('readonly') : ''} autocomplete="off"></div>
+      <div class="grid2"><div class="field"><label class="req" for="uStaff">${L('ឈ្មោះពេញ', 'Full name')}</label><input class="input" id="uStaff" value="${u ? u.staffName : ''}"></div>
+      <div class="field"><label class="req" for="uId">Staff ID</label><input class="input upper mono" id="uId" value="${u ? u.staffId : ''}"></div></div>
+      <div class="field"><label class="req" for="uRole">Role</label><select class="input" id="uRole">${roles.map(r => html`<option ${u && u.role === r ? raw('selected') : ''}>${r}</option>`)}</select></div>
+      ${u ? '' : pwdField('uPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', hint: L('អ្នកប្រើត្រូវប្តូរពេល Login លើកដំបូង', 'They must change it at first login') })}
+      ${actionPwdField()}`);
+    submitFoot(m, t('save'), '', async () => {
+      const r = await api('saveUser', { username: val('uName', m.body), staffName: val('uStaff', m.body), staffId: val('uId', m.body), role: val('uRole', m.body), password: u ? '' : $('#uPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
+      m.close(); toast(msg(r.message), 'ok'); loadUsers();
+    });
+  } });
+};
+ACTIONS.userReset = (b) => openModal({ title: '🔑 Reset • ' + b.dataset.u, render(m) {
+  mount(m.body, html`<div class="banner warn">${L('អ្នកប្រើនឹងត្រូវ Logout ហើយត្រូវប្តូរ Password ពេល Login', 'The user will be logged out and must change the password at login')}</div>
+    ${pwdField('rsPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password' })}${actionPwdField()}`);
+  submitFoot(m, 'Reset', 'warn', async () => {
+    const r = await api('resetPassword', { username: b.dataset.u, newPassword: $('#rsPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
+    m.close(); toast(msg(r.message), 'ok'); loadUsers();
+  });
+} });
+ACTIONS.userActive = (b) => {
+  const on = b.dataset.on === '1';
+  openModal({ title: (on ? '✅ ' : '⛔ ') + b.dataset.u, render(m) {
+    mount(m.body, html`<div class="field"><label for="uaRemark">${t('remark')}</label><input class="input" id="uaRemark" placeholder="${on ? 'Reactivated' : 'Deactivated'}"></div>${actionPwdField()}`);
+    submitFoot(m, on ? L('បើកគណនី', 'Activate') : L('បិទគណនី', 'Deactivate'), on ? 'ok' : 'bad', async () => {
+      const r = await api('setActive', { username: b.dataset.u, active: on, remark: val('uaRemark', m.body), actionPassword: $('#f_actionPwd', m.body).value });
+      m.close(); toast(msg(r.message), 'ok'); loadUsers();
+    });
+  } });
+};
+
+// ---------------------------------------------------------------------------
+// Forms (every write asks for the action password; the server re-validates all)
+// ---------------------------------------------------------------------------
+function inp(id, label, o) {
+  const x = o || {};
+  return html`<div class="field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
+    <input class="input ${x.upper ? 'upper' : ''} ${x.mono ? 'mono' : ''}" id="${id}" type="${x.type || 'text'}" value="${x.value === undefined || x.value === null ? '' : x.value}"
+      ${x.ph ? raw(`placeholder="${esc(x.ph)}"`) : ''} ${x.mode ? raw(`inputmode="${esc(x.mode)}"`) : ''} ${x.list ? raw(`list="${esc(x.list)}"`) : ''} ${x.max ? raw(`max="${esc(x.max)}"`) : ''} ${x.ro ? raw('readonly') : ''} autocomplete="off">
+    ${x.hint ? html`<div class="hint">${x.hint}</div>` : ''}</div>`;
+}
+function sel(id, label, options, value, o) {
+  const x = o || {};
+  return html`<div class="field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label><select class="input" id="${id}">
+    ${options.map(op => { const v = Array.isArray(op) ? op[0] : op, l = Array.isArray(op) ? op[1] : op; return html`<option value="${v}" ${String(v) === String(value) ? raw('selected') : ''}>${l}</option>`; })}</select>${x.hint ? html`<div class="hint">${x.hint}</div>` : ''}</div>`;
+}
+function txt(id, label, value, o) { const x = o || {}; return html`<div class="field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label><textarea class="input" id="${id}" ${x.ph ? raw(`placeholder="${esc(x.ph)}"`) : ''}>${value || ''}</textarea></div>`; }
+function choiceList(name, opts, cur) {
+  return html`<div class="choice-list">${opts.map(o => html`<button type="button" class="choice ${o.v === cur ? 'on' : ''}" data-choice="${name}" data-v="${o.v}"><span class="dot"></span><div><div class="b">${o.t}</div>${o.s ? html`<div class="small muted">${o.s}</div>` : ''}</div></button>`)}</div>`;
+}
+function bindChoices(root, name, onPick) {
+  $$(`[data-choice="${name}"]`, root).forEach(b => b.addEventListener('click', () => {
+    $$(`[data-choice="${name}"]`, root).forEach(x => x.classList.toggle('on', x === b)); onPick(b.dataset.v);
+  }));
+}
+function upperOnInput(root) { $$('.input.upper', root).forEach(i => i.addEventListener('input', () => { const p = i.selectionStart; i.value = i.value.toUpperCase(); try { i.setSelectionRange(p, p); } catch (e) {} })); }
+function digitsOnly(el) { if (el) el.addEventListener('input', () => { el.value = el.value.replace(/[^0-9]/g, ''); }); }
+function pwdOf(m) { return $('#f_actionPwd', m.body).value; }
+function staffDatalist() { return html`<datalist id="staffNamesDl">${(S.data.settings.staffNames || []).map(n => html`<option value="${String(n).toUpperCase()}"></option>`)}</datalist>`; }
+function reusablePhones() { return S.data.phones.filter(p => !p.excluded && p.condition === 'Good' && (p.stockStatus === 'Available' || p.stockStatus === 'Returned to Agent')); }
+function phoneOptLabel(p) { return `📱 [${p.phoneId}] ${p.model} (${p.color}) | IMEI ${p.imei === null ? '🔒' : p.imei} | ${p.stockStatus === 'Returned to Agent' ? '📤 Agent' : '🔵 Staff'}${p.owner ? ' • ' + p.owner : ''}`; }
+function offsetOptions() {
+  const o = [['NONE', L('-- មិន Offset --', '-- No stock offset --')], ['AUTO_OFFSET', '🔄 ' + t('autoOffset')]];
+  if (agentVisible()) (S.data.settings.agents || []).forEach(a => o.push(['AUTO_OFFSET|' + a, L('🔄 Auto កាត់កងស្តុកនៅ ' + a + ' ភ្លាមៗ (1 គ្រឿង)', '🔄 Auto offset 1 phone at ' + a)]));
+  reusablePhones().forEach(p => o.push([p.phoneId, `🔄 Offset [${p.phoneId}] ${p.model} (${p.color}) ${p.stockStatus === 'Returned to Agent' ? '📤' : '🔵'}${p.owner ? ' ' + p.owner : ''}`]));
+  return o;
+}
+async function afterWrite(m, r) { m.close(); toast(msg(r.message), 'ok'); await loadData(true); }
+function needPhotos(store, keys) {
+  const miss = keys.filter(k => !store[k]);
+  if (miss.length) throw new Error(L('សូមថតរូបឱ្យគ្រប់ (' + miss.length + ' រូបនៅខ្វះ)', 'Please add all photos (' + miss.length + ' missing)'));
+}
+// Live IMEI check like the old onCheckTypedImei
+function imeiWatch(root, imeiId, modelId, colorId, barId) {
+  const i = $('#' + imeiId, root), bar = $('#' + barId, root);
+  if (!i || !bar) return;
+  i.addEventListener('input', () => {
+    i.value = i.value.replace(/[^0-9A-Za-z]/g, '');
+    const v = i.value;
+    const hit = v.length >= 6 ? S.data.phones.find(p => p.imei && p.imei === v && !p.excluded) : null;
+    if (!hit) { bar.className = 'hidden'; return; }
+    if (hit.stockStatus === 'In Use') { bar.className = 'banner bad'; bar.textContent = L(`IMEI នេះកំពុងប្រើនៅ [${hit.phoneId}] ជាមួយ ${hit.bankNumber}`, `This IMEI is in use on [${hit.phoneId}] with ${hit.bankNumber}`); return; }
+    bar.className = 'banner info';
+    bar.textContent = L(`IMEI នេះមានក្នុងស្តុក [${hit.phoneId}] (${stLabel(hit.stockStatus)}) — Model/Color ត្រូវបានបំពេញ`, `This IMEI is in stock as [${hit.phoneId}] (${hit.stockStatus}) — model/color filled in`);
+    const mo = $('#' + modelId, root), co = $('#' + colorId, root);
+    if (mo && !mo.value) mo.value = hit.model; if (co && !co.value) co.value = hit.color;
+  });
+}
+
+// ---- Add bank (2 steps) ----
+ACTIONS.addBank = () => {
+  const ph = {};
+  const st = { step: 1 };
+  openModal({ title: '➕ ' + t('addBank'), size: 'wide', sticky: true, render(m) {
+    const spare = reusablePhones();
+    mount(m.body, html`<div class="steps"><span class="on"></span><span id="ab2"></span></div>
+      <div id="abS1"><div class="grid3">${inp('abType', t('bankType'), { req: true, upper: true, ph: 'MTB, SEAB, VCB…', list: 'bankTypesDl' })}${inp('abName', t('bankName'), { req: true, upper: true })}${inp('abNum', t('bankNumber'), { req: true, mono: true, mode: 'numeric', ph: '0-9' })}</div>
+        <datalist id="bankTypesDl">${Array.from(new Set(S.data.banks.map(b => b.bankType))).sort().map(x => html`<option value="${x}"></option>`)}</datalist>
+        <div id="abDup" class="hidden"></div>
+        <div class="grid2">${inp('abStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'SOKHA…' })}${sel('abBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill (Default)'], ['Small Bill', '🪙 Small Bill']], 'Big Bill')}</div>${staffDatalist()}</div>
+      <div id="abS2" class="hidden">
+        ${sel('abSpare', '📱 ' + L('ជ្រើសទូរស័ព្ទ', 'Choose phone'), [['NEW', '➕ ' + t('newPhone')]].concat(spare.map(p => [p.phoneId, phoneOptLabel(p)])), 'NEW')}
+        <div id="abOffBox">${sel('abOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
+        <div class="grid3">${inp('abModel', t('model'), { req: true, upper: true })}${inp('abColor', t('color'), { req: true, upper: true })}${inp('abImei', t('imei'), { req: true, mono: true })}</div>
+        <div id="abImeiBar" class="hidden"></div>
+        <div class="lbl" style="margin-bottom:8px">📷 ${t('photos')} <span id="abPhNote" class="xs muted"></span></div>
+        <div class="photo-in">${photoSlot('phonePhoto', 'photoPhone', true)}${photoSlot('imeiPhoto', 'photoImei', true)}</div>
+        <div style="height:14px"></div>${actionPwdField()}</div>`);
+    upperOnInput(m.body); digitsOnly($('#abNum', m.body)); bindPhotoSlots(m.body, ph);
+    imeiWatch(m.body, 'abImei', 'abModel', 'abColor', 'abImeiBar');
+    $('#abNum', m.body).addEventListener('input', () => {
+      const v = val('abNum', m.body), bar = $('#abDup', m.body);
+      const hit = v.length >= 4 && S.data.banks.find(b => b.bankNumber === v && !b.isRejected);
+      if (hit) { bar.className = 'banner warn'; mount(bar, html`⚠️ ${L('លេខនេះមានរួចហើយ', 'This number already exists')} (${hit.recordId} • ${stLabel(hit.status)}) — ${L('សូមប្រើ 🔄 Reuse', 'use 🔄 Reuse')} <button class="chip" data-go="#/bank/${encodeURIComponent(hit.recordId)}">${t('details')}</button>`); }
+      else bar.className = 'hidden';
+    });
+    $('#abSpare', m.body).addEventListener('change', (e) => {
+      const p = phoneById(e.target.value);
+      $('#abOffBox', m.body).classList.toggle('hidden', !!p);
+      ['abModel', 'abColor', 'abImei'].forEach(id => { $('#' + id, m.body).readOnly = !!p; });
+      $('#abModel', m.body).value = p ? p.model : ''; $('#abColor', m.body).value = p ? p.color : ''; $('#abImei', m.body).value = p && p.imei ? p.imei : '';
+      $('#abPhNote', m.body).textContent = p ? L('(ស្រេចចិត្ត — ប្រើរូបចាស់បើមិនថតថ្មី)', '(optional — the stock photos are reused)') : '';
+    });
+    const foot = () => mount(m.foot, st.step === 1
+      ? html`<button class="btn ghost" data-close>${t('cancel')}</button><button class="btn" id="abNext">${t('next')} →</button>`
+      : html`<button class="btn ghost" id="abBack">← ${t('back')}</button><button class="btn" id="abGo">➕ ${t('addBank')}</button>`);
+    const wire = () => {
+      foot();
+      const nx = $('#abNext', m.foot), bk = $('#abBack', m.foot), gb = $('#abGo', m.foot);
+      if (nx) nx.addEventListener('click', () => {
+        if (!val('abType', m.body) || !val('abName', m.body) || !val('abNum', m.body)) return toast(L('សូមបំពេញ Bank Type, Name និង Number', 'Please fill in bank type, name and number'), 'warn');
+        if (!/^[0-9]+$/.test(val('abNum', m.body))) return toast(L('Bank Number ត្រូវតែជាលេខ', 'Bank number must be digits'), 'warn');
+        st.step = 2; $('#abS1', m.body).classList.add('hidden'); $('#abS2', m.body).classList.remove('hidden'); $('#ab2', m.body).classList.add('on'); wire();
+      });
+      if (bk) bk.addEventListener('click', () => { st.step = 1; $('#abS2', m.body).classList.add('hidden'); $('#abS1', m.body).classList.remove('hidden'); $('#ab2', m.body).classList.remove('on'); wire(); });
+      if (gb) gb.addEventListener('click', async () => {
+        busy(gb, true);
+        try {
+          const spareId = val('abSpare', m.body);
+          if (spareId === 'NEW') needPhotos(ph, ['phonePhoto', 'imeiPhoto']);
+          const r = await api('addBank', {
+            bankType: val('abType', m.body), bankName: val('abName', m.body), bankNumber: val('abNum', m.body), staffInUse: val('abStaff', m.body), billType: val('abBill', m.body),
+            sparePhoneId: spareId, offsetPhoneId: spareId === 'NEW' ? val('abOffset', m.body) : 'NONE',
+            phoneModel: val('abModel', m.body), phoneColor: val('abColor', m.body), phoneImei: val('abImei', m.body),
+            phonePhoto: ph.phonePhoto || '', imeiPhoto: ph.imeiPhoto || '', actionPassword: pwdOf(m)
+          });
+          await afterWrite(m, r);
+        } catch (e) { toast(e.message, 'bad'); } finally { if (gb.isConnected) busy(gb, false); }
+      });
+    };
+    wire();
+  } });
+};
+
+function bankModal(rec, title, body, label, kind, submit, size) {
+  const b = bankByRec(rec); if (!b) return;
+  const store = {};
+  openModal({ title, size, sticky: true, render(m) {
+    mount(m.body, html`${bankPill(b)}${body(b)}${actionPwdField()}`);
+    upperOnInput(m.body); bindPhotoSlots(m.body, store);
+    submitFoot(m, label, kind, async () => { const r = await submit(b, m, store); if (r) await afterWrite(m, r); });
+    if (m.opts.afterRender) m.opts.afterRender(m);
+  } });
+}
+
+ACTIONS.startUse = (el) => bankModal(el.dataset.rec, '▶️ ' + t('startUse'), (b) => html`<div class="banner info">${L('ស្នើ Start Use — ចាប់ផ្តើមរាប់ថ្ងៃ បន្ទាប់ពី Approve (ក្នុង App ឬ Telegram)', 'Request Start Use — days are counted once it is approved (app or Telegram)')}</div>
+  <div class="kv" style="margin-bottom:14px">${kvBox(t('agent'), b.agent)}${kvBox(t('staffInUse'), b.staffInUse)}${kvBox(t('billType'), b.billType)}${kvBox(t('phone'), b.phoneModel, v => v + ' • ' + b.phoneId)}</div>`,
+  '▶️ ' + L('ស្នើ Start Use', 'Request Start Use'), 'ok', (b, m) => api('requestStart', { recordId: b.recordId, actionPassword: pwdOf(m) }));
+
+ACTIONS.stopUse = (el) => {
+  bankModal(el.dataset.rec, '🛑 ' + t('stopUse'), (b) => html`<div class="grid2">${inp('suShort', '💸 ' + t('shortFloat'), { type: 'number', mode: 'numeric', value: b.shortFloat || 0, hint: L('0 បើគ្មានបំណុល', '0 if there is no debt') })}${inp('suRet', '📆 ' + t('dateReturn'), { type: 'date', max: todayYmd() })}</div>
+    <div class="field"><label class="lbl">📱 ${t('condition')}</label>${choiceList('suCond', [{ v: 'Good', t: '✅ ' + t('good'), s: L('ទូរស័ព្ទចូលស្តុកដៃ Staff (Available)', 'Phone goes back to staff stock (Available)') }, { v: 'Damaged', t: '🔴 ' + t('damaged'), s: L('ទូរស័ព្ទចូលបញ្ជីខូច', 'Phone is marked damaged') }], 'Good')}</div>
+    <div id="suDmgBox" class="hidden">${inp('suDmg', '⚠️ ' + t('damageDetail'), { req: true, ph: L('ឧ. អេក្រង់បែក', 'e.g. cracked screen') })}</div>
+    ${txt('suRemark', '📝 ' + t('remark'), '')}`, '🛑 ' + t('stopUse'), 'bad', (b, m) => api('stopUse', {
+    recordId: b.recordId, shortFloat: Number(val('suShort', m.body) || 0), dateReturn: val('suRet', m.body), phoneCondition: m.body.dataset.cond || 'Good',
+    damageDetail: val('suDmg', m.body), remark: val('suRemark', m.body), actionPassword: pwdOf(m)
+  }));
+  const m = modalStack[modalStack.length - 1]; if (!m) return;
+  bindChoices(m.body, 'suCond', v => { m.body.dataset.cond = v; $('#suDmgBox', m.body).classList.toggle('hidden', v !== 'Damaged'); });
+};
+
+ACTIONS.payback = (el) => {
+  const b0 = bankByRec(el.dataset.rec); if (!b0) return;
+  const remain = Math.max(0, (b0.shortFloat || 0) - (b0.pendingPayback || 0));
+  bankModal(el.dataset.rec, '💰 ' + t('payback'), (b) => html`<div class="kv" style="margin-bottom:14px">${kvBox(t('shortFloat'), b.shortFloat, vnd)}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(L('រង់ចាំ Approve', 'Pending'), b.pendingPayback ? vnd(b.pendingPayback) : '-')}${kvBox(L('អាចសងបាន', 'Can pay'), vnd(remain))}</div>
+    ${inp('pbAmt', '💵 ' + t('amount'), { req: true, type: 'number', mode: 'numeric', value: remain || '', hint: L('មិនលើស ', 'At most ') + vnd(remain) })}<div id="pbUsd" class="hint" style="margin:-8px 0 12px"></div>${inp('pbRemark', '📝 ' + t('remark'), {})}`,
+  '💰 ' + L('ដាក់សំណើ Payback', 'Submit payback'), 'gold', (b, m) => {
+    const amt = Math.round(Number(val('pbAmt', m.body) || 0));
+    if (amt <= 0) throw new Error(L('សូមបញ្ចូលចំនួនទឹកប្រាក់', 'Please enter an amount'));
+    if (amt > remain) throw new Error(L('លើសបំណុលនៅសល់ ', 'More than the remaining debt ') + vnd(remain));
+    return api('payback', { recordId: b.recordId, amount: amt, remark: val('pbRemark', m.body), actionPassword: pwdOf(m) });
+  });
+  const m = modalStack[modalStack.length - 1]; if (!m) return;
+  const a = $('#pbAmt', m.body), u = $('#pbUsd', m.body); const upd = () => { u.textContent = a.value ? vnd(a.value) + ' ≈ ' + usd(a.value) : ''; }; a.addEventListener('input', upd); upd();
+};
+
+ACTIONS.reuse = (el) => {
+  const b0 = bankByRec(el.dataset.rec); if (!b0) return;
+  const spare = reusablePhones().filter(p => p.phoneId !== b0.phoneId);
+  const agents = S.data.settings.agents || [];
+  bankModal(el.dataset.rec, '🔄 ' + t('reuse'), (b) => html`<div class="banner info">${L('Reuse បង្កើតជួរ (Record) ថ្មីសម្រាប់ធនាគារនេះ ហើយរង់ចាំ Approve ជ្រើស Agent', 'Reuse creates a new record for this bank and waits for approval to pick the agent')}</div>
+    <div class="field"><label class="lbl">📱 ${L('ទូរស័ព្ទសម្រាប់ជុំថ្មី', 'Phone for the new cycle')}</label>${choiceList('rsMode', [
+      { v: 'SAME_PHONE', t: '♻️ ' + t('samePhone'), s: `${b.phoneModel || ''} (${b.phoneColor || ''}) • ${b.phoneId || ''}` },
+      { v: 'SPARE_FROM_AGENT', t: '📦 ' + t('sparePhone'), s: spare.length + L(' គ្រឿងអាចប្រើ', ' available') },
+      { v: 'NEW_PURCHASE', t: '🛒 ' + L('ទិញទូរស័ព្ទថ្មី', 'New purchase'), s: L('ត្រូវការ Model, Color, IMEI និងរូប 2', 'Needs model, color, IMEI and 2 photos') }], 'SAME_PHONE')}</div>
+    <div id="rsSpare" class="hidden">${sel('rsSpareId', '📦 ' + t('sparePhone'), [['', '--']].concat(spare.map(p => [p.phoneId, phoneOptLabel(p)])), '')}</div>
+    <div id="rsNew" class="hidden"><div class="grid3">${inp('rsModel', t('model'), { req: true, upper: true })}${inp('rsColor', t('color'), { req: true, upper: true })}${inp('rsImei', t('imei'), { req: true, mono: true })}</div>
+      <div id="rsImeiBar" class="hidden"></div><div class="photo-in" style="margin-bottom:14px">${photoSlot('phonePhoto', 'photoPhone', true)}${photoSlot('imeiPhoto', 'photoImei', true)}</div></div>
+    <div class="grid2">${agentVisible() ? sel('rsAgent', '🕵️ ' + L('Agent ថ្មី (ស្នើ)', 'New agent (suggested)'), [['Pending (Reuse)', L('-- ជ្រើសពេល Approve --', '-- choose at approval --')]].concat(agents.map(a => [a, a])), 'Pending (Reuse)') : ''}
+      ${sel('rsOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
+    <div class="grid2">${inp('rsStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}${sel('rsBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}`,
+  '🔄 ' + L('ស្នើ Reuse', 'Request reuse'), '', (b, m, store) => {
+    const mode = m.body.dataset.mode || 'SAME_PHONE';
+    if (mode === 'SPARE_FROM_AGENT' && !val('rsSpareId', m.body)) throw new Error(L('សូមជ្រើសទូរស័ព្ទពីស្តុក', 'Please choose a stock phone'));
+    if (mode === 'NEW_PURCHASE') needPhotos(store, ['phonePhoto', 'imeiPhoto']);
+    return api('reuse', {
+      recordId: b.recordId, phoneSourceMode: mode, sparePhoneId: val('rsSpareId', m.body), phoneModel: val('rsModel', m.body), phoneColor: val('rsColor', m.body), phoneImei: val('rsImei', m.body),
+      phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', targetNewAgent: agentVisible() ? val('rsAgent', m.body) : '', offsetPhoneId: val('rsOffset', m.body),
+      staffInUse: val('rsStaff', m.body), billType: val('rsBill', m.body), actionPassword: pwdOf(m)
+    });
+  }, 'wide');
+  const m = modalStack[modalStack.length - 1]; if (!m) return;
+  imeiWatch(m.body, 'rsImei', 'rsModel', 'rsColor', 'rsImeiBar');
+  bindChoices(m.body, 'rsMode', v => { m.body.dataset.mode = v; $('#rsSpare', m.body).classList.toggle('hidden', v !== 'SPARE_FROM_AGENT'); $('#rsNew', m.body).classList.toggle('hidden', v !== 'NEW_PURCHASE'); });
+};
+
+// ---- Counter receive / return (bank) and return from stock ----
+function counterBody(mode, src) {
+  const keys = mode === 'RETURN' ? [['phonePhoto', 'photoCounterPhone'], ['imeiPhoto', 'photoCounterImei'], ['receiverPhoto', 'photoReceiver'], ['signaturePhoto', 'photoSign']] : [['phonePhoto', 'photoCounterPhone'], ['imeiPhoto', 'photoCounterImei']];
+  return html`<div class="banner ${mode === 'RETURN' ? 'warn' : 'info'}">${mode === 'RETURN' ? L('ប្រគល់ឱ្យ Agent — ត្រូវការរូប 4 (ទូរស័ព្ទ, IMEI, អ្នកទទួល, ក្រដាសហត្ថលេខា)', 'Return to agent — 4 photos needed (phone, IMEI, receiver, signed paper)') : L('Counter ទទួលពី Staff — ផ្ទៀងផ្ទាត់ទូរស័ព្ទ ហើយថតរូប 2', 'Counter receives from staff — verify the phone and take 2 photos')}</div>
+    <div class="grid3">${inp('cnModel', t('model'), { req: true, upper: true, value: src.model || '' })}${inp('cnColor', t('color'), { req: true, upper: true, value: src.color || '' })}${inp('cnImei', t('imei'), { req: true, mono: true, value: src.imei || '', hint: src.imei ? '' : L('វាយ IMEI ពីទូរស័ព្ទ', 'Type the IMEI from the phone') })}</div>
+    <div class="field"><label class="lbl">📱 ${t('condition')}</label>${choiceList('cnCond', [{ v: 'Good', t: '✅ ' + t('good') }, { v: 'Damaged', t: '🔴 ' + t('damaged') }], src.condition === 'Damaged' ? 'Damaged' : 'Good')}</div>
+    <div id="cnDmgBox" class="${src.condition === 'Damaged' ? '' : 'hidden'}">${inp('cnDmg', '⚠️ ' + t('damageDetail'), { req: true })}</div>
+    ${inp('cnNote', '📝 ' + t('note'), {})}
+    <div class="lbl" style="margin-bottom:8px">📷 ${t('photos')} (${keys.length})</div><div class="photo-in" style="margin-bottom:14px">${keys.map(k => photoSlot(k[0], k[1], true))}</div>`;
+}
+function counterSubmit(mode, ids, m, store) {
+  needPhotos(store, mode === 'RETURN' ? ['phonePhoto', 'imeiPhoto', 'receiverPhoto', 'signaturePhoto'] : ['phonePhoto', 'imeiPhoto']);
+  return api('counter', Object.assign({
+    actionMode: mode, phoneModel: val('cnModel', m.body), phoneColor: val('cnColor', m.body), phoneImei: val('cnImei', m.body), phoneCondition: m.body.dataset.cond || 'Good',
+    damageDetail: val('cnDmg', m.body), note: val('cnNote', m.body), phonePhoto: store.phonePhoto, imeiPhoto: store.imeiPhoto,
+    receiverPhoto: store.receiverPhoto || '', signaturePhoto: store.signaturePhoto || '', actionPassword: pwdOf(m)
+  }, ids));
+}
+function counterBankAction(mode) {
+  return (el) => {
+    const b0 = bankByRec(el.dataset.rec); if (!b0) return;
+    bankModal(el.dataset.rec, mode === 'RETURN' ? '📤 ' + t('counterRet') : '📥 ' + t('counterRec'), () => counterBody(mode, { model: b0.phoneModel, color: b0.phoneColor, imei: b0.imei, condition: b0.phoneCondition }),
+      mode === 'RETURN' ? '📤 ' + t('counterRet') : '📥 ' + t('counterRec'), mode === 'RETURN' ? '' : 'ok', (b, m, store) => counterSubmit(mode, { recordId: b.recordId }, m, store), 'wide');
+    const m = modalStack[modalStack.length - 1]; if (!m) return;
+    m.body.dataset.cond = b0.phoneCondition === 'Damaged' ? 'Damaged' : 'Good';
+    bindChoices(m.body, 'cnCond', v => { m.body.dataset.cond = v; $('#cnDmgBox', m.body).classList.toggle('hidden', v !== 'Damaged'); });
+  };
+}
+ACTIONS.counterRec = counterBankAction('RECEIVED');
+ACTIONS.counterRet = counterBankAction('RETURN');
+ACTIONS.counterRetStock = (el) => {
+  const p = phoneById(el.dataset.ph); if (!p) return;
+  closeAllModals();
+  const store = {};
+  openModal({ title: '📤 ' + t('counterRet') + ' • ' + p.phoneId, size: 'wide', sticky: true, render(m) {
+    mount(m.body, html`<div class="bank-pill"><div class="grow"><div class="b">${p.model} (${p.color}) • ${p.phoneId}</div><div class="small muted">${t('owner')}: ${hv(p.owner)} • ${stLabel(p.stockStatus)}</div></div></div>${counterBody('RETURN', p)}${actionPwdField()}`);
+    m.body.dataset.cond = p.condition === 'Damaged' ? 'Damaged' : 'Good';
+    upperOnInput(m.body); bindPhotoSlots(m.body, store);
+    bindChoices(m.body, 'cnCond', v => { m.body.dataset.cond = v; $('#cnDmgBox', m.body).classList.toggle('hidden', v !== 'Damaged'); });
+    submitFoot(m, '📤 ' + t('counterRet'), '', async () => afterWrite(m, await counterSubmit('RETURN', { phoneId: p.phoneId, recordId: '' }, m, store)));
+  } });
+};
+
+// ---- Edits ----
+ACTIONS.editStart = (el) => bankModal(el.dataset.rec, '✏️ ' + t('editStart'), (b) => html`<div class="banner warn">${L('ការកែ Start Date នឹងគណនាថ្ងៃប្រើ និង Roster ឡើងវិញ', 'Changing the start date recalculates usage days and the roster')}</div>
+  ${inp('esDate', t('startDate'), { req: true, type: 'date', value: b.startDate && b.startDate !== '-' ? String(b.startDate).slice(0, 10) : '', max: todayYmd(), hint: L('បច្ចុប្បន្ន៖ ', 'Current: ') + (b.startDate || '-') })}`,
+  t('save'), '', (b, m) => api('editStartDate', { recordId: b.recordId, newStartDate: val('esDate', m.body), actionPassword: pwdOf(m) }));
+ACTIONS.editStop = (el) => bankModal(el.dataset.rec, '✏️ ' + t('editStop'), (b) => html`<div class="banner warn">${L('ការកែ Stop Date នឹងគណនាថ្ងៃប្រើ និង Roster ឡើងវិញ', 'Changing the stop date recalculates usage days and the roster')}</div>
+  ${inp('etDate', t('stopDate'), { req: true, type: 'date', value: b.stopDate && b.stopDate !== '-' ? String(b.stopDate).slice(0, 10) : '', max: todayYmd(), hint: L('បច្ចុប្បន្ន៖ ', 'Current: ') + (b.stopDate || '-') })}`,
+  t('save'), '', (b, m) => api('editStopDate', { recordId: b.recordId, newStopDate: val('etDate', m.body), actionPassword: pwdOf(m) }));
+ACTIONS.editStaffBill = (el) => {
+  bankModal(el.dataset.rec, '✏️ ' + t('editStaffBill'), (b) => html`<div class="grid2">${inp('ebStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}
+    ${sel('ebBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}
+    ${inp('ebDate', '📅 ' + L('ថ្ងៃមានប្រសិទ្ធភាព (ប្តូរ Bill)', 'Effective date (bill switch)'), { type: 'date', value: todayYmd(), max: todayYmd(), hint: L('ទុកថ្ងៃនេះ បើប្តូរចាប់ពីថ្ងៃនេះ', 'Leave as today if the switch starts today') })}
+    ${can('resetBillHistory') ? html`<label class="check" style="margin-bottom:14px"><input type="checkbox" id="ebReset"> 🔄 ${L('លុបប្រវត្តិប្តូរ Bill ចាស់ (Reset timeline)', 'Reset the old bill switch history')}</label>` : ''}
+    ${inp('ebReason', '📝 ' + L('មូលហេតុ', 'Reason'), {})}
+    ${b.billPeriodsText && can('viewBillPeriods') ? html`<div class="banner info">💵 ${b.billPeriodsText}</div>` : ''}`,
+  t('save'), '', (b, m) => api('editStaffBill', { recordId: b.recordId, staffInUse: val('ebStaff', m.body), billType: val('ebBill', m.body), smallBillDate: val('ebDate', m.body),
+    resetBillTimeline: !!($('#ebReset', m.body) && $('#ebReset', m.body).checked), reasonNote: val('ebReason', m.body), actionPassword: pwdOf(m) }));
+};
+
+// ---- Phone stock ----
+ACTIONS.addPhone = () => {
+  const store = {};
+  const agents = S.data.settings.agents || [];
+  openModal({ title: '📱 ' + t('addPhone'), size: 'wide', sticky: true, render(m) {
+    mount(m.body, html`<div class="grid2">${agents.length ? sel('apAgent', '🕵️ ' + t('owner'), agents.map(a => [a, a]), agents[0]) : ''}
+      ${sel('apCond', '📍 ' + t('stockStatus'), [['Good', '🔵 ' + L('នៅដៃ Staff (Available)', 'At staff (Available)')], ['Returned to Agent', '📤 ' + L('ស្តុកនៅ Agent', 'Stock at agent')], ['Damaged', '🔴 ' + t('damaged')]], 'Good')}</div>
+      <div class="grid3">${inp('apModel', t('model'), { req: true, upper: true })}${inp('apColor', t('color'), { req: true, upper: true })}${inp('apImei', t('imei'), { req: true, mono: true })}</div>
+      <div id="apImeiBar" class="hidden"></div>
+      <div id="apDmgBox" class="hidden">${inp('apDmg', '⚠️ ' + t('damageDetail'), { req: true })}</div>
+      ${sel('apOffset', '🔄 ' + t('offset'), offsetOptions().filter(o => o[0].indexOf('AUTO_OFFSET|') !== 0), 'NONE')}
+      ${inp('apRemark', '📝 ' + t('remark'), {})}
+      <div class="photo-in" style="margin-bottom:14px">${photoSlot('phonePhoto', 'photoPhone', false)}${photoSlot('imeiPhoto', 'photoImei', false)}</div>${actionPwdField()}`);
+    upperOnInput(m.body); bindPhotoSlots(m.body, store); imeiWatch(m.body, 'apImei', 'apModel', 'apColor', 'apImeiBar');
+    $('#apCond', m.body).addEventListener('change', (e) => $('#apDmgBox', m.body).classList.toggle('hidden', e.target.value !== 'Damaged'));
+    submitFoot(m, '➕ ' + t('save'), '', async () => afterWrite(m, await api('addPhone', {
+      sourceAgent: agents.length ? val('apAgent', m.body) : '', condition: val('apCond', m.body), phoneModel: val('apModel', m.body), phoneColor: val('apColor', m.body), phoneImei: val('apImei', m.body),
+      damageDetail: val('apDmg', m.body), offsetPhoneId: val('apOffset', m.body), remark: val('apRemark', m.body), phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', actionPassword: pwdOf(m)
+    })));
+  } });
+};
+const PHONE_MODES = {
+  damaged: { title: () => '🔴 ' + t('markDamaged'), data: { condition: 'Damaged', stockStatus: 'Damaged' }, dmg: true, kind: 'bad' },
+  restore: { title: () => '🛠️ ' + t('restore'), data: { condition: 'Good', stockStatus: 'Available' }, kind: 'ok' },
+  toStaff: { title: () => '🔵 ' + t('toStaff'), data: { condition: 'Good', stockStatus: 'Available' }, kind: '' },
+  toAgent: { title: () => '📤 ' + t('returnAgent'), data: { condition: 'Good', stockStatus: 'Returned to Agent' }, kind: '' }
+};
+ACTIONS.phoneStatus = (el) => {
+  const p = phoneById(el.dataset.ph), md = PHONE_MODES[el.dataset.mode]; if (!p || !md) return;
+  closeAllModals();
+  openModal({ title: md.title() + ' • ' + p.phoneId, render(m) {
+    mount(m.body, html`<div class="bank-pill"><div class="grow"><div class="b">${p.model} (${p.color}) • ${p.phoneId}</div><div class="small muted mono">${hv(p.imei)} • ${stLabel(p.stockStatus)}</div></div></div>
+      ${md.dmg ? inp('psDmg', '⚠️ ' + t('damageDetail'), { req: true, ph: L('ឧ. អេក្រង់ ថ្ម…', 'e.g. screen, battery…') }) : inp('psNote', '📝 ' + t('remark'), {})}${actionPwdField()}`);
+    submitFoot(m, md.title(), md.kind, async () => afterWrite(m, await api('updatePhone', Object.assign({ phoneId: p.phoneId, damageDetail: md.dmg ? val('psDmg', m.body) : '', remark: md.dmg ? '' : val('psNote', m.body), actionPassword: pwdOf(m) }, md.data))));
+  } });
+};
+ACTIONS.offsetPhone = (el) => {
+  const p = phoneById(el.dataset.ph); if (!p) return;
+  closeAllModals();
+  openModal({ title: '🔄 Offset • ' + p.phoneId, render(m) {
+    mount(m.body, html`<div class="banner warn">${L('Offset = កាត់កងទូរស័ព្ទចាស់នេះចេញពីស្តុក (មិនរាប់ទៀត)', 'Offset removes this old phone from the stock count')}</div>
+      <div class="bank-pill"><div class="grow"><div class="b">${p.model} (${p.color}) • ${p.phoneId}</div><div class="small muted">${hv(p.owner)} • ${stLabel(p.stockStatus)}</div></div></div>
+      ${inp('ofNote', '📝 ' + t('note'), { ph: L('កាត់កងជាមួយទូរស័ព្ទថ្មី', 'Offset against a new phone') })}${actionPwdField()}`);
+    submitFoot(m, '🔄 Offset', 'warn', async () => afterWrite(m, await api('offsetPhone', { phoneId: p.phoneId, note: val('ofNote', m.body), actionPassword: pwdOf(m) })));
+  } });
+};
+
+// ---------------------------------------------------------------------------
+// Built-in actions, delegated events, theme / language, service worker, boot
+// ---------------------------------------------------------------------------
+const API_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
+function applyTheme(th) {
+  document.documentElement.dataset.theme = th;
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', th === 'dark' ? '#0a0f1c' : '#0b1220');
+}
+ACTIONS.togglePwd = (b) => { const i = document.getElementById(b.dataset.for); if (i) { i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? '👁️' : '🙈'; } };
+ACTIONS.toggleLang = () => { LANG = LANG === 'en' ? 'km' : 'en'; LS.set('lang', LANG); document.documentElement.lang = LANG; closeAllModals(); render(); };
+ACTIONS.toggleTheme = () => { const th = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; LS.set('theme', th); applyTheme(th); closeAllModals(); render(); };
+ACTIONS.saveApi = () => {
+  const v = val('apiUrl');
+  if (!API_RE.test(v)) return toast(L('Link មិនត្រឹមត្រូវ — ត្រូវជា https://script.google.com/macros/s/…/exec', 'Invalid link — it must be https://script.google.com/macros/s/…/exec'), 'bad');
+  S.api = v; LS.set('api', v); render();
+};
+ACTIONS.resetApi = () => {
+  if (window.GO7_V4_API) return toast(L('Link Server ត្រូវបានកំណត់ក្នុង config.js', 'The server link is fixed in config.js'), 'warn');
+  S.api = ''; LS.del('api'); render();
+};
+ACTIONS.logout = async () => {
+  try { if (S.token) await api('logout', {}, { silentAuth: true }); } catch (e) {}
+  S.token = ''; LS.del('token'); S.data = null; S.photoCache = {}; S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {} }; LS.del('ntLast');
+  stopPolling(); closeAllModals(); location.hash = ''; render();
+};
+ACTIONS.refresh = async (b) => { b.classList.add('spin'); await loadData(false); toast(t('synced'), 'ok'); };
+ACTIONS.moreMenu = () => moreMenu();
+ACTIONS.viewPhoto = (b) => viewPhoto(b.dataset.url, b.dataset.cap);
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act],[data-go]');
+  if (!el || el.disabled) return;
+  if (el.hasAttribute('data-act')) {
+    const fn = ACTIONS[el.getAttribute('data-act')];
+    if (!fn) return;
+    e.preventDefault();
+    try { const r = fn(el, e); if (r && r.catch) r.catch(err => toast(err.message, 'bad')); } catch (err) { console.error(err); toast(err.message, 'bad'); }
+    return;
+  }
+  const to = el.getAttribute('data-go');
+  if (to && to.charAt(0) === '#') { e.preventDefault(); closeAllModals(); go(to); }
+});
+// keyboard access for non-button rows (e.g. table rows)
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const el = e.target.closest && e.target.closest('tr[data-go]');
+  if (el) go(el.getAttribute('data-go'));
+});
+
+// ---- boot ----
+(function boot() {
+  let th = LS.get('theme', '');
+  if (!th) th = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  applyTheme(th);
+  document.documentElement.lang = LANG;
+  if (S.api && !API_RE.test(S.api)) { S.api = ''; LS.del('api'); }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  render();
+  if (S.token && !(S.profile && S.profile.mustChange)) startPolling();
+})();
+
+})();
