@@ -448,11 +448,14 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return micReply({ type: 'tem-mic-error', error: 'unsupported' });
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    /* 1.1.53b: a clearer voice message: one channel at 64 kbit/s, without the call's echo cancelling (on an iPhone that is the
+       narrow "voice chat" sound, which made recordings thin; nothing plays while recording, so there is no echo) */
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } }).then(function (stream) {
       if (MIC.cancel) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'], type = '';
       for (var i = 0; i < types.length; i++) { try { if (MediaRecorder.isTypeSupported(types[i])) { type = types[i]; break; } } catch (e) {} }
-      var mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      var mo = { audioBitsPerSecond: 64000 }; if (type) mo.mimeType = type;
+      var mr; try { mr = new MediaRecorder(stream, mo); } catch (e) { mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined); }
       MIC.stream = stream; MIC.mr = mr; MIC.chunks = [];
       if (MIC.levels) micMeter(stream);
       mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) MIC.chunks.push(ev.data); };
