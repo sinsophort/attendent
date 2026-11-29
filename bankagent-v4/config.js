@@ -8,4 +8,4 @@
  * This is a URL, not a secret — it is safe in a public repo.
  * Never put a bot token or password in this file.
  * ============================================================ */
-window.GO7_V4_API = '';
+window.GO7_V4_API = 'https://script.google.com/macros/s/AKfycbwYidlFOuk37GNEwGCXFGeW_esT4zGjGyKVg4RRe83a2XjMsh_Ttn4xDNGyjhkmasMQ-A/exec';
