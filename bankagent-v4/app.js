@@ -7,7 +7,9 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.2.0';
+const APP_VERSION = '4.3.0';
+const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
+function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('go7v4.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('go7v4.' + k, JSON.stringify(v)); } catch (e) {} },
@@ -113,7 +115,17 @@ function usd(n) { const r = (S.data && S.data.settings.exchangeRate) || 25400; r
 function initials(s) { return String(s || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'; }
 const BANK_COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#dc2626', '#4f46e5', '#0d9488', '#ca8a04'];
 function bankColor(type) { let h = 0; String(type || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return BANK_COLORS[h % BANK_COLORS.length]; }
-function todayYmd() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Phnom Penh date/hour (device clock corrected by the server time when it is off)
+let PNH_FMT = null;
+function pnhNow() {
+  const ms = typeof nowMs === 'function' ? nowMs() : Date.now();
+  try {
+    if (!PNH_FMT) PNH_FMT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Phnom_Penh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false });
+    const p = {}; PNH_FMT.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    return { y: +p.year, m: +p.month, d: +p.day, h: (+p.hour) % 24 };
+  } catch (e) { const d = new Date(ms); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), h: d.getHours() }; }
+}
+function todayYmd() { const n = pnhNow(); return n.y + '-' + String(n.m).padStart(2, '0') + '-' + String(n.d).padStart(2, '0'); }
 function timeAgo(ms) {
   if (!ms) return '';
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -234,7 +246,7 @@ function closeModal(m) {
   if (m.opts.onClose) m.opts.onClose();
 }
 function closeAllModals() { modalStack.slice().forEach(closeModal); }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalStack.length) closeModal(modalStack[modalStack.length - 1]); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (modalStack.length) closeModal(modalStack[modalStack.length - 1]); else if (typeof closeMore === 'function') closeMore(); });
 
 function busy(btn, on) {
   if (!btn) return;
@@ -757,6 +769,7 @@ function render(opts) {
     renderBoot(app);
     loadData(); return;
   }
+  if (!o.soft) { closeMore(); resetZoom(); }
   // keep scroll position, focused field and caret on background refreshes
   const ae = document.activeElement;
   const keep = o.soft && ae && ae.id && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd, v: ae.value } : null;
@@ -860,6 +873,8 @@ function renderLogin(app) {
       S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword, mustChangeReason: r.mustChangeReason || '' }); LS.set('profile', S.profile);
       S.notif.lastMs = 0; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
       resetUiCaches();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // closes the phone keyboard
+      resetZoom();
       render();
       if (!r.mustChangePassword) startPolling();
       if (r.passwordWeak && !r.mustChangePassword) setTimeout(() => toast(L('Password របស់អ្នកខ្សោយ — សូមប្តូរក្នុង ⚙️ ការកំណត់', 'Your password is weak — please change it in ⚙️ Settings'), 'warn'), 1200);
@@ -898,7 +913,7 @@ function renderShell(app, opts) {
   const allowed = items.map(i => i.id).concat(['bank']);
   const name = allowed.indexOf(r.name) >= 0 ? r.name : 'dashboard';
   const cur = items.find(i => i.id === name) || { label: name === 'bank' ? t('banks') : t(name) };
-  const mobileMain = items.filter(i => ['dashboard', 'banks', 'approvals', 'counter', 'stock'].indexOf(i.id) >= 0).slice(0, 4);
+  const mobileMain = mobileMainItems(items);
   const p = S.profile || {};
   mount(app, html`<div class="shell">
     <aside class="sidebar">
@@ -922,7 +937,7 @@ function renderShell(app, opts) {
     </div>
     <nav class="bottomnav">
       ${mobileMain.map(i => html`<button class="bn ${name === i.id || (name === 'bank' && i.id === 'banks') ? 'on' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span>${i.label.split(' ')[0]}${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
-      <button class="bn ${mobileMain.some(i => i.id === name) || name === 'bank' ? '' : 'on'}" data-act="moreMenu"><span class="ic">☰</span>${t('more')}<span class="badge n hidden" data-badge="notif"></span></button>
+      <button class="bn ${mobileMain.some(i => i.id === name) || name === 'bank' ? '' : 'on'} ${$('#moreSheet') ? 'open' : ''}" data-act="moreMenu" aria-expanded="${$('#moreSheet') ? 'true' : 'false'}"><span class="ic">${$('#moreSheet') ? '✕' : '☰'}</span>${t('more')}<span class="badge n hidden" data-badge="notif"></span></button>
     </nav>
   </div>`);
   const view = $('#view');
@@ -940,14 +955,44 @@ function renderShell(app, opts) {
   setSyncState();
 }
 
+function mobileMainItems(items) { return items.filter(i => ['dashboard', 'banks', 'approvals', 'counter', 'stock'].indexOf(i.id) >= 0).slice(0, 4); }
+// "More" on phones: a sheet that sits ABOVE the bottom bar (the bar stays visible);
+// tapping More again, the dark area, ✕, Esc or any page closes it.
 function moreMenu() {
+  if ($('#moreSheet')) return closeMore();
   const items = navItems();
-  openModal({ title: t('more'), render(m) {
-    mount(m.body, html`<div class="list">${items.map(i => html`<button class="item" data-go="#/${i.id}"><span style="font-size:20px">${i.ic}</span><div class="grow t1">${i.label}</div>${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
-      <div class="row wrap" style="margin-top:6px">${langThemeTools()}<button class="chip" data-act="logout">⎋ ${t('logout')}</button></div></div>`);
-    mount(m.foot, html`<div class="xs muted grow">${(S.profile || {}).username} • ${(S.profile || {}).role} • v${APP_VERSION}</div>`);
-    updateBadges();
-  } });
+  const main = mobileMainItems(items).map(i => i.id);
+  const rest = items.filter(i => main.indexOf(i.id) < 0);
+  const cur = route().name;
+  const p = S.profile || {};
+  const wrap = document.createElement('div');
+  wrap.id = 'moreSheet';
+  wrap.innerHTML = rv(html`<div class="ms-back" data-act="closeMore"></div>
+    <div class="ms-panel" role="dialog" aria-modal="false" aria-label="${t('more')}">
+      <div class="ms-head"><div class="avatar">${initials(p.username)}</div><div class="grow"><div class="b ellipsis">${p.staffName || p.username}</div><div class="xs muted">${p.username} • ${p.role} • v${APP_VERSION}</div></div>
+        <button type="button" class="icon-btn" data-act="closeMore" aria-label="${t('close')}">✕</button></div>
+      <div class="ms-grid">${rest.map(i => html`<button type="button" class="ms-it ${cur === i.id ? 'on' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span><span class="lb">${i.label}</span>${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}</div>
+      <div class="ms-foot">${langThemeTools()}<button type="button" class="chip" data-act="logout">⎋ ${t('logout')}</button></div>
+    </div>`);
+  document.body.appendChild(wrap);
+  const bn = $('.bottomnav [data-act="moreMenu"]');
+  if (bn) { bn.classList.add('open'); bn.setAttribute('aria-expanded', 'true'); const ic = $('.ic', bn); if (ic) ic.textContent = '✕'; }
+  updateBadges();
+}
+function closeMore() {
+  const sh = $('#moreSheet'); if (!sh) return;
+  sh.remove();
+  const bn = $('.bottomnav [data-act="moreMenu"]');
+  if (bn) { bn.classList.remove('open'); bn.setAttribute('aria-expanded', 'false'); const ic = $('.ic', bn); if (ic) ic.textContent = '☰'; }
+}
+// iPhone keeps a zoom that a text field caused; snap back to 100% when the page changes
+function resetZoom() {
+  const vv = window.visualViewport;
+  if (!vv || vv.scale <= 1.01) return;
+  const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
+  const c = m.getAttribute('content');
+  m.setAttribute('content', c + ', user-scalable=no');
+  setTimeout(() => m.setAttribute('content', c), 250);
 }
 
 // ---------------------------------------------------------------------------
@@ -1035,39 +1080,156 @@ function zipStore(files) {
 }
 function xmlEsc(v) { return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function colName(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
-function buildXlsx(sheetName, header, rows) {
-  const widths = header.map(h => Math.min(48, Math.max(8, String(h).length + 2)));
-  const cell = (v, r, c, head) => {
-    const ref = colName(c) + r;
-    if (v === null || v === undefined || v === '') return '';
-    if (!head && typeof v === 'number' && isFinite(v)) { widths[c] = Math.min(48, Math.max(widths[c], String(v).length + 4)); return `<c r="${ref}" s="2"><v>${v}</v></c>`; }
-    const sv = String(v).slice(0, 32000);
-    widths[c] = Math.min(48, Math.max(widths[c], Math.min(sv.length, 60) + 2));
-    return `<c r="${ref}" t="inlineStr"${head ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlEsc(sv)}</t></is></c>`;
-  };
-  const body = [header].concat(rows).map((row, ri) => `<row r="${ri + 1}">${row.map((v, ci) => cell(v, ri + 1, ci, ri === 0)).join('')}</row>`).join('');
-  const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
-  const NS = 'http://schemas.openxmlformats.org';
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
-  return zipStore([
-    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
-    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(String(sheetName).slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
-    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
-    { name: 'xl/styles.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
-    { name: 'xl/worksheets/sheet1.xml', data: sheet }
-  ]);
+// --- styled workbook (one or more sheets) ----------------------------------
+// sheet spec: { name, title, sub, pre: [[label, value, 'vnd'?] | {sec}], header, rows, total, freezeCols, tab }
+const XS = { head: 1, num: 2, title: 3, sub: 4, txt: 5, txtZ: 6, numZ: 7, vnd: 8, vndZ: 9, totL: 10, totN: 11, totV: 12,
+  ok: 13, bad: 14, warn: 15, info: 16, kpiL: 17, kpiN: 18, kpiV: 19, sec: 20, dB: 21, dS: 22, dX: 23 };
+const XL_STYLES = (() => {
+  const font = (o) => `<font>${o.b ? '<b/>' : ''}${o.i ? '<i/>' : ''}<sz val="${o.sz || 11}"/><color rgb="FF${o.c || '0F172A'}"/><name val="Calibri"/><family val="2"/></font>`;
+  const fonts = [font({}), font({ b: 1, c: 'FFFFFF' }), font({ b: 1, sz: 16, c: '1E3A8A' }), font({ i: 1, sz: 10, c: '64748B' }), font({ b: 1 }),
+    font({ b: 1, c: '065F46' }), font({ b: 1, c: '991B1B' }), font({ b: 1, c: '92400E' }), font({ b: 1, c: '075985' }), font({ b: 1, sz: 14 }), font({ b: 1, sz: 12, c: '1E293B' })];
+  const fill = (c) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>',
+    fill('1E293B'), fill('F1F5F9'), fill('DBEAFE'), fill('D1FAE5'), fill('FEE2E2'), fill('FEF3C7'), fill('E0F2FE'), fill('F8FAFC'), fill('E2E8F0'), fill('86EFAC'), fill('FDE047'), fill('FCA5A5')];
+  const side = (n, st, c) => `<${n} style="${st}"><color rgb="FF${c}"/></${n}>`;
+  const borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>',
+    `<border>${side('left', 'thin', 'CBD5E1')}${side('right', 'thin', 'CBD5E1')}${side('top', 'thin', 'CBD5E1')}${side('bottom', 'thin', 'CBD5E1')}<diagonal/></border>`,
+    `<border>${side('left', 'thin', 'CBD5E1')}${side('right', 'thin', 'CBD5E1')}${side('top', 'medium', '1E293B')}${side('bottom', 'thin', 'CBD5E1')}<diagonal/></border>`];
+  const xf = (o) => `<xf numFmtId="${o.n || 0}" fontId="${o.f || 0}" fillId="${o.fl || 0}" borderId="${o.bd || 0}" xfId="0"${o.n ? ' applyNumberFormat="1"' : ''}${o.f ? ' applyFont="1"' : ''}${o.fl ? ' applyFill="1"' : ''}${o.bd ? ' applyBorder="1"' : ''}${o.al ? ' applyAlignment="1"><alignment ' + o.al + '/></xf>' : '/>'}`;
+  const V = 'vertical="center"', C = 'horizontal="center" vertical="center"';
+  const xfs = [xf({}), xf({ f: 1, fl: 2, bd: 1, al: C + ' wrapText="1"' }), xf({ n: 3, bd: 1, al: V }), xf({ f: 2, al: V }), xf({ f: 3, al: V }),
+    xf({ bd: 1, al: V }), xf({ fl: 3, bd: 1, al: V }), xf({ n: 3, fl: 3, bd: 1, al: V }), xf({ n: 164, bd: 1, al: V }), xf({ n: 164, fl: 3, bd: 1, al: V }),
+    xf({ f: 4, fl: 4, bd: 2, al: V }), xf({ n: 3, f: 4, fl: 4, bd: 2, al: V }), xf({ n: 164, f: 4, fl: 4, bd: 2, al: V }),
+    xf({ f: 5, fl: 5, bd: 1, al: C }), xf({ f: 6, fl: 6, bd: 1, al: C }), xf({ f: 7, fl: 7, bd: 1, al: C }), xf({ f: 8, fl: 8, bd: 1, al: C }),
+    xf({ f: 4, fl: 9, bd: 1, al: V }), xf({ n: 3, f: 9, bd: 1, al: 'horizontal="left" vertical="center"' }), xf({ n: 164, f: 9, bd: 1, al: 'horizontal="left" vertical="center"' }), xf({ f: 10, fl: 10, al: V }),
+    xf({ f: 5, fl: 11, bd: 1, al: C }), xf({ f: 7, fl: 12, bd: 1, al: C }), xf({ f: 6, fl: 13, bd: 1, al: C })];
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0&quot; ₫&quot;"/></numFmts>` +
+    `<fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders>` +
+    `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+})();
+const XL_OK = /^(In Use|Approved|Counter Received|Returned to Agent|Good|Active|Phone Reused)$/i;
+const XL_BAD = /^(Stopped|Damaged|Rejected|Lost|Broken|Locked|Inactive)$/i;
+const XL_WARN = /^(Pending|Pending Start|Pending Counter|Waiting|Not Yet Received)$/i;
+function xlColTypes(header, rows) {
+  return header.map((h, c) => {
+    const vals = rows.map(r => r[c]).filter(v => v !== '' && v !== null && v !== undefined && v !== '-');
+    const hs = String(h);
+    if (/^\d{1,2}$/.test(hs) && vals.every(v => /^(B|S|X|XS)$/.test(String(v)))) return 'day';
+    if (vals.length && vals.every(v => typeof v === 'number')) {
+      return /float|amount|amt|pay(?!back count)|debt|remain|paid|vnd|₫|money|ប្រាក់|បំណុល/i.test(hs) && !/count|first|date|\bid\b/i.test(hs) ? 'vnd' : 'num';
+    }
+    if (/status|condition|bill type|ស្ថានភាព/i.test(hs)) return 'status';
+    return 'text';
+  });
 }
-// name: "GO7_Banks_2026-11-29" (no extension); rows: arrays of plain values
-function downloadSheet(name, sheetName, header, rows, logType) {
-  const blob = buildXlsx(sheetName, header, rows);
-  const file = name + '.xlsx';
+function xlStyle(type, v, z) {
+  if (type === 'num') return z ? XS.numZ : XS.num;
+  if (type === 'vnd') return typeof v === 'number' ? (z ? XS.vndZ : XS.vnd) : (z ? XS.txtZ : XS.txt);
+  if (type === 'day') return v === 'B' ? XS.dB : v === 'S' ? XS.dS : (v === 'X' || v === 'XS') ? XS.dX : (z ? XS.txtZ : XS.txt);
+  if (type === 'status' && v && v !== '-') { const s = String(v); return XL_OK.test(s) ? XS.ok : XL_BAD.test(s) ? XS.bad : XL_WARN.test(s) ? XS.warn : XS.info; }
+  return z ? XS.txtZ : XS.txt;
+}
+function xlCell(ref, v, s) {
+  if (v === null || v === undefined || v === '') return `<c r="${ref}" s="${s}"/>`;
+  if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+  return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(String(v).slice(0, 32000))}</t></is></c>`;
+}
+function xlLen(v, type) {
+  if (v === null || v === undefined) return 0;
+  if (typeof v === 'number') return Number(v).toLocaleString('en-US').length + (type === 'vnd' ? 3 : 1);
+  return String(v).split('\n').reduce((m, l) => Math.max(m, l.length), 0);
+}
+function xlSheetXml(sp) {
+  const cols = Math.max(1, sp.header.length);
+  const types = xlColTypes(sp.header, sp.rows);
+  const widths = sp.header.map((h, c) => types[c] === 'day' ? 4.5 : Math.max(7, Math.min(46, xlLen(h) + 3)));
+  const out = []; let r = 0;
+  const lastCol = colName(Math.max(cols, 6) - 1);
+  const row = (n, cells, attr) => `<row r="${n}"${attr ? ' ' + attr : ''}>${cells.join('')}</row>`;
+  out.push(row(++r, [xlCell('A' + r, sp.title || sp.name, XS.title)], 'ht="28" customHeight="1"'));
+  out.push(row(++r, [xlCell('A' + r, sp.sub || '', XS.sub)]));
+  r++;
+  const pre = sp.pre || [];
+  pre.forEach(p => {
+    r++;
+    if (!Array.isArray(p)) { out.push(row(r, [xlCell('A' + r, p.sec, XS.sec), xlCell('B' + r, '', XS.sec)], 'ht="22" customHeight="1"')); return; }
+    const vs = typeof p[1] === 'number' ? (p[2] === 'vnd' ? XS.kpiV : XS.kpiN) : XS.kpiL;
+    out.push(row(r, [xlCell('A' + r, p[0], XS.kpiL), xlCell('B' + r, p[1], vs)], 'ht="22" customHeight="1"'));
+    widths[0] = Math.max(widths[0] || 7, Math.min(46, xlLen(p[0]) + 3));
+    if (cols > 1) widths[1] = Math.max(widths[1] || 7, Math.min(30, xlLen(p[1], p[2]) + 6));
+  });
+  if (pre.length) r++;
+  const headR = ++r;
+  out.push(row(headR, sp.header.map((h, c) => xlCell(colName(c) + headR, h, XS.head)), 'ht="32" customHeight="1"'));
+  sp.rows.forEach((rw, i) => {
+    r++; const z = i % 2 === 1;
+    out.push(row(r, sp.header.map((_, c) => { const v = rw[c]; if (types[c] !== 'day') widths[c] = Math.max(widths[c], Math.min(46, xlLen(v, types[c]) + 2)); return xlCell(colName(c) + r, v, xlStyle(types[c], v, z)); })));
+  });
+  const lastDataR = r;
+  if (sp.total && sp.rows.length) {
+    r++;
+    out.push(row(r, sp.header.map((_, c) => {
+      if (c === 0) return xlCell('A' + r, L('សរុប', 'Total') + ` (${sp.rows.length})`, XS.totL);
+      if (types[c] === 'num' || types[c] === 'vnd') { const sum = sp.rows.reduce((a, rw) => a + (typeof rw[c] === 'number' ? rw[c] : 0), 0); widths[c] = Math.max(widths[c], xlLen(sum, types[c]) + 2); return xlCell(colName(c) + r, sum, types[c] === 'vnd' ? XS.totV : XS.totN); }
+      return xlCell(colName(c) + r, '', XS.totL);
+    }), 'ht="22" customHeight="1"'));
+  }
+  const fc = sp.freezeCols || 0;
+  const pane = sp.rows.length && !pre.length ? (fc ? `<pane xSplit="${fc}" ySplit="${headR}" topLeftCell="${colName(fc)}${headR + 1}" activePane="bottomRight" state="frozen"/>` : `<pane ySplit="${headR}" topLeftCell="A${headR + 1}" activePane="bottomLeft" state="frozen"/>`) : '';
+  const NS = 'http://schemas.openxmlformats.org';
+  const fit = widths.reduce((a, w) => a + w, 0) <= 200;   // narrow sheets print on one page width
+  const filter = sp.rows.length && sp.filter !== false ? `<autoFilter ref="A${headR}:${colName(cols - 1)}${lastDataR}"/>` : '';
+  return {
+    filterRef: filter ? `$A$${headR}:$${colName(cols - 1)}$${lastDataR}` : '',
+    xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships">` +
+      `<sheetPr><tabColor rgb="FF${sp.tab || '2563EB'}"/>${fit ? '<pageSetUpPr fitToPage="1"/>' : ''}</sheetPr>` +
+      `<sheetViews><sheetView workbookViewId="0" zoomScale="110" zoomScaleNormal="110">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18" customHeight="1"/>` +
+      `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.round(w * 10) / 10}" customWidth="1"/>`).join('')}</cols>` +
+      `<sheetData>${out.join('')}</sheetData>${filter}<mergeCells count="2"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/></mergeCells>` +
+      `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape"${fit ? ' fitToWidth="1" fitToHeight="0"' : ''}/></worksheet>`
+  };
+}
+function xlSheetName(n, used) {
+  let s = String(n || 'Sheet').replace(/[\[\]:*?\/\\]/g, ' ').trim().slice(0, 31) || 'Sheet';
+  let k = s, i = 2; while (used[k.toLowerCase()]) { const suf = ' ' + i++; k = s.slice(0, 31 - suf.length) + suf; }
+  used[k.toLowerCase()] = 1; return k;
+}
+function buildWorkbook(sheets) {
+  const NS = 'http://schemas.openxmlformats.org';
+  const used = {};
+  const built = sheets.map((sp, i) => Object.assign({ n: xlSheetName(sp.name, used), i }, xlSheetXml(sp)));
+  const q = (n) => "'" + n.replace(/'/g, "''") + "'";
+  const defs = built.filter(b => b.filterRef).map(b => `<definedName name="_xlnm._FilterDatabase" localSheetId="${b.i}" hidden="1">${xmlEsc(q(b.n) + '!' + b.filterRef)}</definedName>`).join('');
+  return zipStore([
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${built.map(b => `<Override PartName="/xl/worksheets/sheet${b.i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${built.map(b => `<sheet name="${xmlEsc(b.n)}" sheetId="${b.i + 1}" r:id="rId${b.i + 1}"/>`).join('')}</sheets>${defs ? '<definedNames>' + defs + '</definedNames>' : ''}</workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships">${built.map(b => `<Relationship Id="rId${b.i + 1}" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${b.i + 1}.xml"/>`).join('')}<Relationship Id="rId${built.length + 1}" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: XL_STYLES }
+  ].concat(built.map(b => ({ name: `xl/worksheets/sheet${b.i + 1}.xml`, data: b.xml }))));
+}
+function xlSub(extra) {
+  const p = S.profile || {};
+  const c = clockParts(nowMs());
+  return `GO/7 Bank • ${todayYmd()} ${c.hm} • ${L('ទាញយកដោយ', 'by')} ${p.username || '-'}${extra ? ' • ' + extra : ''}`;
+}
+function saveBlob(blob, file) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = file;
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  if (logType) api('logAction', { type: logType, details: `${file} (${rows.length} rows)` }, { bg: true }).catch(() => {});
+}
+// name: "GO7_Banks_2026-11-29" (no extension); sheets: array of sheet specs
+function downloadBook(name, sheets, logType, detail) {
+  const file = name + '.xlsx';
+  saveBlob(buildWorkbook(sheets), file);
+  if (logType) api('logAction', { type: logType, details: `${file} (${detail || sheets.map(s => s.name + ' ' + s.rows.length).join(', ')})` }, { bg: true }).catch(() => {});
   toast(L('បានទាញយក ', 'Downloaded ') + file, 'ok');
+}
+// single-sheet export (Banks page, stock, roster, logs …) — same styled layout
+function downloadSheet(name, sheetName, header, rows, logType, opts) {
+  const o = opts || {};
+  downloadBook(name, [{ name: sheetName, title: o.title || 'GO/7 Bank — ' + sheetName, sub: xlSub(o.sub), header, rows, total: o.total, freezeCols: o.freezeCols, tab: o.tab }], logType, rows.length + ' rows');
 }
 function numOrBlank(v) { return v === null ? '🔒' : (v === '' || v === undefined ? '' : (typeof v === 'number' ? v : v)); }
 
@@ -1096,7 +1258,7 @@ function viewDashboard(el) {
   const debt = canCol('shortFloat') ? banks.reduce((s, b) => s + (b.shortFloat || 0), 0) : null;
   const paid = canCol('amtPay') ? banks.reduce((s, b) => s + (b.amtPay || 0), 0) : null;
   const pendC = banks.filter(b => b.status === 'Stopped' && !b.hasBeenReused && !b.isPhoneReused && (b.counterStatus === 'Pending Counter' || b.counterStatus === '-')).length;
-  const hour = new Date().getHours();
+  const hour = pnhNow().h;
   const greet = hour < 12 ? L('អរុណសួស្តី', 'Good morning') : hour < 17 ? L('ទិវាសួស្តី', 'Good afternoon') : L('សាយណ្ហសួស្តី', 'Good evening');
   const ops = OP_DEFS.filter(o => opVisible(o.key)).map(o => Object.assign({}, o, { n: banks.filter(b => bankMatchesOp(b, o.key)).length }));
   const kpis = [];
@@ -1106,26 +1268,25 @@ function viewDashboard(el) {
   if (debt !== null) kpis.push(html`<button class="kpi tone-bad" data-act="opFilter" data-op="PAYBACK"><div class="k"><span class="ic">⚠️</span>${t('shortFloat')}</div><div class="v" style="font-size:22px">${vnd(debt)}</div><div class="s">${usd(debt)}${paid !== null ? ' • ' + L('បានសង ', 'paid ') + vnd(paid) : ''}</div></button>`);
   if (d.phones.length) kpis.push(html`<button class="kpi tone-ok" data-go="#/stock"><div class="k"><span class="ic">📱</span>${L('ទូរស័ព្ទនៅដៃ Staff', 'Phones at staff')}</div><div class="v">${d.stock.staff}</div><div class="s">${L('កំពុងប្រើ', 'In use')} ${d.stock.inUse} • ${L('ខូច', 'Damaged')} ${d.stock.damaged}</div></button>`);
 
-  const notifs = (S.notif.items || []).slice(0, 6);
   mount(el, html`<div class="page-head"><div><h1>${greet}, ${p.staffName || p.username} 👋</h1><p>${L('សង្ខេបការងារថ្ងៃនេះ', "Here's today's overview")} • ${p.role}</p></div>
     <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${can('phoneInvAdd') ? html`<button class="btn ghost" data-act="addPhone">📱 ${t('addPhone')}</button>` : ''}</div></div>
     <div class="kpis">${kpis.slice(0, 4)}</div>
     ${ops.length ? html`<div class="section-title"><h3>⚡ ${L('ប្រតិបត្តិការ', 'Operating')}</h3><span class="xs muted">${L('ចុចដើម្បីមើលបញ្ជី', 'Tap to open the list')}</span></div>
       <div class="ops">${ops.map(o => html`<button class="op ${o.tone}" data-act="opFilter" data-op="${o.key}"><span class="ic">${o.ic}</span><div><div class="t">${L(o.km, o.en)}</div><div class="xs muted">${o.key.replace(/_/g, ' ')}</div></div><span class="c">${o.n}</span></button>`)}</div>` : ''}
-    <div class="two" style="margin-top:22px">
-      <div class="card"><div class="card-h"><h3>🔔 ${L('ការជូនដំណឹងថ្មីៗ', 'Latest notifications')}</h3><button class="chip" data-go="#/notifications">${t('all')} →</button></div>
-        <div>${notifs.length ? notifs.map(notifRow) : emptyBox('🔕')}</div></div>
-      ${stockByAgentCard()}
-    </div>`);
+    ${dashBottom()}`);
+}
+function dashBottom() {
+  const d = S.data, cards = [];
+  const by = d.stock.byAgent || {};
+  if (d.phones.length && Object.keys(by).length) cards.push(stockByAgentCard());
+  const waiting = d.banks.filter(b => !b.isRejected && (b.status === 'Pending' || b.status === 'Pending Start'));
+  if (waiting.length) cards.push(html`<div class="card"><div class="card-h"><h3>⏳ ${L('ធនាគាររង់ចាំ', 'Waiting banks')} <span class="xs muted">(${waiting.length})</span></h3>${waiting.length > 6 ? html`<button class="chip" data-act="opFilter" data-op="WAITING_APPROVAL">${t('all')} →</button>` : ''}</div><div class="card-b list">${waiting.slice(0, 6).map(bankItem)}</div></div>`);
+  if (!cards.length) return '';
+  return html`<div class="${cards.length > 1 ? 'two' : ''}" style="margin-top:22px">${cards}</div>`;
 }
 function stockByAgentCard() {
-  const d = S.data;
-  const by = d.stock.byAgent || {};
+  const by = S.data.stock.byAgent || {};
   const keys = Object.keys(by).sort();
-  if (!d.phones.length || !keys.length) {
-    const waiting = d.banks.filter(b => !b.isRejected && (b.status === 'Pending' || b.status === 'Pending Start')).slice(0, 6);
-    return html`<div class="card"><div class="card-h"><h3>⏳ ${L('ធនាគាររង់ចាំ', 'Waiting banks')}</h3></div><div class="card-b list">${waiting.length ? waiting.map(bankItem) : emptyBox('✨', L('គ្មានអ្វីរង់ចាំ', 'Nothing waiting'))}</div></div>`;
-  }
   return html`<div class="card"><div class="card-h"><h3>📱 ${L('ស្តុកតាម Agent', 'Stock by agent')}</h3><button class="chip" data-go="#/stock">${t('stock')} →</button></div><div class="card-b">
     <div class="stock-row xs muted b"><div>${t('agent')}</div><div class="n">${L('ដៃ Staff', 'Staff')}</div><div class="n">${L('ដៃ Agent', 'Agent')}</div><div class="n">${L('ប្រើ', 'In use')}</div><div class="n">${L('ខូច', 'Dmg')}</div></div>
     ${keys.map(k => html`<div class="stock-row"><div class="b ellipsis">${k}</div><div class="n" style="color:var(--info)">${by[k].staff}</div><div class="n" style="color:var(--violet)">${by[k].agent}</div><div class="n" style="color:var(--ok)">${by[k].inUse}</div><div class="n" style="color:var(--bad)">${by[k].damaged}</div></div>`)}
@@ -1185,12 +1346,71 @@ function viewBanks(el) {
   draw();
 }
 ACTIONS.bankFilter = (b) => { S.ui.bankFilter = b.dataset.f; render(); };
-ACTIONS.exportBanks = () => {
+ACTIONS.exportBanksOnly = () => {
   const rows = filterBanks(S.data.banks, S.ui.bankFilter).map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.status,
     b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark]
     .map(numOrBlank));
   downloadSheet(`GO7_Banks_${todayYmd()}`, 'Banks', ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
-    '1 Month Use', 'Total Use', 'Short Float', 'Amt Agent Pay', 'Payback Count', 'First Payback', 'Date Return', 'Counter Status', 'Phone ID', 'Model', 'Color', 'IMEI', 'Remark'], rows, 'EXPORT_BANK_REPORT');
+    '1 Month Use', 'Total Use', 'Short Float', 'Amt Agent Pay', 'Payback Count', 'First Payback', 'Date Return', 'Counter Status', 'Phone ID', 'Model', 'Color', 'IMEI', 'Remark'], rows, 'EXPORT_BANK_REPORT', { total: true });
+};
+// ⬇️ Report: ONE Excel file, one sheet per report (only what this role may export / see)
+const BANK_HEAD = ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
+  '1 Month Use', 'Total Use', 'Short Float', 'Amt Agent Pay', 'Remaining', 'Payback Count', 'First Payback', 'Date Return', 'Counter Status', 'Phone ID', 'Model', 'Color', 'IMEI', 'Remark'];
+function bankRow(b) {
+  const rem = typeof b.shortFloat === 'number' && typeof b.amtPay === 'number' ? Math.max(0, b.shortFloat - b.amtPay) : (b.shortFloat === null || b.amtPay === null ? null : '');
+  return [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.isRejected ? 'Rejected' : b.status,
+    b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, rem, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark].map(numOrBlank);
+}
+function fullReportSheets() {
+  const d = S.data, all = d.banks, banks = all.filter(b => !b.isRejected);
+  const showAg = agentVisible(), sheets = [];
+  const money = canCol('shortFloat'), paidOk = canCol('amtPay');
+  if (can('exportBank')) {
+    const debt = money ? banks.reduce((a, b) => a + (b.shortFloat || 0), 0) : null;
+    const paid = paidOk ? banks.reduce((a, b) => a + (b.amtPay || 0), 0) : null;
+    const by = {};
+    banks.forEach(b => {
+      const k = showAg ? (b.agent || '-') : (b.bankType || '-');
+      const o = by[k] = by[k] || { total: 0, inUse: 0, stopped: 0, waiting: 0, debt: 0, paid: 0 };
+      o.total++; if (b.status === 'In Use') o.inUse++; else if (b.status === 'Stopped') o.stopped++; else o.waiting++;
+      o.debt += b.shortFloat || 0; o.paid += b.amtPay || 0;
+    });
+    const pre = [{ sec: '📊 ' + L('តួលេខសំខាន់', 'Key numbers') },
+      [L('ធនាគារសរុប', 'Total banks'), banks.length], [L('កំពុងប្រើ (In Use)', 'In use'), banks.filter(b => b.status === 'In Use').length],
+      [L('រង់ចាំ', 'Waiting'), banks.filter(b => ['Pending', 'Approved', 'Pending Start'].indexOf(b.status) >= 0).length], [L('បានឈប់ (Stopped)', 'Stopped'), banks.filter(b => b.status === 'Stopped').length],
+      [L('បានបដិសេធ', 'Rejected'), all.filter(b => b.isRejected).length]];
+    if (debt !== null) pre.push([L('Short Float សរុប', 'Short float total'), debt, 'vnd']);
+    if (paid !== null) pre.push([L('Agent បានសងសរុប', 'Paid by agents'), paid, 'vnd']);
+    if (debt !== null && paid !== null) pre.push([L('នៅជំពាក់', 'Still owed'), Math.max(0, debt - paid), 'vnd']);
+    if (d.phones.length && can('exportPhone')) pre.push([L('ទូរស័ព្ទក្នុងស្តុក', 'Phones in stock'), d.phones.length]);
+    pre.push({ sec: '🏦 ' + (showAg ? L('តាម Agent', 'By agent') : L('តាមប្រភេទធនាគារ', 'By bank type')) });
+    const head = [showAg ? 'Agent' : 'Bank Type', 'Total', 'In Use', 'Stopped', 'Waiting'].concat(money ? ['Short Float'] : [], paidOk ? ['Paid'] : [], money && paidOk ? ['Remaining'] : []);
+    const rows = Object.keys(by).sort().map(k => [k, by[k].total, by[k].inUse, by[k].stopped, by[k].waiting].concat(money ? [by[k].debt] : [], paidOk ? [by[k].paid] : [], money && paidOk ? [Math.max(0, by[k].debt - by[k].paid)] : []));
+    sheets.push({ name: L('សង្ខេប', 'Summary'), title: 'GO/7 Bank — ' + L('របាយការណ៍ធនាគារ', 'Bank report'), sub: xlSub(), pre, header: head, rows, total: true, filter: false, tab: '1E3A8A' });
+    const bs = (name, list, tab) => sheets.push({ name, title: 'GO/7 Bank — ' + name, sub: xlSub(list.length + ' ' + L('ធនាគារ', 'banks')), header: BANK_HEAD, rows: list.map(bankRow), total: true, freezeCols: 4, tab });
+    bs(L('ធនាគារទាំងអស់', 'All banks'), banks, '2563EB');
+    bs(L('កំពុងប្រើ', 'In use'), filterBanks(all, 'active'), '059669');
+    bs(L('រង់ចាំ', 'Waiting'), filterBanks(all, 'waiting'), 'D97706');
+    bs(L('បានឈប់', 'Stopped'), filterBanks(all, 'stopped'), 'DC2626');
+    const rej = filterBanks(all, 'rejected'); if (rej.length) bs(L('បដិសេធ', 'Rejected'), rej, '64748B');
+    if (money) {
+      const dr = banks.filter(b => (b.shortFloat || 0) > 0 || (b.amtPay || 0) > 0).sort((a, b) => (b.shortFloat || 0) - (a.shortFloat || 0));
+      sheets.push({ name: L('បំណុល & ការសង', 'Debt & payback'), title: 'GO/7 Bank — ' + L('បំណុល & ការសង', 'Debt & payback'), sub: xlSub(dr.length + ' ' + L('ធនាគារ', 'banks')),
+        header: ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number'].concat(showAg ? ['Agent'] : [], ['Stop Date', 'Short Float', 'Amt Agent Pay', 'Remaining', 'Payback Count', 'First Payback', 'Status']),
+        rows: dr.map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber].concat(showAg ? [b.agent] : [], [b.stopDate, b.shortFloat, b.amtPay, typeof b.amtPay === 'number' ? Math.max(0, (b.shortFloat || 0) - b.amtPay) : null, b.payCount, b.firstPay, b.status]).map(numOrBlank)), total: true, freezeCols: 4, tab: 'F59E0B' });
+    }
+    if (d.payLogs.length) sheets.push({ name: 'Payback Log', title: 'GO/7 Bank — Payback Log', sub: xlSub(d.payLogs.length + ' ' + L('ដង', 'paybacks')), header: ['Log ID', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Pay Amount', 'Remaining Debt', 'Pay Date', 'Remark', 'Approved By'],
+      rows: d.payLogs.map(p => [p.logId, p.recordId, p.bankType, p.bankName, p.bankNumber, p.agent, p.payAmount, p.remainingDebt, p.payDate, p.payRemark, p.approvedBy].map(numOrBlank)), total: true, tab: '7C3AED' });
+    if (d.counterLogs.length) sheets.push({ name: 'Counter Log', title: 'GO/7 Bank — Counter Log', sub: xlSub(d.counterLogs.length + ' ' + L('ដង', 'entries')), header: ['Time', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Phone ID', 'Action', 'Model', 'Color', 'IMEI', 'Condition', 'Note', 'Handled By'],
+      rows: d.counterLogs.map(c => [c.timestamp, c.recordId, c.bankType, c.bankName, c.bankNumber, c.agent, c.phoneId, c.action, c.model, c.color, c.imei, c.condition, c.note, c.handledBy].map(numOrBlank)), tab: '0891B2' });
+  }
+  if (can('exportPhone') && d.phones.length) sheets.push(phoneSheet());
+  return sheets;
+}
+ACTIONS.exportBanks = ACTIONS.exportReport = () => {
+  const sheets = fullReportSheets();
+  if (!sheets.length) return toast(L('គ្មានសិទ្ធិទាញយក', 'No permission to download'), 'warn');
+  downloadBook(`GO7_Report_${todayYmd()}`, sheets, 'EXPORT_FULL_REPORT');
 };
 
 // ---------------------------------------------------------------------------
@@ -1209,7 +1429,32 @@ function bankActions(b) {
   if (c.editStaffBill && can('editStaffBill')) a.push(html`<button class="btn ghost sm" data-act="editStaffBill" data-rec="${b.recordId}">✏️ ${t('editStaffBill')}</button>`);
   return a;
 }
-function kvBox(label, v, fmt) { return html`<div><div class="k">${label}</div><div class="v">${hv(v, fmt)}</div></div>`; }
+function kvBox(label, v, fmt, wide) {
+  const empty = v === '' || v === '-' || v === undefined;
+  return html`<div class="${empty ? 'empty' : ''} ${wide ? 'wide-m' : ''}"><div class="k">${label}</div><div class="v">${empty ? '—' : hv(v, fmt)}</div></div>`;
+}
+function daysFmt(v) { const p = splitDays(v); return html`${p.main}${p.sub ? html`<div class="xs muted" style="font-weight:500">${p.sub.replace(/\s*\|\s*/g, ' • ')}</div>` : ''}`; }
+// The life of one bank as 5 steps: Add → Start → Stop → Counter → Agent / Reuse
+function bankFlow(b) {
+  if (!b) return '';
+  const first = (v) => (v && v !== '-') ? String(v).split('|')[0].trim() : '';
+  const reused = b.hasBeenReused || b.isPhoneReused || b.counterStatus === 'Phone Reused';
+  const st = b.status, cs = b.counterStatus;
+  const started = !!first(b.startDate) || st === 'In Use' || st === 'Stopped';
+  const stopped = st === 'Stopped';
+  const recv = reused || cs === 'Counter Received' || cs === 'Returned to Agent';
+  const done = reused || cs === 'Returned to Agent';
+  const steps = [
+    { ic: '➕', t: L('បញ្ចូល & Approve', 'Added & approved'), d: '', s: b.isRejected ? 'bad' : (st === 'Pending' ? 'cur' : 'done') },
+    { ic: '▶️', t: 'Start Use', d: first(b.startDate), s: b.isRejected ? 'todo' : (started ? 'done' : (st === 'Approved' || st === 'Pending Start') ? 'cur' : 'todo') },
+    { ic: '🛑', t: 'Stop Use', d: first(b.stopDate), s: stopped ? 'done' : (st === 'In Use' ? 'cur' : 'todo') },
+    { ic: '📥', t: L('Counter ទទួល', 'Counter got it'), d: first(b.counterReceivedInfo), s: recv ? 'done' : (stopped ? 'cur' : 'todo') },
+    { ic: reused ? '🔄' : '📤', t: reused ? 'Reuse' : L('ប្រគល់ Agent', 'Back to agent'), d: reused ? '' : first(b.returnInfo), s: done ? 'done' : (recv ? 'cur' : 'todo') }
+  ];
+  const owe = (b.shortFloat || 0) - (b.amtPay || 0);
+  return html`<div class="flow" role="list" aria-label="${L('ដំណើរការ', 'Progress')}">${steps.map((x, i) => html`<div class="fs ${x.s}" role="listitem"><div class="fs-dot">${x.s === 'done' ? '✓' : x.s === 'bad' ? '✕' : i + 1}</div><div class="fs-t">${x.ic} ${x.t}</div><div class="fs-d">${x.s === 'bad' ? L('Reject', 'Rejected') : (x.d || (x.s === 'cur' ? (i === 0 ? L('រង់ចាំ Approve', 'awaiting approval') : L('ជំហានបន្ទាប់', 'next step')) : ''))}</div></div>`)}</div>
+    ${canCol('shortFloat') && canCol('amtPay') && b.shortFloat ? html`<div class="flow-money ${owe > 0 ? 'bad' : 'ok'}">💸 ${t('shortFloat')} ${vnd(b.shortFloat)} • ${L('បានសង', 'paid')} ${vnd(b.amtPay || 0)} • ${owe > 0 ? html`<b>${L('នៅជំពាក់ ', 'still owes ')}${vnd(owe)}</b>` : html`<b>✓ ${L('សងគ្រប់', 'fully paid')}</b>`}</div>` : ''}`;
+}
 function bankTimeline(b) {
   const ev = [];
   ev.push({ when: b.recordId, t: L('ចុះឈ្មោះធនាគារ', 'Bank registered'), cls: '' });
@@ -1243,22 +1488,26 @@ function viewBank(el, rec) {
     ${b.pending.length ? html`<div class="banner warn" style="margin-top:14px">⏳ ${L('កំពុងរង់ចាំ Approve៖ ', 'Waiting for approval: ')}${b.pending.map(x => pendTypes[x] || x).join(', ')}${b.pendingPayback ? ' • ' + vnd(b.pendingPayback) : ''}
       ${can('inAppTgApprove') ? html` <button class="chip" data-go="#/approvals" style="margin-left:6px">${t('approvals')} →</button>` : ''}</div>` : ''}
     ${b.isRejected ? html`<div class="banner bad" style="margin-top:14px">⛔ ${L('ធនាគារនេះត្រូវបាន Reject', 'This bank was rejected')}</div>` : ''}
+    <div class="card flow-card"><div class="card-b">${bankFlow(b)}</div></div>
     ${acts.length ? html`<div class="actions" style="margin:14px 0">${acts}</div>` : html`<div style="height:14px"></div>`}
-    <div class="two"><div>
-      <div class="card"><div class="card-h"><h3>📋 ${t('details')}</h3></div><div class="card-b"><div class="kv">
-        ${kvBox(t('startDate'), b.startDate)}${kvBox(t('stopDate'), b.stopDate)}${kvBox(t('count1M'), b.count1M)}${kvBox(t('totalUse'), b.totalUse)}
-        ${kvBox(t('shortFloat'), b.shortFloat, v => vnd(v) + ' (' + usd(v) + ')')}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(t('payCount'), b.payCount)}${kvBox(t('firstPay'), b.firstPay)}
-        ${kvBox(t('dateReturn'), b.dateReturn)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}
-        ${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor}) • ${b.phoneId}`)}${kvBox(t('imei'), b.imei, v => html`<span class="mono">${v}</span>`)}
-        ${kvBox(t('condition'), b.phoneCondition)}
-      </div>
+    <div class="bd-grid"><div class="bd-main">
+      <div class="card"><div class="card-h"><h3>📋 ${t('details')}</h3></div><div class="card-b">
+        <div class="kv-sec"><div class="kv-t">📅 ${L('ការប្រើប្រាស់', 'Usage')}</div><div class="kv">
+          ${kvBox(t('startDate'), b.startDate)}${kvBox(t('stopDate'), b.stopDate)}${kvBox(t('count1M'), b.count1M, daysFmt)}${kvBox(t('totalUse'), b.totalUse, daysFmt)}</div></div>
+        <div class="kv-sec"><div class="kv-t">💸 ${L('ប្រាក់ & Payback', 'Money & payback')}</div><div class="kv">
+          ${kvBox(t('shortFloat'), b.shortFloat, v => html`${vnd(v)}<div class="xs muted" style="font-weight:500">${usd(v)}</div>`)}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(t('payCount'), b.payCount)}${kvBox(t('firstPay'), b.firstPay)}</div></div>
+        <div class="kv-sec"><div class="kv-t">📱 ${L('ទូរស័ព្ទ & Counter', 'Phone & counter')}</div><div class="kv">
+          ${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor}) • ${b.phoneId}`, true)}${kvBox(t('imei'), b.imei, v => html`<span class="mono">${v}</span>`, true)}
+          ${kvBox(t('condition'), b.phoneCondition)}${kvBox(t('dateReturn'), b.dateReturn)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}</div></div>
       ${can('viewBillPeriods') && b.billPeriodsText ? html`<div class="banner info" style="margin:12px 0 0">💵 ${b.billPeriodsText}${b.billDaysSummary ? html`<br><b>${b.billDaysSummary}</b>` : ''}</div>` : ''}
       ${b.remark !== null && b.remark && b.remark !== '-' ? html`<div style="margin-top:12px"><div class="lbl">📝 ${t('remark')}</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${can('viewRemarkDetail') ? b.remark : String(b.remark).slice(0, 160) + (String(b.remark).length > 160 ? '…' : '')}</div></div>` : ''}
       </div></div>
+    </div>
+    <div class="bd-side"><div class="card"><div class="card-h"><h3>🕒 ${t('timeline')}</h3></div><div class="card-b">${bankTimeline(b)}</div></div></div>
+    <div class="bd-more">
       ${(b.photos || []).length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(b.photos)}` : ''}
       ${cyclesBlock(b.cycles)}
-    </div>
-    <div class="card"><div class="card-h"><h3>🕒 ${t('timeline')}</h3></div><div class="card-b">${bankTimeline(b)}</div></div></div>`);
+    </div></div>`);
 }
 ACTIONS.back = () => { if (history.length > 1) history.back(); else go('#/banks'); };
 
@@ -1381,7 +1630,7 @@ function viewCounter(el) {
   const q = S.ui.counterQuery || '';
   if (tab === 'pending' || tab === 'holding') {
     const list = (tab === 'pending' ? pending : holding).filter(b => matchQ(q, [b.recordId, b.bankNumber, b.bankName, b.bankType, b.imei || '', b.phoneId || '', b.agent || '']));
-    body = list.length ? html`<div class="list">${list.map(b => html`<div class="item" style="cursor:default">${bankLogo(b)}<div class="grow">
+    body = list.length ? html`<div class="list">${list.map(b => html`<div class="item item-act" style="cursor:default">${bankLogo(b)}<div class="grow">
       <div class="t1 ellipsis">${b.bankName} • <span class="mono">${b.bankNumber}</span></div>
       <div class="t2">📱 ${hv(b.phoneModel)} (${b.phoneColor}) • ${b.phoneId} • <span class="mono">${hv(b.imei)}</span>${agentVisible() ? ' • ' + b.agent : ''}</div>
       <div class="t2">🛑 ${hv(b.stopDate)}${b.dateReturn && b.dateReturn !== '-' ? ' • 📆 ' + b.dateReturn : ''} • ${stBadge(b.counterStatus === '-' ? 'Pending Counter' : b.counterStatus)}</div></div>
@@ -1391,7 +1640,7 @@ function viewCounter(el) {
   } else if (tab === 'stock') {
     const list = stockRet.filter(p => matchQ(q, [p.phoneId, p.model, p.imei || '', p.owner || '']));
     body = html`<div class="banner info">${L('ប្រគល់ទូរស័ព្ទពីស្តុកដៃ Staff ទៅ Agent (ត្រូវការរូប 4)', 'Return a phone from staff stock to its agent (4 photos)')}</div>
-      <div class="list">${list.map(p => html`<div class="item" style="cursor:default"><div class="logo" style="background:var(--info)">📱</div><div class="grow"><div class="t1">${p.model} (${p.color}) • ${p.phoneId}</div><div class="t2"><span class="mono">${hv(p.imei)}</span>${p.owner ? ' • ' + p.owner : ''} • ${stBadge(p.stockStatus)}</div></div>
+      <div class="list">${list.map(p => html`<div class="item item-act" style="cursor:default"><div class="logo" style="background:var(--info)">📱</div><div class="grow"><div class="t1">${p.model} (${p.color}) • ${p.phoneId}</div><div class="t2"><span class="mono">${hv(p.imei)}</span>${p.owner ? ' • ' + p.owner : ''} • ${stBadge(p.stockStatus)}</div></div>
       <div class="right"><button class="btn sm soft" data-act="counterRetStock" data-ph="${p.phoneId}">📤 ${t('counterRet')}</button></div></div>`)}</div>`;
   } else {
     const list = d.counterLogs.filter(c => matchQ(q, [c.recordId, c.bankNumber, c.bankName, c.imei || '', c.model, c.handledBy, c.agent || '']));
@@ -1441,10 +1690,11 @@ function viewStock(el) {
   draw();
 }
 ACTIONS.stockFilter = (b) => { S.ui.stockFilter = b.dataset.f; render(); };
-ACTIONS.exportPhones = () => {
+function phoneSheet() {
   const rows = S.data.phones.map(p => [p.phoneId, p.owner, p.usingAgent, p.model, p.color, p.imei, p.condition, p.stockStatus, p.bankType, p.bankName, p.bankNumber, p.recordId, p.receivedDate, p.returnedDate, p.history, p.remark, p.details].map(numOrBlank));
-  downloadSheet(`GO7_PhoneStock_${todayYmd()}`, 'Phone stock', ['Phone ID', 'Owner', 'Using Agent', 'Model', 'Color', 'IMEI', 'Condition', 'Stock Status', 'Bank Type', 'Bank Name', 'Bank Number', 'Record ID', 'Received', 'Returned', 'History', 'Remark', 'Details'], rows, 'EXPORT_PHONE_STOCK');
-};
+  return { name: L('ស្តុកទូរស័ព្ទ', 'Phone stock'), title: 'GO/7 Bank — ' + L('ស្តុកទូរស័ព្ទ', 'Phone stock'), sub: xlSub(rows.length + ' ' + L('គ្រឿង', 'phones')), header: ['Phone ID', 'Owner', 'Using Agent', 'Model', 'Color', 'IMEI', 'Condition', 'Stock Status', 'Bank Type', 'Bank Name', 'Bank Number', 'Record ID', 'Received', 'Returned', 'History', 'Remark', 'Details'], rows, tab: '0EA5E9' };
+}
+ACTIONS.exportPhones = () => { const sp = phoneSheet(); downloadBook(`GO7_PhoneStock_${todayYmd()}`, [sp], 'EXPORT_PHONE_STOCK', sp.rows.length + ' rows'); };
 function phoneActions(p) {
   const c = p.can, a = [];
   if (c.markDamaged && canAny(['invDamaged', 'phoneInvManage'])) a.push(html`<button class="btn bad sm" data-act="phoneStatus" data-ph="${p.phoneId}" data-mode="damaged">🔴 ${t('markDamaged')}</button>`);
@@ -1488,8 +1738,12 @@ function viewRoster(el) {
   mount(el, html`<div class="page-head"><div><h1>📅 ${t('roster')}</h1><p>${L('គណនាផ្ទាល់ពីទិន្នន័យ • ចុចលើធនាគារ ដើម្បីមើលព័ត៌មាន', 'Calculated live • tap a bank to see its details')}</p></div>
     <div class="actions"><select class="input" id="rsMonth" style="width:auto;min-width:150px">${months.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${m}</option>`)}</select>
     ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}</div></div>
+    <div class="rs-tools"><div class="search grow"><span class="ic">🔍</span><input class="input" id="rsQ" type="search" placeholder="${L('ស្វែងរក ធនាគារ លេខ ឈ្មោះ Agent…', 'Search bank, number, name, agent…')}" value="${S.ui.rosterQ || ''}"></div>
+      <div class="seg"><button type="button" class="${rosterView() === 'cards' ? 'on' : ''}" data-act="rosterView" data-v="cards">🗂️ ${L('កាត', 'Cards')}</button><button type="button" class="${rosterView() === 'table' ? 'on' : ''}" data-act="rosterView" data-v="table">🗓️ ${L('តារាង', 'Table')}</button></div></div>
     <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--roster-b)"></i>B = Big Bill</span><span><i style="background:var(--roster-s)"></i>S = Small Bill</span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')}</span></div>
     <div id="rsBody"></div>`);
+  let rsT;
+  $('#rsQ', el).addEventListener('input', (e) => { clearTimeout(rsT); rsT = setTimeout(() => { S.ui.rosterQ = e.target.value.trim(); if (S.ui.rosterData) drawRoster($('#rsBody', el), S.ui.rosterData, false); }, 150); });
   $('#rsMonth', el).addEventListener('change', (e) => { S.ui.rosterMonth = e.target.value; S.ui.rosterScroll = undefined; render(); });
   const box = $('#rsBody', el);
   const month = S.ui.rosterMonth;
@@ -1503,15 +1757,34 @@ function viewRoster(el) {
     drawRoster(box, r, false);
   }).catch(e => { if (box.isConnected && !cached) mount(box, html`<div class="banner bad">${e.message}</div>`); });
 }
+function rosterView() { return S.ui.rosterView || (window.innerWidth <= 960 ? 'cards' : 'table'); }
+ACTIONS.rosterView = (b) => { S.ui.rosterView = b.dataset.v; S.ui.rosterScroll = undefined; render(); };
+function rosterCount(days) { const c = { B: 0, S: 0, X: 0 }; days.forEach(v => { if (v === 'B') c.B++; else if (v === 'S') c.S++; else if (v === 'X' || v === 'XS') c.X++; }); return c; }
 function drawRoster(box, r, updating) {
     S.ui.rosterData = r;
     if (!r.rows.length) return mount(box, emptyBox('📅'));
+    const q = S.ui.rosterQ || '';
+    const rows = r.rows.filter(x => matchQ(q, [x.recordId, x.bankType, x.bankNumber, x.bankName, x.agent || '', x.staff || '']));
     const days = Array.from({ length: r.daysInMonth }, (_, i) => i + 1);
-    const now = new Date(); const isCur = now.getFullYear() === r.year && now.getMonth() + 1 === r.month;
+    const now = pnhNow(); const isCur = now.y === r.year && now.m === r.month;
+    const tot = rosterCount([].concat.apply([], rows.map(x => x.days)));
+    const sum = html`<div class="rs-sum"><span><b>${rows.length}</b> ${L('ធនាគារ', 'banks')}</span><span><i class="sw B"></i><b>${tot.B}</b> ${L('ថ្ងៃ Big', 'Big days')}</span><span><i class="sw S"></i><b>${tot.S}</b> ${L('ថ្ងៃ Small', 'Small days')}</span>${tot.X ? html`<span><i class="sw X"></i><b>${tot.X}</b> Stop</span>` : ''}</div>`;
+    if (!rows.length) { mount(box, html`${sum}${emptyBox('🔍', L('រកមិនឃើញ', 'No match'))}`); return; }
+    if (rosterView() === 'cards') {
+      mount(box, html`${sum}<div class="rs-cards">${rows.map(x => { const p = splitDays(x.monthDays); const c = rosterCount(x.days); return html`<button type="button" class="rs-card" data-act="rosterBank" data-rec="${x.recordId}" style="${x.color ? '--rc:' + x.color : ''}">
+        <div class="rs-ch"><div class="logo" style="background:${bankColor(x.bankType)}">${String(x.bankType).slice(0, 4)}</div>
+          <div class="grow"><div class="b ellipsis">${x.bankType} • <span class="mono">${x.bankNumber}</span></div><div class="xs muted ellipsis">${x.bankName}${agentVisible() && x.agent ? ' • ' + x.agent : ''}${x.staff ? ' • 👤 ' + x.staff : ''}</div></div>
+          <div class="rs-num"><b>${p.main}</b><span>${L('ខែនេះ', 'this month')}</span></div></div>
+        <div class="rs-strip" style="grid-template-columns:repeat(${x.days.length},minmax(0,1fr))">${x.days.map((v, i) => html`<i class="${v || 'none'} ${isCur && i + 1 === now.d ? 'today' : ''}" title="${i + 1}${v ? ' • ' + v : ''}"></i>`)}</div>
+        <div class="rs-cf"><span>▶️ ${hv(x.startDate)}${x.stopDate ? ' → 🛑 ' + x.stopDate : ''}</span><span class="mono">B ${c.B} • S ${c.S}${c.X ? ' • X ' + c.X : ''}</span><span class="rs-go">${L('មើល', 'View')} ›</span></div>
+      </button>`; })}</div>`);
+      if (updating) box.insertAdjacentHTML('afterbegin', rv(html`<div class="upd-row">${updatingTag()}</div>`));
+      return;
+    }
     const dow = d => ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(r.year, r.month - 1, d).getDay()];
-    mount(box, html`<div class="roster-wrap"><table class="roster"><thead><tr><th class="sticky">${t('banks')} (${r.rows.length})</th>${days.map(d => html`<th class="${isCur && d === now.getDate() ? 'today' : ''}">${d}<br><span class="xs">${dow(d)}</span></th>`)}<th>${t('count1M')}</th><th>${t('totalUse')}</th><th>${t('staffInUse')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}</tr></thead>
-      <tbody>${r.rows.map(x => html`<tr><td class="sticky" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><button type="button" class="rs-bank b" data-act="rosterBank" data-rec="${x.recordId}" title="${L('ចុចដើម្បីមើលព័ត៌មាន', 'Tap to see details')}">${x.bankType} • ${x.bankNumber} <span class="rs-i">ⓘ</span></button><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
-        ${x.days.map(v => html`<td class="d ${v}">${v}</td>`)}<td class="sum">${hv(x.monthDays)}</td><td class="sum">${hv(x.totalDays)}</td><td class="sum">${hv(x.staff)}</td>${agentVisible() ? html`<td class="sum">${hv(x.agent)}</td>` : ''}</tr>`)}</tbody></table></div>`);
+    mount(box, html`${sum}<div class="roster-wrap"><table class="roster"><thead><tr><th class="sticky">${t('banks')} (${rows.length})</th>${days.map(d => html`<th class="${isCur && d === now.d ? 'today' : ''}">${d}<br><span class="xs">${dow(d)}</span></th>`)}<th>${t('count1M')}</th><th>${t('totalUse')}</th><th>${t('staffInUse')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}</tr></thead>
+      <tbody>${rows.map(x => html`<tr class="rs-row" data-act="rosterBank" data-rec="${x.recordId}" title="${L('ចុចដើម្បីមើលព័ត៌មាន', 'Tap to see details')}"><td class="sticky" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><span class="rs-bank b">${x.bankType} • ${x.bankNumber} <span class="rs-i">ⓘ</span></span><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
+        ${x.days.map(v => html`<td class="d ${v}">${v}</td>`)}<td class="sum">${useCell(x.monthDays)}</td><td class="sum">${useCell(x.totalDays)}</td><td class="sum">${hv(x.staff)}</td>${agentVisible() ? html`<td class="sum">${hv(x.agent)}</td>` : ''}</tr>`)}</tbody></table></div>`);
     if (updating) box.insertAdjacentHTML('afterbegin', rv(html`<div class="upd-row">${updatingTag()}</div>`));
     const w = $('.roster-wrap', box);
     if (S.ui.rosterScroll !== undefined) w.scrollLeft = S.ui.rosterScroll;
@@ -1532,18 +1805,19 @@ ACTIONS.rosterBank = (el) => {
   x.days.forEach(v => { if (v === 'B') cnt.B++; else if (v === 'S') cnt.S++; else if (v === 'X' || v === 'XS') cnt.X++; });
   const ym = r.year + '-' + String(r.month).padStart(2, '0');
   const lead = new Date(r.year, r.month - 1, 1).getDay();
-  const now = new Date(nowMs()); const isCur = now.getFullYear() === r.year && now.getMonth() + 1 === r.month;
+  const now = pnhNow(); const isCur = now.y === r.year && now.m === r.month;
   const dows = LANG === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['អា', 'ច', 'អ', 'ពុ', 'ព្រ', 'សុ', 'ស'];
   const DL = { B: 'Big Bill', S: 'Small Bill', X: L('ថ្ងៃ Stop', 'Stop day'), XS: L('ថ្ងៃ Stop (Small)', 'Stop day (small)') };
   openModal({ title: '📅 ' + x.bankType + ' • ' + x.bankNumber, size: 'lg', render(m) {
     mount(m.body, html`<div class="rs-pop">
       <div class="bank-pill"><div class="item-logo" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(x.bankType)}">${String(x.bankType).slice(0, 4)}</div>
         <div class="grow"><div class="b">${x.bankName}</div><div class="small muted mono">${x.bankNumber} • ${x.recordId}</div></div>${b && b.statusVisible ? stBadge(b.status) : ''}${b && b.billType ? billBadge(b.billType) : ''}</div>
+      ${b ? html`<div class="flow-wrap">${bankFlow(b)}</div>` : ''}
       <div class="rs-stats">
         ${[[('📅 ' + L('ថ្ងៃប្រើ ខែ ', 'Days used in ') + monthLabel(ym)), x.monthDays], ['📊 ' + t('totalUse'), x.totalDays]].map(([k, v]) => { const p = splitDays(v); return html`<div class="rs-stat"><span class="k">${k}</span><b>${p.main}</b>${p.sub ? html`<span class="xs muted">${p.sub}</span>` : ''}</div>`; })}
       </div>
       <div class="rs-cal" role="grid" aria-label="${ym}">${dows.map(d => html`<div class="rs-dow">${d}</div>`)}${Array.from({ length: lead }, () => html`<div class="rs-d empty"></div>`)}
-        ${x.days.map((v, i) => html`<div class="rs-d ${v || 'none'} ${isCur && i + 1 === now.getDate() ? 'today' : ''}" title="${ym}-${String(i + 1).padStart(2, '0')}${v ? ' • ' + (DL[v] || v) : ''}"><span class="n">${i + 1}</span><span class="c">${v || ''}</span></div>`)}</div>
+        ${x.days.map((v, i) => html`<div class="rs-d ${v || 'none'} ${isCur && i + 1 === now.d ? 'today' : ''}" title="${ym}-${String(i + 1).padStart(2, '0')}${v ? ' • ' + (DL[v] || v) : ''}"><span class="n">${i + 1}</span><span class="c">${v || ''}</span></div>`)}</div>
       <div class="legend" style="margin:10px 0 4px"><span><i style="background:var(--roster-b)"></i>B = Big Bill <b class="mono">(${cnt.B})</b></span><span><i style="background:var(--roster-s)"></i>S = Small Bill <b class="mono">(${cnt.S})</b></span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')} <b class="mono">(${cnt.X})</b></span></div>
       <div class="kv" style="margin-top:12px">${kvBox(t('startDate'), x.startDate)}${kvBox(t('stopDate'), x.stopDate || '-')}${kvBox(t('staffInUse'), x.staff)}${agentVisible() ? kvBox(t('agent'), x.agent) : ''}
         ${b ? html`${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor})`)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}${canCol('shortFloat') && b.shortFloat ? kvBox(t('shortFloat'), b.shortFloat, vnd) : ''}` : ''}</div>
@@ -1556,7 +1830,7 @@ ACTIONS.exportRoster = () => {
   const r = S.ui.rosterData; if (!r) return;
   const days = Array.from({ length: r.daysInMonth }, (_, i) => String(i + 1));
   downloadSheet(`GO7_Roster_${r.year}_${String(r.month).padStart(2, '0')}`, 'Roster ' + r.year + '-' + String(r.month).padStart(2, '0'), ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Start Date', 'Stop Date'].concat(days, ['1 Month Use', 'Total Use', 'Staff In Use', 'Bill Type']),
-    r.rows.map(x => [x.recordId, x.bankType, x.bankName, x.bankNumber, x.agent, x.prevAgent, x.startDate, x.stopDate].concat(x.days, [x.monthDays, x.totalDays, x.staff, x.bill]).map(numOrBlank)), 'EXPORT_ROSTER');
+    r.rows.map(x => [x.recordId, x.bankType, x.bankName, x.bankNumber, x.agent, x.prevAgent, x.startDate, x.stopDate].concat(x.days, [x.monthDays, x.totalDays, x.staff, x.bill]).map(numOrBlank)), 'EXPORT_ROSTER', { freezeCols: 4 });
 };
 
 // ---------------------------------------------------------------------------
@@ -1575,8 +1849,8 @@ function viewReports(el) {
   const keys = Object.keys(by).sort();
   const debtRows = banks.filter(b => (b.shortFloat || 0) > 0 || (b.amtPay || 0) > 0).sort((a, b) => (b.shortFloat || 0) - (a.shortFloat || 0));
   mount(el, html`<div class="page-head"><div><h1>📊 ${t('reports')}</h1><p>${d.today}</p></div>
-    <div class="actions">${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('banks')}</button>` : ''}${can('exportPhone') && d.phones.length ? html`<button class="btn ghost" data-act="exportPhones">⬇️ ${t('stock')}</button>` : ''}
-    ${can('exportBank') && d.payLogs.length ? html`<button class="btn ghost" data-act="exportPaybacks">⬇️ ${t('paybacks')}</button>` : ''}${can('exportBank') && d.counterLogs.length ? html`<button class="btn ghost" data-act="exportCounter">⬇️ ${t('counter')}</button>` : ''}</div></div>
+    <div class="actions">${can('exportBank') || (can('exportPhone') && d.phones.length) ? html`<button class="btn" data-act="exportReport">📥 ${L('ទាញយក Report ទាំងអស់ (Excel)', 'Download full report (Excel)')}</button>` : ''}</div></div>
+    ${can('exportBank') || (can('exportPhone') && d.phones.length) ? html`<div class="banner info rep-note">📗 ${L('ឯកសារ Excel តែមួយ មាន Sheet ដាច់ៗ៖ ', 'One Excel file with separate sheets: ')}<b>${fullReportSheets().map(x => x.name).join(' • ')}</b></div>` : ''}
     ${can('viewBanksReport') ? html`<div class="card"><div class="card-h"><h3>🏦 ${showAg ? L('សង្ខេបតាម Agent', 'Summary by agent') : L('សង្ខេបតាមប្រភេទធនាគារ', 'Summary by bank type')}</h3></div>
       <div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th><th class="r">${t('all')}</th><th class="r">${stLabel('In Use')}</th><th class="r">${stLabel('Stopped')}</th><th class="r">${t('pending')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}${canCol('amtPay') ? html`<th class="r">${t('amtPay')}</th>` : ''}</tr></thead>
       <tbody>${keys.map(k => html`<tr style="cursor:default"><td class="b">${k}</td><td class="r mono">${by[k].total}</td><td class="r mono">${by[k].inUse}</td><td class="r mono">${by[k].stopped}</td><td class="r mono">${by[k].waiting}</td>${canCol('shortFloat') ? html`<td class="r mono">${vnd(by[k].debt)}</td>` : ''}${canCol('amtPay') ? html`<td class="r mono">${vnd(by[k].paid)}</td>` : ''}</tr>`)}</tbody></table></div></div>` : ''}
@@ -1935,7 +2209,7 @@ const LOG_LABEL = {
   TG_UNAUTHORIZED: ['ចុច Approve ក្នុង Telegram ដោយគ្មានសិទ្ធិ', 'Telegram button without permission'], UPDATE_SETTINGS: ['កែការកំណត់', 'Changed settings'],
   CREATE_ACCOUNT: ['បង្កើតគណនី', 'Created an account'], UPDATE_ACCOUNT_ROLE: ['កែគណនី / Role', 'Updated an account'], RESET_PASSWORD_SUCCESS: ['Reset Password', 'Reset a password'],
   ACCOUNT_DEACTIVATED: ['បិទគណនី', 'Deactivated an account'], CREATE_AGENT_TYPE: ['បង្កើត Agent ថ្មី', 'Created an agent'], ACTION_PASSWORD_FAILED: ['Password បញ្ជាក់ខុស', 'Wrong confirm password'],
-  EXPORT_BANK_REPORT: ['ទាញយក Banks (Excel)', 'Downloaded banks'], EXPORT_PHONE_STOCK: ['ទាញយកស្តុកទូរស័ព្ទ', 'Downloaded phone stock'], EXPORT_ROSTER: ['ទាញយក Roster', 'Downloaded roster'],
+  EXPORT_FULL_REPORT: ['ទាញយក Report ទាំងអស់ (Excel)', 'Downloaded full report'], EXPORT_BANK_REPORT: ['ទាញយក Banks (Excel)', 'Downloaded banks'], EXPORT_PHONE_STOCK: ['ទាញយកស្តុកទូរស័ព្ទ', 'Downloaded phone stock'], EXPORT_ROSTER: ['ទាញយក Roster', 'Downloaded roster'],
   EXPORT_PAYBACK_LOG: ['ទាញយក Paybacks', 'Downloaded paybacks'], EXPORT_COUNTER_LOG: ['ទាញយក Counter', 'Downloaded counter log'], EXPORT_MY_LOGS: ['ទាញយក My Logs', 'Downloaded my logs'],
   EXPORT_AUDIT_LOGS: ['ទាញយក Audit Logs', 'Downloaded audit logs'], ACTION_PASSWORD_LOCKOUT: ['Logout ព្រោះវាយ Password ខុសច្រើនដង', 'Logged out after wrong passwords'], FORCE_CHANGE_PASSWORD_DONE: ['កំណត់ Password ថ្មី (តម្រូវ)', 'Set a new password (required)'],
   LOGIN_BLOCKED_INACTIVE: ['Login ពេលគណនីបិទ', 'Sign-in to an inactive account'], ACCOUNT_AUTO_INACTIVE: ['គណនីបិទស្វ័យប្រវត្តិ', 'Account locked automatically'], ACCOUNT_ACTIVATED: ['បើកគណនី', 'Activated an account']
@@ -2153,7 +2427,7 @@ function viewSettings(el) {
     <div class="row wrap" style="margin-bottom:12px">${d.settings.agents.map(a => html`<span class="chip" style="cursor:default">${a}</span>`)}</div>
     ${p.isPrimaryAdmin ? html`<div class="row"><input class="input" id="newAgent" placeholder="Agent A"><button class="btn" data-act="addAgent">➕</button></div>` : html`<div class="xs muted">${L('មានតែ ADMIN ទេដែលបង្កើត Agent ថ្មីបាន', 'Only ADMIN can create new agents')}</div>`}</div></div>`);
   const admin = can('roleSettings');
-  mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${d.version && d.version !== APP_VERSION ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${d.version}">⚠️ ${d.version}</span>` : ''}</p></div></div>
+  mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${d.version && verLt(d.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${d.version}">⚠️ ${d.version}</span>` : ''}</p></div></div>
     <div class="two"><div class="col" style="gap:var(--gap)">${sections.slice(0, 2)}</div><div class="col" style="gap:var(--gap)">${sections.slice(2)}</div></div>
     ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div>
       <div class="banner info">🔐 ${L('Password ត្រូវមានយ៉ាងហោច 8 តួ មានអក្សរ និងលេខ ហើយមិនដាក់ឈ្មោះគណនី។ គណនីដែលមានស្លាក ⚠️ មាន Password ខ្សោយ ហើយនឹងត្រូវប្តូរ Password ពេល Login លើកក្រោយ។', 'Passwords need 8+ characters with letters and numbers, without the account name. Accounts marked ⚠️ have a weak password and must change it at their next sign-in.')}</div><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div>` : ''}
@@ -2673,6 +2947,7 @@ ACTIONS.enablePush = () => enablePush();
 ACTIONS.disablePush = () => disablePush();
 ACTIONS.testPush = async (b) => { busy(b, true); try { const r = await api('pushTest', {}); toast(msg(r.message), 'ok'); } finally { busy(b, false); } };
 ACTIONS.moreMenu = () => moreMenu();
+ACTIONS.closeMore = () => closeMore();
 ACTIONS.viewPhoto = (b) => viewPhoto(b.dataset.url, b.dataset.cap);
 
 document.addEventListener('click', (e) => {
@@ -2686,7 +2961,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   const to = el.getAttribute('data-go');
-  if (to && to.charAt(0) === '#') { e.preventDefault(); closeAllModals(); go(to); }
+  if (to && to.charAt(0) === '#') { e.preventDefault(); closeAllModals(); closeMore(); go(to); }
 });
 // keyboard access for non-button rows (e.g. table rows)
 document.addEventListener('keydown', (e) => {
