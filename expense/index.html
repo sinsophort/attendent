@@ -637,6 +637,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     }
     /* 1.1.43: hung up on the iPhone's own call screen (CallKit) */
     else if (d.t === 'hangup') { if (CV) { cvBye(); cvSend({ type: 'tem-call-hangup' }); cvStop(ct('ended')); } }
+    /* 2.1.4: the call the iPhone app runs itself */
+    else if (d.t === 'ncall') ncallShow(d);
     else if (d.t === 'mute') { if (CV && !!CV.muted !== !!d.on) { CV.muted = !!d.on; cvTracks('audio', !CV.muted); cvCtlAll('mute:' + (CV.muted ? 1 : 0)); cvDraw(); } }
     else if (d.t === 'liveNat') { if (APPWIN) try { APPWIN.postMessage({ type: 'tem-live-nat', st: String(d.st || '').slice(0, 10) }, APPORIGIN); } catch (er) {} }
     else if (d.t === 'loc' && NAT.geo) NAT.geo({ type: 'tem-geo-pos', id: 'w', lat: Number(d.lat), lng: Number(d.lng), acc: Number(d.acc) || 50, heading: d.heading == null ? null : Number(d.heading), speed: d.speed == null ? null : Number(d.speed), t: Date.now() });
@@ -1312,6 +1314,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   }
   function cvOpen(src, org, d) {
     try { if (VP) $('vpVid').pause(); } catch (e) {}
+    if (NC) { clearInterval(NC.timer); WAKE.want = !!NC.wake0; NC = null; }
     var w0 = CV ? CV.wake0 : WAKE.want;
     if (CV) cvStop('', true);
     WAKE.want = w0;
@@ -1727,6 +1730,62 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     $('cvPeer').textContent = ''; $('cvBtns').innerHTML = ''; v.classList.add('closing');
     var my = ++CV_END;
     setTimeout(function () { if (!CV && my === CV_END) { v.classList.add('hidden'); v.classList.remove('ended', 'closing'); } }, 1300);
+  }
+  /* ===== 2.1.4: a call the iPhone app runs itself (answered on the locked iPhone) =====
+     iOS lets a web page start the microphone only while it is on the screen, so a call answered on the lock screen is
+     run by the app itself (its own call engine, on the iPhone's call screen). When the app is opened during that call,
+     this screen shows it: the name and the time; Mute, Speaker and End go to the app. */
+  var NC = null;
+  function ncallIni(name) { return (String(name || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2) || '📞').toUpperCase(); }
+  function ncallShow(d) {
+    var st = String(d.st || '');
+    if (st === 'end') { if (NC) ncallEnd(); return; }
+    if ((st !== 'connecting' && st !== 'live') || CV) return;
+    var v = $('callView'), c = NC;
+    if (!c) {
+      c = NC = { t0: 0, timer: null, wake0: WAKE.want };
+      PRE = null;
+      var av = $('cvAv'); av.style.background = '#2563eb'; av.innerHTML = '';
+      $('cvBg').style.setProperty('--cv-c', '#2563eb'); $('cvBgImg').style.backgroundImage = ''; $('cvBg').classList.remove('photo');
+      $('cvGrid').innerHTML = ''; $('cvDark').classList.add('hidden'); $('cvTime').textContent = '';
+      v.classList.remove('hidden', 'closing', 'opening', 'ended', 'incoming', 'video', 'group', 'has-remote', 'pre', 'cv-idle'); CV_END++; void v.offsetWidth; v.classList.add('opening');
+      var my = CV_END; setTimeout(function () { if (my === CV_END) v.classList.remove('opening'); }, 900);
+      WAKE.want = true; wakeApply();
+      c.timer = setInterval(function () {
+        if (NC !== c || !c.t0) return;
+        var sec = Math.max(0, Math.floor((Date.now() - c.t0) / 1000)); $('cvTime').textContent = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2);
+      }, 250);
+    }
+    var name = String(d.name || '').slice(0, 60);
+    $('cvName').textContent = name; $('cvAv').textContent = String(d.ini || '').slice(0, 3) || ncallIni(name);
+    c.muted = !!d.muted; c.spk = !!d.spk; c.st = st;
+    var t0 = Number(d.t0) || 0;
+    if (t0 > 0 && t0 <= Date.now() + 5000) c.t0 = t0;
+    v.classList.toggle('live', st === 'live');
+    cvStatus(c.t0 ? '' : ct('connecting'));
+    $('cvPeer').textContent = d.pm ? '🔇 ' + ct('muted') : '';
+    ncallBtns();
+  }
+  function ncallBtns() {
+    var c = NC; if (!c) return;
+    $('cvBtns').innerHTML = cvBtn('cvMute', c.muted ? CI.micOff : CI.mic, ct(c.muted ? 'unmute' : 'mute'), c.muted ? 'on' : '') +
+      cvBtn('cvSpk', CI.spk, ct('speaker'), c.spk ? 'on' : '') + cvBtn('cvEnd', CI.end, ct('end'), 'red');
+    $('cvMute').onclick = function () { if (NC !== c) return; c.muted = !c.muted; natSend({ t: 'ncall', op: 'mute', on: c.muted }); ncallBtns(); };
+    $('cvSpk').onclick = function () { if (NC !== c) return; c.spk = !c.spk; natSend({ t: 'ncall', op: 'spk', on: c.spk }); ncallBtns(); };
+    $('cvEnd').onclick = function () { if (NC !== c) return; natSend({ t: 'ncall', op: 'end' }); ncallEnd(); };
+  }
+  function ncallEnd() {
+    var c = NC; if (!c) return;
+    NC = null; clearInterval(c.timer);
+    WAKE.want = !!c.wake0; wakeApply();
+    if (CV) return;
+    var v = $('callView'), dur = c.t0 ? Math.max(0, Math.floor((Date.now() - c.t0) / 1000)) : 0;
+    v.classList.remove('opening', 'video', 'has-remote', 'incoming', 'live', 'group');
+    v.classList.add('ended', 'closing'); v.__endT = Date.now();
+    cvStatus(ct('ended')); $('cvTime').textContent = dur ? Math.floor(dur / 60) + ':' + ('0' + dur % 60).slice(-2) : '';
+    $('cvPeer').textContent = ''; $('cvBtns').innerHTML = '';
+    var my = ++CV_END;
+    setTimeout(function () { if (!CV && !NC && my === CV_END) { v.classList.add('hidden'); v.classList.remove('ended', 'closing'); } }, 1300);
   }
   /* ear mode: a black screen while you hold the phone to your ear (no cheek taps); tap twice to light it */
   (function () {
