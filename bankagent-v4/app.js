@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.1.0';
+const APP_VERSION = '4.1.1';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('go7v4.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('go7v4.' + k, JSON.stringify(v)); } catch (e) {} },
@@ -664,8 +664,9 @@ function render(opts) {
 }
 
 function langThemeTools() {
-  return html`<button class="chip" data-act="toggleLang">${LANG === 'en' ? 'ខ្មែរ' : 'EN'}</button>
-    <button class="chip" data-act="toggleTheme" aria-label="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>`;
+  // type="button": inside the login form, Enter must submit the form, not switch the language
+  return html`<button type="button" class="chip" data-act="toggleLang">${LANG === 'en' ? 'ខ្មែរ' : 'EN'}</button>
+    <button type="button" class="chip" data-act="toggleTheme" aria-label="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>`;
 }
 
 function renderApiSetup(app) {
@@ -693,7 +694,7 @@ function renderLogin(app) {
     ${pwdField('lgPass', t('password'), {})}
     <div id="lgErr" class="err" role="alert"></div>
     <button class="btn block lg" type="submit" id="lgBtn">${t('login')} →</button>
-    <div class="row between" style="margin-top:16px"><span class="xs muted mono">v${APP_VERSION}</span><button type="button" class="chip" data-act="resetApi">⚙️ Server</button></div>
+    <div class="row between" style="margin-top:16px"><span class="xs muted mono">v${APP_VERSION}</span>${window.GO7_V4_API ? html`<span class="xs muted">🔒 ${L('ការតភ្ជាប់មានសុវត្ថិភាព', 'Secure connection')}</span>` : html`<button type="button" class="chip" data-act="resetApi">⚙️ ${L('ការតភ្ជាប់', 'Connection')}</button>`}</div>
   </form></div></div>`);
   const f = $('#loginForm');
   f.addEventListener('submit', async (e) => {
