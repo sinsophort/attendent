@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.3.0';
+const APP_VERSION = '4.4.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -71,7 +71,7 @@ const T = {
   note: ['កំណត់ចំណាំ', 'Note'], amount: ['ចំនួនទឹកប្រាក់ (VND)', 'Amount (VND)'], hiddenCol: ['🔒 លាក់', '🔒 Hidden'],
   photoPhone: ['រូបទូរស័ព្ទ', 'Phone photo'], photoImei: ['រូប IMEI', 'IMEI photo'], photoReceiver: ['រូបអ្នកទទួល', 'Receiver photo'], photoSign: ['ក្រដាសហត្ថលេខា', 'Signed paper'],
   photoCounterPhone: ['រូបទូរស័ព្ទ (Counter)', 'Phone (counter)'], photoCounterImei: ['រូប IMEI (Counter)', 'IMEI (counter)'],
-  tapToShoot: ['ចុចដើម្បីថត / ជ្រើសរូប', 'Tap to take / choose'],
+  tapToShoot: ['ចុចដើម្បីថត / ជ្រើសរូប', 'Tap to take / choose'], takePhoto: ['ថតរូប', 'Camera'], fromGallery: ['Gallery', 'Gallery'], retake: ['ប្តូររូប', 'Change'],
   noData: ['មិនទាន់មានទិន្នន័យ', 'Nothing here yet'], offline: ['គ្មានអ៊ីនធឺណិត — កំពុងរង់ចាំភ្ជាប់ឡើងវិញ', 'Offline — waiting for connection'],
   synced: ['បានធ្វើបច្ចុប្បន្នភាព', 'Synced'], theme: ['ពន្លឺ / ងងឹត', 'Light / dark'],
   enableNotif: ['បើកការជូនដំណឹងលើឧបករណ៍', 'Enable device notifications'], markAllRead: ['សម្គាល់ថាបានអានទាំងអស់', 'Mark all as read'],
@@ -126,6 +126,42 @@ function pnhNow() {
   } catch (e) { const d = new Date(ms); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), h: d.getHours() }; }
 }
 function todayYmd() { const n = pnhNow(); return n.y + '-' + String(n.m).padStart(2, '0') + '-' + String(n.d).padStart(2, '0'); }
+// ---- periods (History: Today by default, then Yesterday / This month / All) — always Phnom Penh days ----
+const PERIODS = [['today', ['ថ្ងៃនេះ', 'Today']], ['yesterday', ['ម្សិលមិញ', 'Yesterday']], ['month', ['ខែនេះ', 'This month']], ['all', ['ទាំងអស់', 'All']]];
+let PNH_YMD = null;
+function pnhYmd(ms) {
+  try {
+    if (!PNH_YMD) PNH_YMD = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Phnom_Penh', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const p = {}; PNH_YMD.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day;
+  } catch (e) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+}
+function periodRange(p) {
+  const now = typeof nowMs === 'function' ? nowMs() : Date.now(), today = pnhYmd(now);
+  if (p === 'today') return { from: today, to: today };
+  if (p === 'yesterday') { const y = pnhYmd(now - 86400000); return { from: y, to: y }; }
+  if (p === 'month') return { from: today.slice(0, 8) + '01', to: today };
+  return { from: '', to: '' };
+}
+// "2026-11-29 14:03:00" / "2026-11-29" / "29/11/2026 14:03" -> "2026-11-29"
+function ymdOfStamp(s) {
+  const v = String(s || '').trim();
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  return '';
+}
+function inPeriod(stamp, p) { if (!p || p === 'all') return true; const d = ymdOfStamp(stamp); if (!d) return false; const r = periodRange(p); return d >= r.from && d <= r.to; }
+function periodLabel(p) { const x = PERIODS.find(q => q[0] === p) || PERIODS[0]; return L(x[1][0], x[1][1]); }
+// segmented Today | Yesterday | This month | All, with counts when given
+function periodSeg(act, cur, counts, extra) {
+  return html`<div class="seg period-seg" role="tablist" aria-label="${L('រយៈពេល', 'Period')}">${PERIODS.map(([id, lb]) => html`<button type="button" role="tab" aria-selected="${cur === id ? 'true' : 'false'}" class="${cur === id ? 'on' : ''}" data-act="${act}" data-p="${id}" ${raw(extra || '')}>${L(lb[0], lb[1])}${counts && counts[id] !== undefined ? html` <span class="n">${counts[id]}</span>` : ''}</button>`)}</div>`;
+}
+function periodCounts(list, stampOf) {
+  const c = { today: 0, yesterday: 0, month: 0, all: list.length };
+  const r = { today: periodRange('today'), yesterday: periodRange('yesterday'), month: periodRange('month') };
+  list.forEach(x => { const d = ymdOfStamp(stampOf(x)); if (!d) return; ['today', 'yesterday', 'month'].forEach(k => { if (d >= r[k].from && d <= r[k].to) c[k]++; }); });
+  return c;
+}
 function timeAgo(ms) {
   if (!ms) return '';
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -147,9 +183,9 @@ const S = {
   lastSync: 0,
   online: navigator.onLine,
   notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {}, readIds: {} },
-  ui: { bankFilter: 'all', bankQuery: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null },
+  ui: { bankFilter: 'all', bankQuery: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null, cnPeriod: 'today', apPeriod: 'today' },
   clockOff: 0, lastPoll: 0,
-  photoCache: {}
+  mine: []   // my own recent writes: their notifications are not toasted back to me
 };
 function can(btn) {
   const b = S.data && S.data.perms && S.data.perms.btns;
@@ -160,7 +196,8 @@ function can(btn) {
 function canAny(list) { return list.some(can); }
 // drop cached pages of the previous session (another person may sign in next)
 function resetUiCaches() {
-  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, rosterData: null });
+  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today' });
+  S.mine = [];
 }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
 
@@ -182,12 +219,24 @@ async function api(action, data, opts) {
     if (e instanceof ApiError) throw e;
     throw new ApiError({ code: 'NETWORK', message: { km: 'មិនអាចភ្ជាប់ប្រព័ន្ធបាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot connect, please check your internet' } });
   } finally { if (!o.bg) netBusy(-1); }
+  if (res.ok && data && data.actionPassword !== undefined) noteMine(data, res);
   if (!res.ok) {
     if ((res.code === 'AUTH') && !o.silentAuth) { onSessionLost(msg(res.message)); }
     if (res.code === 'MUST_CHANGE_PASSWORD') { S.profile = Object.assign({}, S.profile, { mustChange: true }); render(); }
     throw new ApiError(res);
   }
   return res;
+}
+// remember my own writes for 2 minutes (records / phones they touched)
+function noteMine(d, r) {
+  const now = typeof nowMs === 'function' ? nowMs() : Date.now();
+  S.mine = (S.mine || []).filter(x => now - x.at < 120000);
+  S.mine.push({ at: now, recs: [d.recordId, r.recordId, d.phoneId, r.phoneId].filter(Boolean).map(String) });
+}
+function isMine(n) {
+  const me = String((S.profile || {}).username || '');
+  const txt = String(n.title || '') + ' ' + String(n.body || '');
+  return (S.mine || []).some(a => Math.abs((n.ms || 0) - a.at) < 90000 && (n.rec ? a.recs.indexOf(String(n.rec)) >= 0 : (me.length >= 3 && txt.indexOf(me) >= 0)));
 }
 // Thin progress bar at the top while a request is running
 let NET_N = 0;
@@ -196,7 +245,7 @@ function netBusy(d) {
   document.documentElement.classList.toggle('net-busy', NET_N > 0);
 }
 function onSessionLost(text) {
-  S.token = ''; LS.del('token'); S.data = null; clearSnap(); idbDel('auth');
+  S.token = ''; LS.del('token'); S.data = null; clearSnap(); idbDel('auth'); phClear();
   resetUiCaches();
   stopPolling();
   closeAllModals();
@@ -207,16 +256,58 @@ function onSessionLost(text) {
 // ---------------------------------------------------------------------------
 // Toasts & modals
 // ---------------------------------------------------------------------------
+// short-lived, tap ✕ / tap / swipe to dismiss; success toasts go away quickly
+const TOAST_MS = { ok: 2200, '': 3500, info: 3500, warn: 4500, bad: 6000 };
 function toast(text, kind, title, onClick) {
   const root = $('#toast-root');
+  if (!root) return { close() {} };
+  const k = kind || '';
   const el = document.createElement('div');
-  el.className = 'toast ' + (kind || '');
-  el.innerHTML = rv(html`<div>${kind === 'ok' ? '✅' : kind === 'bad' ? '⛔' : kind === 'warn' ? '⚠️' : '🔔'}</div><div class="grow">${title ? html`<div class="ti">${title}</div>` : ''}<div>${text}</div></div>`);
-  el.addEventListener('click', () => { el.remove(); if (onClick) onClick(); });
+  el.className = 'toast ' + k;
+  el.setAttribute('role', k === 'bad' ? 'alert' : 'status');
+  el.innerHTML = rv(html`<div class="t-ic">${k === 'ok' ? '✅' : k === 'bad' ? '⛔' : k === 'warn' ? '⚠️' : '🔔'}</div><div class="grow">${title ? html`<div class="ti">${title}</div>` : ''}<div>${text}</div></div><button type="button" class="t-x" aria-label="${t('close')}">✕</button>`);
+  let timer = 0, gone = false, pid = null, sx = 0, sy = 0, dx = 0, dy = 0, drag = false, moved = false;
+  const close = (dir) => {
+    if (gone) return; gone = true; clearTimeout(timer);
+    el.style.transition = 'transform .18s ease, opacity .18s ease';
+    el.style.transform = dir === 'r' ? 'translateX(110%)' : dir === 'l' ? 'translateX(-110%)' : dir === 'd' ? 'translateY(120%)' : 'scale(.96)';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 190);
+  };
+  const arm = () => { clearTimeout(timer); if (!gone) timer = setTimeout(() => close(), TOAST_MS[k] || 3500); };
+  el.addEventListener('pointerdown', (e) => { pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = dy = 0; drag = false; moved = false; clearTimeout(timer); el.style.transition = 'none'; });
+  el.addEventListener('pointermove', (e) => {
+    if (pid !== e.pointerId) return;
+    const mx = e.clientX - sx, my = e.clientY - sy;
+    if (!drag && (Math.abs(mx) > 8 || my > 8)) { drag = true; moved = true; try { el.setPointerCapture(pid); } catch (er) {} }
+    if (!drag) return;
+    if (Math.abs(mx) >= my) { dx = mx; dy = 0; el.style.transform = `translateX(${dx}px)`; el.style.opacity = String(Math.max(0.15, 1 - Math.abs(dx) / 240)); }
+    else { dy = Math.max(0, my); dx = 0; el.style.transform = `translateY(${dy}px)`; el.style.opacity = String(Math.max(0.15, 1 - dy / 140)); }
+  });
+  const up = (e) => {
+    if (pid !== e.pointerId) return;
+    pid = null;
+    if (drag) {
+      drag = false;
+      if (Math.abs(dx) > 64) return close(dx > 0 ? 'r' : 'l');
+      if (dy > 36) return close('d');
+      el.style.transition = 'transform .18s ease, opacity .18s ease'; el.style.transform = ''; el.style.opacity = '';
+    }
+    arm();
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  // pause only while a real mouse is moved over it (a cursor that just sits where the toast appears does not keep it forever)
+  el.addEventListener('mousemove', () => { if (pid === null) clearTimeout(timer); }); el.addEventListener('mouseleave', () => { if (pid === null) arm(); });
+  el.addEventListener('click', (e) => {
+    if (moved) { moved = false; return; }   // that was a swipe, not a tap
+    close();
+    if (!e.target.closest('.t-x') && onClick) onClick();
+  });
   root.appendChild(el);
   // keep the screen readable: at most 3 toasts at once (oldest go first)
   while (root.children.length > 3) root.firstElementChild.remove();
-  setTimeout(() => el.remove(), kind === 'bad' ? 7000 : 4500);
+  arm();
+  return { close };
 }
 let modalStack = [];
 function openModal(opts) {
@@ -230,11 +321,13 @@ function openModal(opts) {
   root.appendChild(ov);
   const m = { el: ov, body: $('.modal-b', ov), foot: $('.modal-f', ov), close: () => closeModal(m), opts: opts };
   ov.addEventListener('click', (e) => {
+    if (m.busy) return;   // a save is running: keep the window open
     if (e.target === ov && !opts.sticky) m.close();
     if (e.target.closest('[data-close]')) m.close();
   });
   modalStack.push(m);
-  document.body.style.overflow = 'hidden';
+  // lock the page behind (on <html>: locking <body> would make the sticky top bar / menu jump away)
+  document.documentElement.classList.add('modal-open');
   if (opts.render) opts.render(m);
   return m;
 }
@@ -242,11 +335,11 @@ function closeModal(m) {
   if (!m || !m.el.parentNode) return;
   m.el.remove();
   modalStack = modalStack.filter(x => x !== m);
-  if (!modalStack.length) document.body.style.overflow = '';
+  if (!modalStack.length) document.documentElement.classList.remove('modal-open');
   if (m.opts.onClose) m.opts.onClose();
 }
 function closeAllModals() { modalStack.slice().forEach(closeModal); }
-document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (modalStack.length) closeModal(modalStack[modalStack.length - 1]); else if (typeof closeMore === 'function') closeMore(); });
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const top = modalStack[modalStack.length - 1]; if (top) { if (!top.busy) closeModal(top); } else if (typeof closeMore === 'function') closeMore(); });
 
 function busy(btn, on) {
   if (!btn) return;
@@ -314,16 +407,90 @@ function genPassword(user) {
 function actionPwdField() { return pwdField('f_actionPwd', '🔐 ' + t('actionPwd'), { hint: t('actionPwdHint') }); }
 function val(id, root) { const el = (root || document).querySelector('#' + id); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; }
 
-// Generic "submit with password" footer
-function submitFoot(m, label, kind, onSubmit) {
+// ---------------------------------------------------------------------------
+// "Please wait" panel shown over a form while it is being saved, then a big ✓
+// with the result. Steps follow the real order of the work on the server.
+// ---------------------------------------------------------------------------
+function photoCount(m) { const st = m && m.photoStore; return st ? Object.keys(st).filter(k => st[k]).length : 0; }
+function workOverlay(m, o) {
+  const host = m && m.el ? $('.modal', m.el) : null;
+  const opt = o || {};
+  const nPh = opt.photos || 0;
+  const steps = [['🔐', L('ផ្ទៀងផ្ទាត់ Password', 'Checking your password')]];
+  if (nPh) steps.push(['📷', L('បញ្ជូនរូបថត ' + nPh + ' សន្លឹក', 'Uploading ' + nPh + ' photo' + (nPh > 1 ? 's' : ''))]);
+  steps.push(['💾', L('រក្សាទុកក្នុងប្រព័ន្ធ', 'Saving to the system')], ['🔔', L('ជូនដំណឹង & Telegram', 'Notifying & Telegram')]);
+  const at = [0, 650]; if (nPh) at.push(650 + nPh * 1100); at.push(at[at.length - 1] + 1400);
+  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0;
+  const build = () => {
+    if (el) return el;
+    el = document.createElement('div');
+    el.className = 'work-ov' + (host ? '' : ' full');
+    el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.innerHTML = rv(html`<div class="wo-card"><div class="wo-ring"><span class="wo-spin"></span><span class="wo-ic">⏳</span></div>
+      <div class="wo-t">${L('កំពុងដំណើរការ…', 'Working on it…')}</div><div class="wo-s">${opt.title || ''}</div>
+      <ul class="wo-steps">${steps.map((x, i) => html`<li class="${i === 0 ? 'on' : ''}"><span class="wo-si">${x[0]}</span><span>${x[1]}</span><span class="wo-st"></span></li>`)}</ul>
+      <div class="wo-hint">${L('សូមកុំបិទ App — ជាធម្មតា 2–6 វិនាទី', 'Please keep the app open — usually 2–6 seconds')}</div></div>`);
+    (host || document.body).appendChild(el);
+    return el;
+  };
+  const paint = () => {
+    if (!el || done) return;
+    const ms = Date.now() - t0;
+    let cur = 0; at.forEach((v, i) => { if (ms >= v) cur = i; });
+    $$('.wo-steps li', el).forEach((li, i) => { li.classList.toggle('done', i < cur); li.classList.toggle('on', i === cur); });
+    if (ms > 9000) { const h = $('.wo-hint', el); if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច (អ៊ីនធឺណិតយឺត?) — កុំចុចម្តងទៀត', '⏳ Taking longer than usual (slow internet?) — no need to press again'); } }
+  };
+  const show = () => { if (shown || done) return; shown = true; build(); paint(); tick = setInterval(paint, 200); };
+  const later = setTimeout(show, 160);   // quick checks that fail at once never flash the panel
+  const stop = () => { clearTimeout(later); clearInterval(tick); };
+  return {
+    ok(text, sub) {
+      stop(); done = true; build();
+      el.classList.add('ok');
+      mount(el, html`<div class="wo-card"><div class="wo-ring ok"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"></circle><path d="M15 27l7 7 15-16"></path></svg></div>
+        <div class="wo-t">${text}</div><div class="wo-s">${sub || ('🕒 ' + clockParts(nowMs()).hm + ' • ' + L('បានរក្សាទុក', 'Saved'))}</div></div>`);
+    },
+    fail() { stop(); done = true; if (el) el.remove(); },
+    finish() { if (!done) { stop(); done = true; if (el) el.remove(); } }
+  };
+}
+// success: ✓ panel for a moment, then the form (and its parents) close by themselves
+function doneMsg(m, r) {
+  const text = msg(r && r.message) || L('រួចរាល់ ✓', 'Done ✓');
+  if (!m || !m.el || !m.el.isConnected) { toast(text, 'ok'); return; }
+  const w = m.work || (m.work = workOverlay(m, {}));
+  w.ok(text);
+  m.busy = true; m.doneLock = true;
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; m.busy = false; closeModal(m); (m.opts.closeAlso || []).forEach(closeModal); };
+  setTimeout(close, 1300);
+  setTimeout(() => m.el.addEventListener('click', close, { once: true }), 250);   // tap = close sooner
+}
+function showFormErr(m, text) {
+  if (!m || !m.body) return toast(text, 'bad');
+  let box = $('.form-err', m.body);
+  if (!box) { box = document.createElement('div'); box.className = 'banner bad form-err'; box.setAttribute('role', 'alert'); m.body.insertBefore(box, m.body.firstChild); }
+  box.textContent = '⛔ ' + text;
+  box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+  try { m.body.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { m.body.scrollTop = 0; }
+}
+function clearFormErr(m) { const b = m && m.body && $('.form-err', m.body); if (b) b.remove(); }
+// Generic "submit with password" footer (Enter in the password field submits)
+function submitFoot(m, label, kind, onSubmit, opts) {
   mount(m.foot, html`<button class="btn ghost" data-close>${t('cancel')}</button><button class="btn ${kind || ''}" data-submit>${label}</button>`);
   const btn = $('[data-submit]', m.foot);
-  btn.addEventListener('click', async () => {
-    busy(btn, true);
-    try { await onSubmit(btn); } catch (e) { toast(e.message, 'bad'); } finally { if (btn.isConnected) busy(btn, false); }
-  });
+  const run = async () => {
+    if (btn.disabled || m.busy) return;
+    clearFormErr(m);
+    busy(btn, true); m.busy = true;
+    const w = m.work = workOverlay(m, { title: (opts && opts.title) || label, photos: photoCount(m) });
+    try { await onSubmit(btn); w.finish(); }
+    catch (e) { w.fail(); m.work = null; if (m.el.isConnected) showFormErr(m, e.message); else toast(e.message, 'bad'); }
+    finally { if (!m.doneLock) m.busy = false; if (btn.isConnected) busy(btn, false); }
+  };
+  btn.addEventListener('click', run);
   const pwd = $('#f_actionPwd', m.body);
-  if (pwd) pwd.addEventListener('keydown', (e) => { if (e.key === 'Enter') btn.click(); });
+  if (pwd) pwd.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
 }
 
 // Bank summary pill used inside modals
@@ -407,65 +574,364 @@ function compressImage(file, maxSide, quality) {
   });
 }
 const PHOTO_LABEL = { addPhone: 'photoPhone', addImei: 'photoImei', counterPhone: 'photoCounterPhone', counterImei: 'photoCounterImei', receiver: 'photoReceiver', signature: 'photoSign' };
+
+// ---------------------------------------------------------------------------
+// Photo cache (v4.4) — smooth scrolling and fewer slow photo requests
+//   • lists show a small thumbnail (≈360 px); the full photo is used only in the viewer
+//   • photos load when they come near the screen (not all at once)
+//   • kept in memory as blob: URLs (no huge data: strings in the page) and on this
+//     device in IndexedDB "go7v4ph" (this user only; wiped at logout / session end)
+// ---------------------------------------------------------------------------
+const PH_MEM = new Map();      // url -> { thumb, full } (object URLs)
+const PH_WAIT = new Map();     // url -> Promise
+const PH_FULL_KEEP = 24;       // full-size photos kept in memory
+let phFullOrder = [];
+function phOwner() { return String((S.profile || {}).username || ''); }
+function phDb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('no idb'));
+    const rq = indexedDB.open('go7v4ph', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('p');
+    rq.onsuccess = () => resolve(rq.result);
+    rq.onerror = () => reject(rq.error);
+  });
+}
+function phTx(mode, fn) {
+  return phDb().then(db => new Promise((resolve) => {
+    let out;
+    try {
+      const tx = db.transaction('p', mode); const rq = fn(tx.objectStore('p'));
+      tx.oncomplete = () => { db.close(); resolve(out !== undefined ? out : rq && rq.result); };
+      tx.onerror = tx.onabort = () => { db.close(); resolve(null); };
+      if (rq && mode === 'readonly') rq.onsuccess = () => { out = rq.result; };
+    } catch (e) { db.close(); resolve(null); }
+  })).catch(() => null);
+}
+let phPuts = 0;
+function phIdbPut(url, rec) {
+  phTx('readwrite', st => st.put(rec, url)).then(() => { if (++phPuts % 25 === 0) phTrim(); });
+}
+// keep at most ~400 photos on the device (oldest first out)
+function phTrim() {
+  phTx('readwrite', st => {
+    const all = [];
+    const cur = st.openCursor();
+    cur.onsuccess = () => {
+      const c = cur.result;
+      if (c) { all.push([c.key, (c.value && c.value.at) || 0, c.value && c.value.u]); c.continue(); return; }
+      const me = phOwner();
+      all.filter(x => x[2] !== me).forEach(x => st.delete(x[0]));
+      const mine = all.filter(x => x[2] === me).sort((a, b) => a[1] - b[1]);
+      mine.slice(0, Math.max(0, mine.length - 400)).forEach(x => st.delete(x[0]));
+    };
+    return null;
+  });
+}
+function phClear() {
+  PH_MEM.forEach(v => { try { URL.revokeObjectURL(v.thumb); if (v.full) URL.revokeObjectURL(v.full); } catch (e) {} });
+  PH_MEM.clear(); PH_WAIT.clear(); phFullOrder = [];
+  phTx('readwrite', st => st.clear());
+}
+function b64ToBlob(dataUri) {
+  const m = String(dataUri || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/);
+  if (!m) throw new Error('bad photo');
+  const bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: m[1] || 'image/jpeg' });
+}
+function loadImg(src) {
+  return new Promise((resolve, reject) => {
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => resolve(im); im.onerror = () => reject(new Error(L('មិនអាចអានរូបបាន', 'Cannot read this image')));
+    im.src = src;
+  });
+}
+// one thumbnail at a time: keeps the main thread free while the user scrolls
+let thumbChain = Promise.resolve();
+function makeThumb(blob) {
+  const job = thumbChain.then(async () => {
+    const u = URL.createObjectURL(blob);
+    try {
+      const im = await loadImg(u);
+      if (im.decode) { try { await im.decode(); } catch (e) {} }
+      const max = 360, w0 = im.naturalWidth, h0 = im.naturalHeight, k = Math.min(1, max / Math.max(w0, h0));
+      if (k >= 1 && blob.size < 60000) return blob;
+      const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0, c.width, c.height);
+      return await new Promise(res => c.toBlob(b => res(b || blob), 'image/jpeg', 0.74));
+    } finally { URL.revokeObjectURL(u); }
+  });
+  thumbChain = job.catch(() => {});
+  return job;
+}
+function phRemember(url, thumbBlob, fullBlob) {
+  const old = PH_MEM.get(url);
+  const rec = old || { thumb: URL.createObjectURL(thumbBlob), full: '' };
+  if (fullBlob && !rec.full) {
+    rec.full = thumbBlob === fullBlob ? rec.thumb : URL.createObjectURL(fullBlob);
+    phFullOrder = phFullOrder.filter(x => x !== url); phFullOrder.push(url);
+    while (phFullOrder.length > PH_FULL_KEEP) {
+      const drop = PH_MEM.get(phFullOrder.shift());
+      if (drop && drop.full && drop.full !== drop.thumb) { try { URL.revokeObjectURL(drop.full); } catch (e) {} drop.full = ''; }
+    }
+  }
+  PH_MEM.set(url, rec);
+  return rec;
+}
+// full = true: the viewer needs the big photo too
+let phApiActive = 0; const phApiQueue = [];
+function phApi(url) {
+  return new Promise((resolve, reject) => {
+    phApiQueue.push({ url, resolve, reject });
+    const pump = () => {
+      while (phApiActive < 3 && phApiQueue.length) {
+        const j = phApiQueue.shift(); phApiActive++;
+        api('photo', { url: j.url }, { silentAuth: true, bg: true }).then(r => j.resolve(r.dataUri), j.reject).finally(() => { phApiActive--; pump(); });
+      }
+    };
+    pump();
+  });
+}
+function loadPhoto(url, full) {
+  const have = PH_MEM.get(url);
+  if (have && (!full || have.full)) return Promise.resolve(have);
+  const key = url + (full ? '#f' : '');
+  if (PH_WAIT.has(key)) return PH_WAIT.get(key);
+  const p = (async () => {
+    const me = phOwner();
+    const rec = await phTx('readonly', st => st.get(url));
+    if (rec && rec.u === me && rec.thumb) {
+      phIdbPut(url, Object.assign({}, rec, { at: Date.now() }));
+      return phRemember(url, rec.thumb, full ? rec.full : null);
+    }
+    const blob = b64ToBlob(await phApi(url));
+    const th = await makeThumb(blob);
+    phIdbPut(url, { u: me, at: Date.now(), thumb: th, full: blob });
+    return phRemember(url, th, blob);
+  })();
+  PH_WAIT.set(key, p);
+  p.then(() => PH_WAIT.delete(key), () => PH_WAIT.delete(key));
+  return p;
+}
+function phImg(src) { return `<img alt="" decoding="async" draggable="false" src="${esc(src)}">`; }
 function photoGrid(list) {
   if (!list || !list.length) return html`<div class="muted small">${L('គ្មានរូប ឬគ្មានសិទ្ធិមើល', 'No photos, or no permission to view')}</div>`;
-  return html`<div class="photos">${list.map(p => html`<button class="ph" data-act="viewPhoto" data-url="${p.url}" data-cap="${t(PHOTO_LABEL[p.k] || 'photos')}"><div class="ph-load" data-photo="${p.url}">⏳</div><div class="cap">${t(PHOTO_LABEL[p.k] || 'photos')}</div></button>`)}</div>`;
+  return html`<div class="photos">${list.map(p => { const c = PH_MEM.get(p.url); const cap = t(PHOTO_LABEL[p.k] || 'photos');
+    return html`<button type="button" class="ph" data-act="viewPhoto" data-url="${p.url}" data-cap="${cap}">${c ? raw(phImg(c.thumb)) : html`<div class="ph-load" data-photo="${p.url}"><span class="ph-sk"></span></div>`}<div class="cap">${cap}</div></button>`; })}</div>`;
 }
-const photoQueue = [];
-let photoActive = 0;
+let phIO = null;
+function phShow(el, rec) {
+  if (!el.isConnected) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = phImg(rec.thumb);
+  const img = tmp.firstChild; img.className = 'ph-in';
+  el.replaceWith(img);
+}
+function phFetch(el) {
+  const url = el.getAttribute('data-photo');
+  loadPhoto(url, false).then(rec => phShow(el, rec)).catch(e => { if (el.isConnected) { el.classList.add('err'); el.textContent = '⚠️ ' + e.message; } });
+}
 function hydratePhotos(root) {
-  $$('[data-photo]', root).forEach(el => {
-    const url = el.getAttribute('data-photo');
-    if (S.photoCache[url]) { el.outerHTML = `<img alt="" src="${esc(S.photoCache[url])}">`; return; }
-    photoQueue.push({ el, url });
-  });
-  pumpPhotos();
+  const els = $$('[data-photo]', root);
+  if (!els.length) return;
+  if (!('IntersectionObserver' in window)) { els.forEach(phFetch); return; }
+  if (!phIO) phIO = new IntersectionObserver((ents) => ents.forEach(en => { if (en.isIntersecting) { phIO.unobserve(en.target); phFetch(en.target); } }), { rootMargin: '500px 0px' });
+  els.forEach(el => { const c = PH_MEM.get(el.getAttribute('data-photo')); if (c) phShow(el, c); else phIO.observe(el); });
 }
-function pumpPhotos() {
-  while (photoActive < 3 && photoQueue.length) {
-    const job = photoQueue.shift();
-    if (!job.el.isConnected) continue;
-    photoActive++;
-    api('photo', { url: job.url }, { silentAuth: true }).then(r => {
-      S.photoCache[job.url] = r.dataUri;
-      if (job.el.isConnected) job.el.outerHTML = `<img alt="" src="${esc(r.dataUri)}">`;
-    }).catch(e => { if (job.el.isConnected) job.el.textContent = '⚠️ ' + e.message; })
-      .finally(() => { photoActive--; pumpPhotos(); });
-  }
-}
-function viewPhoto(url, cap) {
-  const lb = document.createElement('div');
-  lb.className = 'lightbox';
-  lb.innerHTML = rv(html`<button class="icon-btn close" aria-label="close">✕</button><div><div data-ph>${S.photoCache[url] ? html`<img alt="" src="${S.photoCache[url]}">` : html`<div class="spinner"></div>`}</div><div class="cap">${cap}</div></div>`);
-  lb.addEventListener('click', (e) => { if (e.target === lb || e.target.closest('.close')) lb.remove(); });
-  document.body.appendChild(lb);
-  if (!S.photoCache[url]) api('photo', { url }).then(r => { S.photoCache[url] = r.dataUri; const box = $('[data-ph]', lb); if (box) box.innerHTML = `<img alt="" src="${esc(r.dataUri)}">`; }).catch(e => { const box = $('[data-ph]', lb); if (box) box.textContent = e.message; });
+function viewPhoto(url, cap, btn) {
+  const box = btn && btn.closest('.photos');
+  const items = box ? $$('[data-act="viewPhoto"]', box).map(b => ({ url: b.dataset.url, cap: b.dataset.cap })) : [{ url, cap }];
+  const i = Math.max(0, items.findIndex(x => x.url === url));
+  openGallery(items, i);
 }
 
-// Photo input slot (camera)
+// ---------------------------------------------------------------------------
+// Photo viewer: swipe ← → for the next photo, swipe ↓ / ↑ to close,
+// double-tap (or double-click / wheel / pinch) to zoom, drag to move when zoomed
+// ---------------------------------------------------------------------------
+function openGallery(items, start) {
+  if (!items.length) return;
+  const g = document.createElement('div');
+  g.className = 'gal'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.tabIndex = -1;
+  const many = items.length > 1;
+  g.innerHTML = rv(html`<div class="gal-bg"></div>
+    <div class="gal-track">${items.map((x, i) => html`<div class="gal-sl" data-i="${i}"><div class="gal-z"><div class="spinner"></div></div></div>`)}</div>
+    <div class="gal-top"><span class="gal-n">${many ? html`<b>1</b> / ${items.length}` : ''}</span><span class="gal-cap grow ellipsis"></span>
+      <button type="button" class="gal-b gal-zoom" aria-label="zoom">🔍</button><button type="button" class="gal-b gal-x" aria-label="${t('close')}">✕</button></div>
+    ${many ? html`<button type="button" class="gal-nav prev" aria-label="previous">‹</button><button type="button" class="gal-nav next" aria-label="next">›</button>
+      <div class="gal-dots">${items.map((x, i) => html`<i data-i="${i}"></i>`)}</div>` : ''}
+    <div class="gal-hint">${many ? L('⇆ អូសមើលរូបបន្ទាប់ • ', '⇆ swipe for next • ') : ''}${L('⇅ អូសឡើង/ចុះ ដើម្បីបិទ • ចុចពីរដង = Zoom', '⇅ swipe up/down to close • double-tap = zoom')}</div>`);
+  document.body.appendChild(g);
+  document.body.classList.add('gal-open'); document.documentElement.classList.add('gal-lock');
+  const track = $('.gal-track', g), bg = $('.gal-bg', g), slides = $$('.gal-sl', g);
+  let idx = Math.min(Math.max(0, start || 0), items.length - 1);
+  let W = window.innerWidth, H = window.innerHeight;
+  let z = { s: 1, x: 0, y: 0 };                         // zoom of the current photo
+  const ptr = new Map();
+  let gs = null;                                        // gesture state
+  let lastTap = null, tapTimer = 0;
+  const zEl = () => $('.gal-z', slides[idx]);
+  const imgOf = () => $('img', slides[idx]);
+  const setTrack = (dx, anim) => { track.style.transition = anim ? 'transform .28s cubic-bezier(.2,.8,.2,1)' : 'none'; track.style.transform = `translate3d(${-idx * W + (dx || 0)}px,0,0)`; };
+  const applyZ = (anim) => { const e = zEl(); if (!e) return; e.style.transition = anim ? 'transform .22s ease' : 'none'; e.style.transform = `translate3d(${z.x}px,${z.y}px,0) scale(${z.s})`; g.dataset.zoom = z.s > 1.01 ? String(Math.round(z.s * 10) / 10) : ''; };
+  const fit = () => { const im = imgOf(); if (!im || !im.naturalWidth) return { w: W, h: H }; const k = Math.min(W / im.naturalWidth, H / im.naturalHeight, 1e9); return { w: im.naturalWidth * k, h: im.naturalHeight * k }; };
+  const clampZ = () => { const f = fit(); const mx = Math.max(0, (f.w * z.s - W) / 2), my = Math.max(0, (f.h * z.s - H) / 2); z.x = Math.min(mx, Math.max(-mx, z.x)); z.y = Math.min(my, Math.max(-my, z.y)); };
+  const zoomAt = (s1, qx, qy, anim) => {   // keep the point under the finger still
+    s1 = Math.min(4, Math.max(1, s1));
+    const cx = W / 2, cy = H / 2;
+    z.x = (qx - cx) - s1 * (qx - cx - z.x) / z.s; z.y = (qy - cy) - s1 * (qy - cy - z.y) / z.s; z.s = s1;
+    if (s1 <= 1.001) { z = { s: 1, x: 0, y: 0 }; } else clampZ();
+    applyZ(anim);
+  };
+  const resetZ = (anim) => { z = { s: 1, x: 0, y: 0 }; applyZ(anim); };
+  const fill = (i) => {
+    if (i < 0 || i >= items.length) return;
+    const sl = slides[i]; if (sl.dataset.ok === 'full') return;
+    const box = $('.gal-z', sl);
+    const put = (src, kind) => { if (sl.dataset.ok === 'full') return; box.innerHTML = phImg(src); sl.dataset.ok = kind; };
+    const mem = PH_MEM.get(items[i].url);
+    if (mem && !sl.dataset.ok) put(mem.full || mem.thumb, mem.full ? 'full' : 'thumb');
+    loadPhoto(items[i].url, true).then(rec => put(rec.full || rec.thumb, 'full'))
+      .catch(e => { if (!sl.dataset.ok) box.innerHTML = rv(html`<div class="gal-err">⚠️ ${e.message}</div>`); });
+  };
+  const show = (i, anim) => {
+    if (i !== idx) resetZ(false);
+    idx = Math.min(Math.max(0, i), items.length - 1);
+    setTrack(0, anim);
+    const n = $('.gal-n b', g); if (n) n.textContent = idx + 1;
+    $('.gal-cap', g).textContent = items[idx].cap || '';
+    $$('.gal-dots i', g).forEach((d, k) => d.classList.toggle('on', k === idx));
+    const pv = $('.gal-nav.prev', g), nx = $('.gal-nav.next', g);
+    if (pv) pv.disabled = idx === 0; if (nx) nx.disabled = idx === items.length - 1;
+    fill(idx); fill(idx + 1); fill(idx - 1);
+  };
+  const close = (dir) => {
+    if (!g.isConnected) return;
+    document.removeEventListener('keydown', onKey, true); window.removeEventListener('resize', onResize);
+    g.classList.add('closing');
+    if (dir) { const sl = slides[idx]; sl.style.transition = 'transform .2s ease, opacity .2s ease'; sl.style.transform = `translate3d(0,${dir * H}px,0)`; }
+    bg.style.transition = 'opacity .2s ease'; bg.style.opacity = '0';
+    setTimeout(() => { g.remove(); if (!$('.gal')) { document.body.classList.remove('gal-open'); document.documentElement.classList.remove('gal-lock'); } }, 200);
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(0); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); show(idx + 1, true); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); show(idx - 1, true); }
+  };
+  const onResize = () => { W = window.innerWidth; H = window.innerHeight; resetZ(false); setTrack(0, false); };
+  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('resize', onResize);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  g.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.gal-top button, .gal-nav')) return;
+    try { g.setPointerCapture(e.pointerId); } catch (er) {}
+    ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pts = Array.from(ptr.values());
+    if (pts.length === 2) { gs = { mode: 'pinch', d0: dist(pts[0], pts[1]) || 1, m0: mid(pts[0], pts[1]), z0: Object.assign({}, z) }; return; }
+    if (pts.length === 1) gs = { mode: '', x0: e.clientX, y0: e.clientY, t0: Date.now(), z0: Object.assign({}, z), dx: 0, dy: 0, lx: e.clientX, ly: e.clientY, lt: Date.now(), vx: 0, vy: 0, target: e.target };
+  });
+  g.addEventListener('pointermove', (e) => {
+    if (!ptr.has(e.pointerId) || !gs) return;
+    ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const pts = Array.from(ptr.values());
+    if (gs.mode === 'pinch' && pts.length >= 2) {
+      const d = dist(pts[0], pts[1]), mm = mid(pts[0], pts[1]);
+      const s1 = Math.min(4.5, Math.max(0.85, gs.z0.s * d / gs.d0));
+      const cx = W / 2, cy = H / 2;
+      z.s = s1; z.x = (mm.x - cx) - s1 * (gs.m0.x - cx - gs.z0.x) / gs.z0.s; z.y = (mm.y - cy) - s1 * (gs.m0.y - cy - gs.z0.y) / gs.z0.s;
+      applyZ(false); return;
+    }
+    const now = Date.now(), dt = Math.max(1, now - gs.lt);
+    gs.vx = (e.clientX - gs.lx) / dt; gs.vy = (e.clientY - gs.ly) / dt; gs.lx = e.clientX; gs.ly = e.clientY; gs.lt = now;
+    gs.dx = e.clientX - gs.x0; gs.dy = e.clientY - gs.y0;
+    if (!gs.mode) {
+      if (Math.abs(gs.dx) < 8 && Math.abs(gs.dy) < 8) return;
+      gs.mode = z.s > 1.01 ? 'pan' : (Math.abs(gs.dx) > Math.abs(gs.dy) ? 'swipe' : 'drop');
+    }
+    if (gs.mode === 'pan') { z.x = gs.z0.x + gs.dx; z.y = gs.z0.y + gs.dy; applyZ(false); }
+    else if (gs.mode === 'swipe') { const edge = (idx === 0 && gs.dx > 0) || (idx === items.length - 1 && gs.dx < 0); setTrack(edge ? gs.dx / 3 : gs.dx, false); }
+    else if (gs.mode === 'drop') { const sl = slides[idx]; sl.style.transition = 'none'; sl.style.transform = `translate3d(0,${gs.dy}px,0) scale(${1 - Math.min(0.15, Math.abs(gs.dy) / 2000)})`; bg.style.opacity = String(Math.max(0.15, 1 - Math.abs(gs.dy) / (H * 0.6))); }
+  });
+  const end = (e) => {
+    if (!ptr.has(e.pointerId)) return;
+    ptr.delete(e.pointerId);
+    if (!gs) return;
+    if (gs.mode === 'pinch') {
+      if (ptr.size) { const p = Array.from(ptr.values())[0]; gs = { mode: 'pan', x0: p.x, y0: p.y, z0: Object.assign({}, z), dx: 0, dy: 0, lx: p.x, ly: p.y, lt: Date.now() }; return; }
+      if (z.s < 1.05) resetZ(true); else { clampZ(); applyZ(true); }
+      gs = null; return;
+    }
+    if (ptr.size) return;
+    const st = gs; gs = null;
+    if (st.mode === 'pan') { clampZ(); applyZ(true); return; }
+    if (st.mode === 'swipe') {
+      let to = idx;
+      if ((st.dx < -W * 0.18 || st.vx < -0.45) && idx < items.length - 1) to = idx + 1;
+      else if ((st.dx > W * 0.18 || st.vx > 0.45) && idx > 0) to = idx - 1;
+      show(to, true); return;
+    }
+    if (st.mode === 'drop') {
+      if (Math.abs(st.dy) > Math.min(140, H * 0.18) || Math.abs(st.vy) > 0.6) return close(st.dy > 0 ? 1 : -1);
+      const sl = slides[idx]; sl.style.transition = 'transform .2s ease'; sl.style.transform = ''; bg.style.transition = 'opacity .2s ease'; bg.style.opacity = '';
+      return;
+    }
+    // a tap: two quick taps = zoom in / out at that point; one tap on the dark area = close
+    if (e.type === 'pointercancel') return;
+    const now = Date.now();
+    if (lastTap && now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+      clearTimeout(tapTimer); lastTap = null;
+      if (z.s > 1.01) resetZ(true); else zoomAt(2.5, e.clientX, e.clientY, true);
+      return;
+    }
+    lastTap = { t: now, x: e.clientX, y: e.clientY };
+    // was the tap on the picture itself (not on the dark bars around it)?
+    const onPhoto = (() => { if (!imgOf()) return false; const f = fit(); return Math.abs(e.clientX - (W / 2 + z.x)) <= f.w * z.s / 2 && Math.abs(e.clientY - (H / 2 + z.y)) <= f.h * z.s / 2; })();
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { lastTap = null; if (!onPhoto && z.s <= 1.01) close(0); else g.classList.toggle('chrome-off'); }, 300);
+  };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(z.s * Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY, false); }, { passive: false });
+  g.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.stopPropagation();
+    if (b.classList.contains('gal-x')) close(0);
+    else if (b.classList.contains('prev')) show(idx - 1, true);
+    else if (b.classList.contains('next')) show(idx + 1, true);
+    else if (b.classList.contains('gal-zoom')) { if (z.s > 1.01) resetZ(true); else zoomAt(2.5, W / 2, H / 2, true); }
+  });
+  show(idx, false);
+  try { g.focus({ preventScroll: true }); } catch (e) {}
+  return { close, show: (i) => show(i, true) };
+}
+
+// Photo input: two buttons — 📷 camera, or 🖼️ choose from Gallery / Photos library
 function photoSlot(key, labelKey, required) {
-  return html`<label class="pslot" data-slot="${key}" data-label="${t(labelKey)}"><input type="file" accept="image/*" capture="environment" data-photo-in="${key}" />
-    <span class="lab"><span class="ic">📷</span>${t(labelKey)}${required ? ' *' : ''}<br><span class="xs muted">${t('tapToShoot')}</span></span></label>`;
+  return html`<div class="pslot" data-slot="${key}" data-label="${t(labelKey)}">
+    <div class="ps-prev"><span class="ic">📷</span><span class="lab">${t(labelKey)}${required ? ' *' : ''}</span></div>
+    <div class="ps-btns"><label class="ps-b cam"><input type="file" accept="image/*" capture="environment" data-photo-cam="${key}" /><span>📷 ${t('takePhoto')}</span></label>
+      <label class="ps-b gal-b2"><input type="file" accept="image/*" data-photo-in="${key}" /><span>🖼️ ${t('fromGallery')}</span></label></div></div>`;
 }
 function bindPhotoSlots(root, store) {
-  $$('[data-photo-in]', root).forEach(inp => {
+  const modal = modalStack.find(x => x.body === root || x.el.contains(root));
+  if (modal) modal.photoStore = store;
+  $$('[data-photo-in], [data-photo-cam]', root).forEach(inp => {
     inp.addEventListener('change', async () => {
-      const key = inp.getAttribute('data-photo-in');
+      const key = inp.getAttribute('data-photo-in') || inp.getAttribute('data-photo-cam');
       const slot = inp.closest('.pslot');
       const f = inp.files && inp.files[0];
       if (!f) return;
-      slot.classList.remove('done');
-      const lab = $('.lab', slot);
-      const old = lab.innerHTML;
-      lab.innerHTML = '⏳';
+      const prev = $('.ps-prev', slot);
+      slot.classList.remove('done'); slot.classList.add('busy');
       try {
         const data = await compressImage(f, 1600, 0.8);
         store[key] = data;
         slot.classList.add('done');
-        let img = $('img', slot); if (!img) { img = document.createElement('img'); slot.insertBefore(img, lab); }
-        img.src = data;
-        lab.textContent = '✓ ' + (slot.dataset.label || '');
-      } catch (e) { lab.innerHTML = old; toast(e.message, 'bad'); }
+        mount(prev, html`<img alt="" decoding="async" src="${data}"><span class="lab">✓ ${slot.dataset.label || ''}</span><button type="button" class="ps-x" aria-label="${L('ដករូបចេញ', 'Remove photo')}">✕</button>`);
+        $('.ps-x', prev).addEventListener('click', (e) => { e.preventDefault(); delete store[key]; slot.classList.remove('done'); mount(prev, html`<span class="ic">📷</span><span class="lab">${slot.dataset.label || ''}</span>`); });
+        $$('.ps-b span', slot).forEach((sp, i) => { sp.textContent = (i === 0 ? '📷 ' : '🖼️ ') + (i === 0 ? t('takePhoto') : t('retake')); });
+      } catch (e) { toast(e.message, 'bad'); }
+      finally { slot.classList.remove('busy'); inp.value = ''; }
     });
   });
 }
@@ -512,10 +978,12 @@ async function pollTick() {
   if (!S.token) return;
   pollBusy = true;
   try {
-    const r = await api('notifications', { sinceMs: S.notif.lastMs || 0 }, { bg: true });
-    const first = !S.notif.lastMs;
+    // first poll since the app opened: fetch the whole recent list (the page was empty after a reload before)
+    const boot = !S.notif.loaded;
+    const r = await api('notifications', { sinceMs: boot ? 0 : (S.notif.lastMs || 0) }, { bg: true });
+    const first = !S.notif.lastMs;   // never polled on this device: nothing to announce
     const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
-    if (first) S.notif.items = r.items || [];
+    if (boot) { S.notif.items = r.items || []; S.notif.loaded = true; }
     else if (fresh.length) S.notif.items = fresh.concat(S.notif.items).slice(0, 120);
     (r.items || []).forEach(n => { S.notif.seen[n.id] = true; });
     const maxMs = (r.items || []).reduce((m, n) => Math.max(m, n.ms), S.notif.lastMs || 0);
@@ -535,16 +1003,19 @@ async function pollTick() {
       if (r.apIds.some(id => !S.data.approvals.some(a => a.id === id))) needLoad = true;
     }
     if (!first && fresh.length) {
-      fresh.slice(0, 3).forEach(n => {
+      // what I just did myself is not announced back to me (it is marked read at once)
+      const mine = fresh.filter(isMine), others = fresh.filter(n => !isMine(n));
+      if (mine.length) markMineRead(mine);
+      others.slice(0, 3).forEach(n => {
         toast(n.body, n.level === 'danger' ? 'bad' : n.level === 'warning' ? 'warn' : n.level === 'success' ? 'ok' : '', n.title, () => { markOneRead(n.id); go(n.link || '#/notifications'); });
         deviceNotify(n);
       });
-      ringBell();
+      if (others.length) ringBell();
       needLoad = true;
     }
     if (document.visibilityState === 'visible' && Date.now() - S.lastSync > 120000) needLoad = true;
     updateBadges();
-    if ((first || fresh.length) && !modalStack.length && ['dashboard', 'notifications'].indexOf(route().name) >= 0 && S.data) render({ soft: true });
+    if ((boot || fresh.length) && !modalStack.length && ['dashboard', 'notifications'].indexOf(route().name) >= 0 && S.data) render({ soft: true });
     if (needLoad) loadData(true);
     S.online = true; setSyncState();
   } catch (e) { if (e.code === 'NETWORK') { S.online = false; setSyncState(); } }
@@ -562,6 +1033,13 @@ window.addEventListener('online', () => { S.online = true; setSyncState(); if (S
 window.addEventListener('offline', () => { S.online = false; setSyncState(); });
 function ringBell() {
   $$('[data-bell]').forEach(b => { b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); });
+}
+function markMineRead(list) {
+  const ids = [];
+  list.forEach(n => { if (!S.notif.readIds[n.id] && n.ms > (S.notif.lastReadMs || 0)) { S.notif.readIds[n.id] = true; S.notif.unread = Math.max(0, S.notif.unread - 1); ids.push(n.id); } });
+  if (!ids.length) return;
+  updateBadges();
+  api('markNotificationsRead', { ids }, { bg: true }).catch(() => {});
 }
 function markOneRead(id) {
   if (!id || S.notif.readIds[id]) return;
@@ -871,7 +1349,7 @@ function renderLogin(app) {
       const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value });
       S.token = r.token; LS.set('token', r.token);
       S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword, mustChangeReason: r.mustChangeReason || '' }); LS.set('profile', S.profile);
-      S.notif.lastMs = 0; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
+      S.notif.lastMs = 0; S.notif.loaded = false; S.notif.items = []; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
       resetUiCaches();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // closes the phone keyboard
       resetZoom();
@@ -947,6 +1425,7 @@ function renderShell(app, opts) {
     // drop the entry animation once it has played, so filter/tab redraws inside the page do not flash
     clearTimeout(viewEnterTimer); viewEnterTimer = setTimeout(() => view.classList.remove('view-enter'), 700);
   }
+  if (lastRouteKey.split('/')[0] === 'notifications' && name !== 'notifications') ntLeave();
   lastRouteKey = routeKey;
   const views = { dashboard: viewDashboard, banks: viewBanks, bank: viewBank, approvals: viewApprovals, counter: viewCounter, stock: viewStock, roster: viewRoster, reports: viewReports, charts: viewCharts, notifications: viewNotifications, settings: viewSettings, logs: viewLogs, mylogs: viewLogs };
   try { (views[name] || viewDashboard)(view, r.arg); } catch (e) { console.error(e); mount(view, html`<div class="banner bad">${e.message}</div>`); }
@@ -1239,10 +1718,10 @@ function useCell(v) {
   const m = String(v).match(/^(.*?)\s*\((.*)\)\s*$/);
   return m ? html`<div class="mono b nowrap">${m[1]}</div><div class="xs muted nowrap">${m[2].replace(/\s*\|\s*/g, ' • ')}</div>` : html`<span class="mono nowrap">${v}</span>`;
 }
-function bankItem(b) {
+function bankItem(b, quick) {
   const stripe = b.reuseColor ? html`<span class="stripe" style="background:${b.reuseColor}"></span>` : '';
   const pend = b.pending && b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : '';
-  return html`<button class="item" data-go="#/bank/${encodeURIComponent(b.recordId)}">${stripe}${bankLogo(b)}
+  return html`<button type="button" class="item" ${quick === true ? raw(`data-act="bankQuick" data-rec="${esc(b.recordId)}"`) : raw(`data-go="#/bank/${esc(encodeURIComponent(b.recordId))}"`)}>${stripe}${bankLogo(b)}
     <div class="grow"><div class="t1 ellipsis">${b.bankName}</div>
     <div class="t2 ellipsis"><span class="mono">${b.bankNumber}</span> • ${b.bankType}${agentVisible() && b.agent ? ' • ' + b.agent : ''}${b.staffInUse && b.staffInUse !== '-' ? ' • 👤 ' + b.staffInUse : ''}</div></div>
     <div class="right">${b.statusVisible ? stBadge(b.status) : ''}${pend}<span class="xs muted mono">${daysNum(b)}${b.counterStatus && b.counterStatus !== '-' && b.status === 'Stopped' ? ' • ' + stLabel(b.counterStatus) : ''}</span></div></button>`;
@@ -1525,8 +2004,15 @@ function viewApprovals(el, arg) {
   const box = $('#apList', el);
   const draw = (list, updating) => {
     S.ui.apCache = list;
+    let bar = '';
+    if (scope === 'history') {
+      const per = S.ui.apPeriod || 'today', stamp = a => a.decidedAt || a.requestedAt;
+      bar = html`<div class="per-bar">${periodSeg('apPeriod', per, periodCounts(list, stamp))}<span class="xs muted">${periodNote(per)}</span></div>`;
+      list = list.filter(a => inPeriod(stamp(a), per));
+      if (!list.length) return mount(box, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}${bar}${emptyPeriod(per, '', 'apPeriod')}`);
+    }
     if (!list.length) return mount(box, emptyBox(scope === 'pending' ? '🎉' : '🗂️', scope === 'pending' ? L('គ្មានសំណើរង់ចាំ', 'No pending requests') : t('noData')));
-    mount(box, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}<div class="list stagger">${list.map(apCard)}</div>`);
+    mount(box, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}${bar}<div class="list stagger">${list.map(apCard)}</div>`);
     hydratePhotos(box);
     if (arg && !S.ui.apFocused) {
       S.ui.apFocused = arg;
@@ -1575,6 +2061,7 @@ function apCard(a) {
   </div>`;
 }
 ACTIONS.apScope = (b) => { S.ui.apScope = b.dataset.s; render(); };
+ACTIONS.apPeriod = (b) => { S.ui.apPeriod = b.dataset.p; render(); };
 ACTIONS.apPick = (b) => {
   const card = b.closest('.ap');
   $$('[data-act="apPick"]', card).forEach(x => x.classList.toggle('on', x === b));
@@ -1597,7 +2084,7 @@ ACTIONS.apDecide = (b) => {
       ${actionPwdField()}`);
     submitFoot(m, approve ? '✓ ' + t('approve') : '✕ ' + t('reject'), approve ? 'ok' : 'bad', async () => {
       const r = await api('decide', { approvalId: a.id, approve, choiceIndex: idx, actionPassword: $('#f_actionPwd', m.body).value });
-      m.close(); toast(msg(r.message), 'ok');
+      doneMsg(m, r);
       // remove at once (no waiting for the next refresh)
       if (Array.isArray(S.data.approvals)) S.data.approvals = S.data.approvals.filter(x => x.id !== a.id);
       if (S.ui.apPick) delete S.ui.apPick[a.id];
@@ -1622,7 +2109,8 @@ function viewCounter(el) {
   if (can('counterRec') || can('counterRet')) tabs.push({ id: 'pending', label: '📥 ' + t('waitingCounter'), n: pending.length });
   if (can('counterRet')) tabs.push({ id: 'holding', label: '🏢 ' + t('holding'), n: holding.length });
   if (stockRet.length) tabs.push({ id: 'stock', label: '📱 ' + L('ពីស្តុក', 'From stock'), n: stockRet.length });
-  if (can('viewCounterHistory')) tabs.push({ id: 'history', label: '🗂️ ' + t('returnedLog'), n: d.counterLogs.length });
+  const cnCounts = periodCounts(d.counterLogs, c => c.date || c.timestamp);
+  if (can('viewCounterHistory')) tabs.push({ id: 'history', label: '🗂️ ' + t('returnedLog'), n: cnCounts[S.ui.cnPeriod || 'today'] });
   if (!tabs.length) return mount(el, emptyBox('🔒', L('គ្មានសិទ្ធិ', 'No permission')));
   if (!tabs.some(x => x.id === S.ui.counterTab)) S.ui.counterTab = tabs[0].id;
   const tab = S.ui.counterTab;
@@ -1643,11 +2131,14 @@ function viewCounter(el) {
       <div class="list">${list.map(p => html`<div class="item item-act" style="cursor:default"><div class="logo" style="background:var(--info)">📱</div><div class="grow"><div class="t1">${p.model} (${p.color}) • ${p.phoneId}</div><div class="t2"><span class="mono">${hv(p.imei)}</span>${p.owner ? ' • ' + p.owner : ''} • ${stBadge(p.stockStatus)}</div></div>
       <div class="right"><button class="btn sm soft" data-act="counterRetStock" data-ph="${p.phoneId}">📤 ${t('counterRet')}</button></div></div>`)}</div>`;
   } else {
-    const list = d.counterLogs.filter(c => matchQ(q, [c.recordId, c.bankNumber, c.bankName, c.imei || '', c.model, c.handledBy, c.agent || '']));
-    body = list.length ? html`<div class="list">${list.slice(0, 200).map(c => html`<div class="card"><div class="card-b">
+    const per = S.ui.cnPeriod || 'today';
+    const list = d.counterLogs.filter(c => inPeriod(c.date || c.timestamp, per) && matchQ(q, [c.recordId, c.bankNumber, c.bankName, c.imei || '', c.model, c.handledBy, c.agent || '']));
+    const perBar = html`<div class="per-bar">${periodSeg('cnPeriod', per, cnCounts)}<span class="xs muted">${periodNote(per)}</span></div>`;
+    body = list.length ? html`${perBar}<div class="list">${list.slice(0, 200).map(c => html`<div class="card"><div class="card-b">
       <div class="row between wrap"><div class="b">${c.action === 'Counter Received' ? '📥' : '📤'} ${stLabel(c.action)} • <span class="mono">${c.recordId}</span></div><span class="xs muted mono">${c.timestamp}</span></div>
       <div class="small muted" style="margin:4px 0 8px">${c.bankType} ${c.bankName} • <span class="mono">${c.bankNumber}</span>${c.agent ? ' • ' + c.agent : ''} • 📱 ${c.model} (${c.color}) • <span class="mono">${hv(c.imei)}</span> • ${c.condition} • ${L('ដោយ', 'by')} ${c.handledBy}</div>
-      ${c.note && c.note !== '-' ? html`<div class="small" style="margin-bottom:8px">📝 ${c.note}</div>` : ''}${c.photos.length ? photoGrid(c.photos) : ''}</div></div>`)}</div>` : emptyBox('🗂️');
+      ${c.note && c.note !== '-' ? html`<div class="small" style="margin-bottom:8px">📝 ${c.note}</div>` : ''}${c.photos.length ? photoGrid(c.photos) : ''}</div></div>`)}</div>${list.length > 200 ? html`<div class="xs muted" style="text-align:center;margin-top:10px">${L('បង្ហាញ 200 ដំបូង — ប្រើការស្វែងរក', 'Showing the first 200 — use search')}</div>` : ''}`
+      : html`${perBar}${emptyPeriod(per, q, 'cnPeriod')}`;
   }
   mount(el, html`<div class="page-head"><div><h1>🏢 ${t('counter')}</h1><p>${L('ទទួលទូរស័ព្ទពី Staff និងប្រគល់ឱ្យ Agent', 'Receive phones from staff and return them to agents')}</p></div></div>
     <div class="chips" style="margin-bottom:12px">${tabs.map(x => html`<button class="chip ${tab === x.id ? 'on' : ''}" data-act="counterTab" data-t="${x.id}">${x.label} <span class="n">${x.n}</span></button>`)}</div>
@@ -1657,6 +2148,14 @@ function viewCounter(el) {
   qi.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { S.ui.counterQuery = qi.value.trim(); render(); const n = $('#cnQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 300); });
 }
 ACTIONS.counterTab = (b) => { S.ui.counterTab = b.dataset.t; render(); };
+ACTIONS.cnPeriod = (b) => { S.ui.cnPeriod = b.dataset.p; render(); };
+function periodNote(p) { const r = periodRange(p); return p === 'all' ? L('គ្រប់ពេល', 'all time') : (r.from === r.to ? r.from : r.from + ' → ' + r.to); }
+// empty list for a period: offer the next wider one
+function emptyPeriod(p, q, act) {
+  const wider = { today: 'yesterday', yesterday: 'month', month: 'all' }[p];
+  return html`<div class="empty"><div class="ic">🗓️</div><div>${q ? L('រកមិនឃើញ', 'Nothing found') : L('គ្មានទិន្នន័យ ', 'Nothing for ') + periodLabel(p).toLowerCase()}</div>
+    ${wider ? html`<button type="button" class="btn ghost sm" style="margin-top:10px" data-act="${act}" data-p="${wider}">${L('មើល ', 'Show ')}${periodLabel(wider)} →</button>` : ''}</div>`;
+}
 
 // ---------------------------------------------------------------------------
 // Phone stock
@@ -1836,29 +2335,77 @@ ACTIONS.exportRoster = () => {
 // ---------------------------------------------------------------------------
 // Reports
 // ---------------------------------------------------------------------------
+const REP_STATUS = { all: b => true, inUse: b => b.status === 'In Use', stopped: b => b.status === 'Stopped', waiting: b => b.status !== 'In Use' && b.status !== 'Stopped',
+  debt: b => (b.shortFloat || 0) > 0, owed: b => (b.shortFloat || 0) - (b.amtPay || 0) > 0 };
+const REP_LABEL = { all: ['ធនាគារទាំងអស់', 'All banks'], inUse: ['កំពុងប្រើ', 'In use'], stopped: ['បានឈប់', 'Stopped'], waiting: ['រង់ចាំ', 'Waiting'], debt: ['មានបំណុល', 'With debt'], owed: ['នៅជំពាក់', 'Still owed'] };
+function repBanks() { return S.data.banks.filter(b => !b.isRejected); }
+function repGroupKey(b) { return agentVisible() ? (b.agent || '-') : (b.bankType || '-'); }
 function viewReports(el) {
-  const d = S.data, banks = d.banks.filter(b => !b.isRejected);
+  const d = S.data, banks = repBanks();
   const showAg = agentVisible();
   const by = {};
   banks.forEach(b => {
-    const k = showAg ? (b.agent || '-') : (b.bankType || '-');
+    const k = repGroupKey(b);
     const o = by[k] = by[k] || { total: 0, inUse: 0, stopped: 0, waiting: 0, debt: 0, paid: 0 };
     o.total++; if (b.status === 'In Use') o.inUse++; else if (b.status === 'Stopped') o.stopped++; else o.waiting++;
     o.debt += b.shortFloat || 0; o.paid += b.amtPay || 0;
   });
   const keys = Object.keys(by).sort();
   const debtRows = banks.filter(b => (b.shortFloat || 0) > 0 || (b.amtPay || 0) > 0).sort((a, b) => (b.shortFloat || 0) - (a.shortFloat || 0));
-  mount(el, html`<div class="page-head"><div><h1>📊 ${t('reports')}</h1><p>${d.today}</p></div>
+  const money = canCol('shortFloat');
+  const sumDebt = money ? banks.reduce((x, b) => x + (b.shortFloat || 0), 0) : 0;
+  const sumOwe = money && canCol('amtPay') ? banks.reduce((x, b) => x + Math.max(0, (b.shortFloat || 0) - (b.amtPay || 0)), 0) : null;
+  const tile = (k, tone, ic, v, sub) => html`<button type="button" class="kpi tone-${tone}" data-act="repList" data-s="${k}" data-g=""><div class="k"><span class="ic">${ic}</span>${L(REP_LABEL[k][0], REP_LABEL[k][1])}</div><div class="v"${typeof v === 'string' ? raw(' style="font-size:20px"') : ''}>${v}</div><div class="s">${sub} <span class="rep-go">›</span></div></button>`;
+  const cnt = (k, f, n) => n ? html`<button type="button" class="rep-n" data-act="repList" data-s="${f}" data-g="${k}">${n}</button>` : html`<span class="muted">0</span>`;
+  mount(el, html`<div class="page-head"><div><h1>📊 ${t('reports')}</h1><p>${d.today} • ${L('ចុចលើលេខណាមួយ ដើម្បីមើលធនាគារ និង Flow', 'Tap any number to see the banks and their flow')}</p></div>
     <div class="actions">${can('exportBank') || (can('exportPhone') && d.phones.length) ? html`<button class="btn" data-act="exportReport">📥 ${L('ទាញយក Report ទាំងអស់ (Excel)', 'Download full report (Excel)')}</button>` : ''}</div></div>
     ${can('exportBank') || (can('exportPhone') && d.phones.length) ? html`<div class="banner info rep-note">📗 ${L('ឯកសារ Excel តែមួយ មាន Sheet ដាច់ៗ៖ ', 'One Excel file with separate sheets: ')}<b>${fullReportSheets().map(x => x.name).join(' • ')}</b></div>` : ''}
-    ${can('viewBanksReport') ? html`<div class="card"><div class="card-h"><h3>🏦 ${showAg ? L('សង្ខេបតាម Agent', 'Summary by agent') : L('សង្ខេបតាមប្រភេទធនាគារ', 'Summary by bank type')}</h3></div>
-      <div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th><th class="r">${t('all')}</th><th class="r">${stLabel('In Use')}</th><th class="r">${stLabel('Stopped')}</th><th class="r">${t('pending')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}${canCol('amtPay') ? html`<th class="r">${t('amtPay')}</th>` : ''}</tr></thead>
-      <tbody>${keys.map(k => html`<tr style="cursor:default"><td class="b">${k}</td><td class="r mono">${by[k].total}</td><td class="r mono">${by[k].inUse}</td><td class="r mono">${by[k].stopped}</td><td class="r mono">${by[k].waiting}</td>${canCol('shortFloat') ? html`<td class="r mono">${vnd(by[k].debt)}</td>` : ''}${canCol('amtPay') ? html`<td class="r mono">${vnd(by[k].paid)}</td>` : ''}</tr>`)}</tbody></table></div></div>` : ''}
-    ${can('viewDetailReport') && canCol('shortFloat') ? html`<div class="section-title"><h3>💸 ${L('របាយការណ៍បំណុល / ការសង', 'Debt / payback report')}</h3><span class="small muted">${debtRows.length}</span></div>
+    ${can('viewBanksReport') ? html`<div class="kpis rep-kpis">
+      ${tile('all', 'info', '🏦', banks.length, L('ចុចមើលបញ្ជី', 'tap to list'))}
+      ${tile('inUse', 'ok', '▶️', banks.filter(REP_STATUS.inUse).length, L('ធនាគារកំពុងប្រើ', 'banks in use'))}
+      ${tile('waiting', 'warn', '⏳', banks.filter(REP_STATUS.waiting).length, L('រង់ចាំ Approve / Start', 'awaiting approval / start'))}
+      ${tile('stopped', 'violet', '🛑', banks.filter(REP_STATUS.stopped).length, L('បានឈប់', 'stopped'))}
+      ${money ? tile('debt', 'bad', '💸', vnd(sumDebt), banks.filter(REP_STATUS.debt).length + L(' ធនាគារ', ' banks')) : ''}
+      ${sumOwe !== null ? tile('owed', 'gold', '⚠️', vnd(sumOwe), banks.filter(REP_STATUS.owed).length + L(' ធនាគារនៅជំពាក់', ' banks still owe')) : ''}</div>
+    <div class="card"><div class="card-h"><h3>🏦 ${showAg ? L('សង្ខេបតាម Agent', 'Summary by agent') : L('សង្ខេបតាមប្រភេទធនាគារ', 'Summary by bank type')}</h3><span class="xs muted">${L('ចុចលេខ = បញ្ជីធនាគារ', 'tap a number = list of banks')}</span></div>
+      <div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl rep-tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th><th class="r">${t('all')}</th><th class="r">${stLabel('In Use')}</th><th class="r">${stLabel('Stopped')}</th><th class="r">${t('pending')}</th>${money ? html`<th class="r">${t('shortFloat')}</th>` : ''}${canCol('amtPay') ? html`<th class="r">${t('amtPay')}</th>` : ''}</tr></thead>
+      <tbody>${keys.map(k => html`<tr class="rep-row" data-act="repList" data-s="all" data-g="${k}" tabindex="0"><td class="b">${k} <span class="rep-go">›</span></td><td class="r mono">${cnt(k, 'all', by[k].total)}</td><td class="r mono">${cnt(k, 'inUse', by[k].inUse)}</td><td class="r mono">${cnt(k, 'stopped', by[k].stopped)}</td><td class="r mono">${cnt(k, 'waiting', by[k].waiting)}</td>${money ? html`<td class="r mono">${by[k].debt ? html`<button type="button" class="rep-n" data-act="repList" data-s="debt" data-g="${k}">${vnd(by[k].debt)}</button>` : vnd(0)}</td>` : ''}${canCol('amtPay') ? html`<td class="r mono">${vnd(by[k].paid)}</td>` : ''}</tr>`)}</tbody></table></div></div>` : ''}
+    ${can('viewDetailReport') && money ? html`<div class="section-title"><h3>💸 ${L('របាយការណ៍បំណុល / ការសង', 'Debt / payback report')}</h3><span class="small muted">${debtRows.length} • ${L('ចុចជួរ = Flow', 'tap a row = flow')}</span></div>
       ${debtRows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th><th class="r">${t('shortFloat')}</th><th class="r">${t('amtPay')}</th><th class="r">${t('payCount')}</th><th>${t('firstPay')}</th></tr></thead>
-      <tbody>${debtRows.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td><td class="r mono" style="color:var(--ok)">${hv(b.amtPay, vnd)}</td><td class="r mono">${hv(b.payCount)}</td><td class="mono">${hv(b.firstPay)}</td></tr>`)}</tbody></table></div>` : emptyBox('✨')}` : ''}
+      <tbody>${debtRows.map(b => html`<tr data-act="bankQuick" data-rec="${b.recordId}" tabindex="0"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td><td class="r mono" style="color:var(--ok)">${hv(b.amtPay, vnd)}</td><td class="r mono">${hv(b.payCount)}</td><td class="mono">${hv(b.firstPay)}</td></tr>`)}</tbody></table></div>` : emptyBox('✨')}` : ''}
     ${!can('viewBanksReport') && !can('viewDetailReport') ? emptyBox('📊', L('ប្រើប៊ូតុងខាងលើដើម្បីទាញយក', 'Use the buttons above to download')) : ''}`);
 }
+// a list of the banks behind a number (popup) — tap one to see its flow
+ACTIONS.repList = (el, e) => {
+  if (e && e.target.closest('.rep-n') && e.target.closest('.rep-n') !== el) return;
+  const f = REP_STATUS[el.dataset.s] || REP_STATUS.all, g = el.dataset.g || '';
+  const list = repBanks().filter(b => f(b) && (!g || repGroupKey(b) === g));
+  const title = (g ? g + ' • ' : '') + L(REP_LABEL[el.dataset.s] ? REP_LABEL[el.dataset.s][0] : '', REP_LABEL[el.dataset.s] ? REP_LABEL[el.dataset.s][1] : '') + ' (' + list.length + ')';
+  openModal({ title: '📊 ' + title, size: 'lg', render(m) {
+    const draw = (q) => {
+      const rows = list.filter(b => matchQ(q, [b.recordId, b.bankNumber, b.bankName, b.bankType, b.agent || '', b.staffInUse || '']));
+      mount($('#rlBody', m.body), rows.length ? html`<div class="list">${rows.map(b => bankItem(b, true))}</div>` : emptyBox('🔍', L('រកមិនឃើញ', 'No match')));
+    };
+    mount(m.body, html`${list.length > 6 ? html`<div class="search" style="margin-bottom:10px"><span class="ic">🔍</span><input class="input" id="rlQ" type="search" placeholder="${t('search')}"></div>` : ''}<div id="rlBody"></div>`);
+    draw('');
+    const q = $('#rlQ', m.body); if (q) q.addEventListener('input', () => draw(q.value.trim()));
+    mount(m.foot, html`<button class="btn" data-close>✓ ${t('close')}</button>`);
+  } });
+};
+// one bank at a glance: flow + money + phone, without leaving the page
+function bankQuick(rec) {
+  const b = bankByRec(rec); if (!b) return toast(L('រកមិនឃើញធនាគារនេះ', 'Bank not found'), 'warn');
+  openModal({ title: '🏦 ' + b.bankType + ' • ' + b.bankNumber, size: 'lg', render(m) {
+    mount(m.body, html`${bankPill(b)}
+      <div class="flow-wrap">${bankFlow(b)}</div>
+      <div class="kv-sec"><div class="kv-t">📅 ${L('ការប្រើប្រាស់', 'Usage')}</div><div class="kv">${kvBox(t('startDate'), b.startDate)}${kvBox(t('stopDate'), b.stopDate)}${kvBox(t('count1M'), b.count1M, daysFmt)}${kvBox(t('totalUse'), b.totalUse, daysFmt)}${kvBox(t('staffInUse'), b.staffInUse)}${agentVisible() ? kvBox(t('agent'), b.agent) : ''}</div></div>
+      ${canCol('shortFloat') ? html`<div class="kv-sec"><div class="kv-t">💸 ${L('ប្រាក់ & Payback', 'Money & payback')}</div><div class="kv">${kvBox(t('shortFloat'), b.shortFloat, vnd)}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(t('payCount'), b.payCount)}${kvBox(t('firstPay'), b.firstPay)}</div></div>` : ''}
+      ${(b.payLogs || []).length ? html`<div class="kv-sec"><div class="kv-t">💰 ${t('paybacks')}</div><div class="timeline">${b.payLogs.map(p => html`<div class="tl ok"><div class="when">${p.payDate}</div><div>${vnd(p.payAmount)} • ${L('នៅសល់', 'remaining')} ${vnd(p.remainingDebt)}${p.approvedBy ? ' • ' + p.approvedBy : ''}</div></div>`)}</div></div>` : ''}
+      <div class="kv-sec"><div class="kv-t">📱 ${L('ទូរស័ព្ទ & Counter', 'Phone & counter')}</div><div class="kv">${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor}) • ${b.phoneId}`, true)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}${kvBox(t('dateReturn'), b.dateReturn)}</div></div>`);
+    mount(m.foot, html`<button class="btn ghost" data-act="rosterOpenBank" data-rec="${b.recordId}">📄 ${L('ទំព័រធនាគារពេញ', 'Full bank page')}</button><button class="btn" data-close>✓ ${t('close')}</button>`);
+  } });
+}
+ACTIONS.bankQuick = (el) => bankQuick(el.dataset.rec);
 ACTIONS.exportPaybacks = () => downloadSheet(`GO7_Paybacks_${todayYmd()}`, 'Paybacks', ['Log ID', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Pay Amount', 'Remaining Debt', 'Pay Date', 'Remark', 'Approved By'],
   S.data.payLogs.map(p => [p.logId, p.recordId, p.bankType, p.bankName, p.bankNumber, p.agent === null ? '🔒' : p.agent, p.payAmount, p.remainingDebt, p.payDate, p.payRemark, p.approvedBy]), 'EXPORT_PAYBACK_LOG');
 ACTIONS.exportCounter = () => downloadSheet(`GO7_Counter_${todayYmd()}`, 'Counter', ['Time', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Phone ID', 'Action', 'Model', 'Color', 'IMEI', 'Condition', 'Note', 'Handled By'],
@@ -2134,7 +2681,8 @@ window.addEventListener('resize', () => { clearTimeout(chResize); chResize = set
 const LV_IC = { action: '⚡', success: '✅', danger: '🚨', warning: '⚠️', info: 'ℹ️' };
 function isUnread(n) { return n.ms > (S.notif.lastReadMs || 0) && !(S.notif.readIds || {})[n.id]; }
 function notifRow(n) {
-  return html`<div class="nt lv-${n.level || 'info'} ${isUnread(n) ? 'unread' : ''}" data-act="openNotif" data-id="${n.id}" data-link="${n.link || (n.rec ? '#/bank/' + n.rec : '')}" tabindex="0">
+  const fresh = isUnread(n) || !!(S.ui.ntFresh && S.ui.ntFresh[n.id]);
+  return html`<div class="nt lv-${n.level || 'info'} ${fresh ? 'unread' : ''}" data-act="openNotif" data-id="${n.id}" data-link="${n.link || (n.rec ? '#/bank/' + n.rec : '')}" tabindex="0">
     <div class="ic">${LV_IC[n.level] || '🔔'}</div><div class="grow"><div class="t1 b small">${n.title}</div><div class="small muted">${n.body}</div><div class="xs muted mono" style="margin-top:2px"><span data-ago="${n.ms}">${timeAgo(n.ms)}</span> • ${n.time}</div></div></div>`;
 }
 // Web Push status + buttons (also used in Settings)
@@ -2150,27 +2698,37 @@ function pushCard(compact) {
   if (st === 'ios-install') return box('info', '📲', L('iPhone: ត្រូវដំឡើង App ជាមុន', 'iPhone: install the app first'), L('ចុច Share ⬆️ → Add to Home Screen → បើក App ពី Home Screen → បើក Push', 'Tap Share ⬆️ → Add to Home Screen → open it from the Home Screen → turn on push'));
   return box('muted', 'ℹ️', L('Browser នេះមិនគាំទ្រ Push', 'This browser does not support push'), L('App នៅតែបង្ហាញដំណឹង ពេលកំពុងបើក', 'The app still shows alerts while it is open'));
 }
-let ntReadTimer = null;
+// New notifications stay highlighted while you look at them; "✓ Mark all as read" clears them
+// at once, and leaving the page marks what you saw as read.
 function viewNotifications(el) {
   const items = S.notif.items || [];
-  const unread = items.filter(isUnread).length;
-  mount(el, html`<div class="page-head"><div><h1>🔔 ${t('notifications')}</h1><p>${S.notif.unread ? S.notif.unread + L(' មិនទាន់អាន', ' unread') : L('បានអានទាំងអស់ ✓', 'All caught up ✓')}</p></div>
-    <div class="actions">${S.notif.unread ? html`<button class="btn ghost" data-act="markAllRead">✓ ${t('markAllRead')}</button>` : ''}</div></div>
+  if (!S.ui.ntFresh) { S.ui.ntFresh = {}; S.ui.ntOpenAt = Date.now(); }
+  items.forEach(n => { if (isUnread(n)) S.ui.ntFresh[n.id] = true; });
+  const nNew = items.filter(n => S.ui.ntFresh[n.id]).length;
+  const any = nNew || S.notif.unread;
+  mount(el, html`<div class="page-head"><div><h1>🔔 ${t('notifications')}</h1><p id="ntSub">${nNew ? html`<b class="nt-newc">${nNew}</b>${L(' ថ្មី / មិនទាន់អាន', ' new / unread')}` : L('បានអានទាំងអស់ ✓', 'All caught up ✓')}</p></div>
+    <div class="actions"><button class="btn ${any ? '' : 'ghost'}" data-act="markAllRead" id="ntAllBtn" ${any ? '' : raw('disabled')}>✓ ${any ? t('markAllRead') : L('បានអានទាំងអស់', 'All read')}</button></div></div>
     ${pushCard(false)}
     <div class="card nt-list">${items.length ? items.map(notifRow) : emptyBox('🔕')}</div>`);
-  // opening the page = reading it: the badge clears by itself after a moment
-  clearTimeout(ntReadTimer);
-  if (S.notif.unread || unread) ntReadTimer = setTimeout(() => { if (route().name === 'notifications' && document.visibilityState === 'visible') markAllRead(true); }, 1500);
+}
+function ntLeave() {
+  const fresh = S.ui.ntFresh, stayed = Date.now() - (S.ui.ntOpenAt || 0);
+  S.ui.ntFresh = null;
+  if (fresh && stayed > 1200 && S.notif.unread) markAllRead(true);
 }
 function markAllRead(quiet) {
   const maxMs = (S.notif.items || []).reduce((m, n) => Math.max(m, n.ms || 0), 0);
-  S.notif.unread = 0; S.notif.lastReadMs = Math.max(Date.now(), maxMs); S.notif.readIds = {};
+  S.notif.unread = 0; S.notif.lastReadMs = Math.max(nowMs(), maxMs); S.notif.readIds = {};
   updateBadges();
-  $$('.nt.unread').forEach(x => x.classList.remove('unread'));
-  if (route().name === 'notifications') { const p = $('.page-head p'); if (p) p.textContent = L('បានអានទាំងអស់ ✓', 'All caught up ✓'); const b = $('[data-act="markAllRead"]'); if (b) b.remove(); }
+  if (route().name === 'notifications') {
+    S.ui.ntFresh = {};
+    $$('.nt.unread').forEach(x => x.classList.remove('unread'));
+    const p = $('#ntSub'); if (p) p.textContent = L('បានអានទាំងអស់ ✓', 'All caught up ✓');
+    const b = $('#ntAllBtn'); if (b) { b.disabled = true; b.classList.add('ghost'); b.textContent = '✓ ' + L('បានអានទាំងអស់', 'All read'); }
+  }
   return api('markNotificationsRead', {}, { bg: true }).catch(e => { if (!quiet) toast(e.message, 'bad'); });
 }
-ACTIONS.openNotif = (b) => { markOneRead(b.dataset.id); b.classList.remove('unread'); const l = b.dataset.link; if (l) go(l.charAt(0) === '#' ? l : '#/bank/' + l); };
+ACTIONS.openNotif = (b) => { markOneRead(b.dataset.id); if (S.ui.ntFresh) delete S.ui.ntFresh[b.dataset.id]; b.classList.remove('unread'); const l = b.dataset.link; if (l) go(l.charAt(0) === '#' ? l : '#/bank/' + l); };
 ACTIONS.enableNotif = () => enableDeviceNotifications();
 ACTIONS.markAllRead = () => markAllRead(false);
 
@@ -2227,12 +2785,12 @@ const LOG_IC = { approve: '✅', bank: '🏦', phone: '📱', export: '⬇️', 
 
 // ---- Log explorer: "My Logs" (mine) and "Audit Logs" (all users) share one UI ----
 //   KPIs • date range • search • category chips • day timeline or table • load older • Excel
-const MY_RANGES = [['1', ['ថ្ងៃនេះ', 'Today']], ['7', ['7 ថ្ងៃ', '7 days']], ['30', ['30 ថ្ងៃ', '30 days']], ['all', ['ទាំងអស់', 'All time']]];
+const MY_RANGES = PERIODS;   // Today (default) • Yesterday • This month • All
 const LOG_DANGER = /FAIL|LOCK|DENIED|SECURITY|INVALID|UNAUTHORIZED|BLOCKED/;
-function ymdAgo(days) { const d = new Date(nowMs() - days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function ymdAgo(days) { return pnhYmd(nowMs() - days * 86400000); }
 function logState(mode) {
   const k = mode === 'all' ? 'aud' : 'my';
-  if (!S.ui[k]) S.ui[k] = { mode, range: mode === 'all' ? '7' : '30', q: '', cat: 'all', user: '', view: 'timeline', logs: null, next: 0, key: '', users: null };
+  if (!S.ui[k]) S.ui[k] = { mode, range: 'today', q: '', cat: 'all', user: '', view: 'timeline', logs: null, next: 0, key: '', users: null };
   return S.ui[k];
 }
 function myLogState() { return logState('mine'); }
@@ -2270,7 +2828,7 @@ function loadLogs(mode, more, fromView) {
   const my = ++logSeq;
   const d = { scope: mode === 'all' ? 'all' : 'mine', q: st.q };
   if (mode === 'all') { if (st.user) d.user = st.user; if (!st.users) d.withUsers = true; }
-  if (st.range !== 'all') d.from = ymdAgo(Number(st.range) - 1);
+  if (st.range !== 'all') { const pr = periodRange(st.range); d.from = pr.from; d.to = pr.to; }
   if (more && st.next) d.before = st.next;
   api('logs', d, { bg: !!(st.logs && st.logs.length) }).then(r => {
     if (my !== logSeq || logKey(st) !== key) return;
@@ -2432,27 +2990,77 @@ function viewSettings(el) {
     ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div>
       <div class="banner info">🔐 ${L('Password ត្រូវមានយ៉ាងហោច 8 តួ មានអក្សរ និងលេខ ហើយមិនដាក់ឈ្មោះគណនី។ គណនីដែលមានស្លាក ⚠️ មាន Password ខ្សោយ ហើយនឹងត្រូវប្តូរ Password ពេល Login លើកក្រោយ។', 'Passwords need 8+ characters with letters and numbers, without the account name. Accounts marked ⚠️ have a weak password and must change it at their next sign-in.')}</div><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div>` : ''}
     ${admin && d.settings.rolePermissions ? html`<div class="section-title"><h3>🛡️ ${t('rolePerms')}</h3><button class="btn sm" data-act="saveRoles">💾 ${t('save')}</button></div>
-      <div class="banner warn">${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4) ដើម្បីកុំឱ្យជាន់គ្នា។', 'While the old system and v4 run side by side, edit permissions in one place only (v4) to avoid overwriting.')}</div>
-      <div class="banner info">✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។ កំណត់ដាច់ពីគ្នាបានតាម Role។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app. Set each one per role.')}</div>
+      <div class="banner info">👆 ${L('ជ្រើស Role ម្តងមួយ → បើក/បិទ សិទ្ធិនីមួយៗ → ចុច 💾 រក្សាទុក។ ការកែមិនទាន់រក្សាទុក មានសញ្ញា ● ហើយអាចចុច ↩️ មិនយក បាន។', 'Pick one role → switch each permission on/off → press 💾 Save. Unsaved changes are marked ● and can be undone with ↩️.')}
+        <details class="perm-more"><summary>${L('ព័ត៌មានបន្ថែម', 'More info')}</summary>✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app.')}<br>⚠️ ${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4)។', 'While the old system and v4 run side by side, edit permissions in one place only (v4).')}</details></div>
       <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>` : ''}`);
   if (admin) loadUsers();
 }
 
+// ---- Role permissions: one role at a time, grouped switches, sticky save bar ----
+const PERM_SECTIONS = [{ t: '👁️ ' + 'Visible columns', km: '👁️ ជួរឈរដែលអាចមើល', kind: 'cols', keys: Object.keys(PERM_COL_LABELS) }]
+  .concat(PERM_GROUPS.map(g => ({ t: g.t, km: g.t, kind: 'btns', keys: g.keys })));
+const PERM_TOTAL = PERM_SECTIONS.reduce((n, g) => n + g.keys.length, 0);
+function permClone(o) { return JSON.parse(JSON.stringify(o || {})); }
+function permVal(rp, role, kind, key) { return !!(((rp[role] || {})[kind] || {})[key]); }
+function permLabel(kind, key) { return kind === 'cols' ? PERM_COL_LABELS[key] : (PERM_BTN_LABELS[key] || key); }
+function permDiff(role) {   // [{kind,key,on}] changed but not saved
+  const out = [], d = S.ui.permDraft || {}, o = S.ui.permOrig || {};
+  PERM_SECTIONS.forEach(g => g.keys.forEach(k => { const a = permVal(d, role, g.kind, k); if (a !== permVal(o, role, g.kind, k)) out.push({ kind: g.kind, key: k, on: a }); }));
+  return out;
+}
+function permOnCount(role) { const d = S.ui.permDraft || {}; let n = 0; PERM_SECTIONS.forEach(g => g.keys.forEach(k => { if (permVal(d, role, g.kind, k)) n++; })); return n; }
+function permLocked(role) { return role === 'Manager' && !(S.profile || {}).isPrimaryAdmin; }
 function permMatrix(rp) {
-  // keep unsaved ticks when the page refreshes in the background
-  if (!S.ui.permDirty || !S.ui.permDraft) S.ui.permDraft = JSON.parse(JSON.stringify(rp));
-  rp = S.ui.permDraft;
-  const primary = (S.profile || {}).isPrimaryAdmin;
-  const cell = (role, kind, key) => {
-    const v = !!(((rp[role] || {})[kind] || {})[key]);
-    const dis = role === 'Manager' && !primary;
-    return html`<td><input type="checkbox" data-perm="${role}|${kind}|${key}" ${v ? raw('checked') : ''} ${dis ? raw('disabled') : ''} aria-label="${role} ${key}"></td>`;
-  };
-  return html`<div class="tbl-wrap" style="max-height:70dvh"><table class="tbl perm-tbl"><thead><tr><th>${L('សិទ្ធិ', 'Permission')}</th>${ROLES_CFG.map(r => html`<th>${r}</th>`)}</tr></thead><tbody>
-    <tr class="perm-grp"><td colspan="${ROLES_CFG.length + 1}">👁️ ${L('ជួរឈរដែលអាចមើល', 'Visible columns')}</td></tr>
-    ${Object.keys(PERM_COL_LABELS).map(k => html`<tr style="cursor:default"><td>${PERM_COL_LABELS[k]}</td>${ROLES_CFG.map(r => cell(r, 'cols', k))}</tr>`)}
-    ${PERM_GROUPS.map(g => html`<tr class="perm-grp"><td colspan="${ROLES_CFG.length + 1}">${g.t}</td></tr>${g.keys.map(k => html`<tr style="cursor:default"><td>${PERM_BTN_LABELS[k] || k}</td>${ROLES_CFG.map(r => cell(r, 'btns', k))}</tr>`)}`)}
-  </tbody></table></div>`;
+  // keep unsaved switches when the page refreshes in the background
+  if (!S.ui.permDirty || !S.ui.permDraft) { S.ui.permDraft = permClone(rp); S.ui.permOrig = permClone(rp); }
+  if (!S.ui.permOrig) S.ui.permOrig = permClone(rp);
+  const draft = S.ui.permDraft;
+  let role = S.ui.permRole;
+  if (ROLES_CFG.indexOf(role) < 0) role = S.ui.permRole = (S.profile || {}).isPrimaryAdmin ? 'Manager' : 'Executive';
+  const lock = permLocked(role);
+  const q = String(S.ui.permQ || '').toLowerCase();
+  return html`<div class="perm-ed" id="permEd">
+    <div class="perm-roles" role="tablist" aria-label="Role">${ROLES_CFG.map(r => html`<button type="button" role="tab" aria-selected="${r === role ? 'true' : 'false'}" class="pr-tab ${r === role ? 'on' : ''} ${permDiff(r).length ? 'dirty' : ''}" data-act="permRole" data-r="${r}"><span class="pr-n">${r}</span><span class="pr-c" data-pc="${r}">${permOnCount(r)}/${PERM_TOTAL}</span></button>`)}</div>
+    <div class="perm-tools"><div class="search grow"><span class="ic">🔍</span><input class="input" id="permQ" type="search" placeholder="${L('ស្វែងរកសិទ្ធិ… ឧ. Stop, Export, Telegram', 'Find a permission… e.g. Stop, Export, Telegram')}" value="${S.ui.permQ || ''}" autocomplete="off"></div>
+      <div class="perm-who">${L('កំពុងកែ', 'Editing')} <b>${role}</b>${lock ? html` <span class="badge st-Pending">🔒 ${L('មើលតែប៉ុណ្ណោះ', 'view only')}</span>` : ''}</div></div>
+    ${lock ? html`<div class="banner warn">🔒 ${L('មានតែ ADMIN ទេដែលកែសិទ្ធិ Manager បាន', 'Only ADMIN can change the Manager permissions')}</div>` : ''}
+    <div class="perm-groups">${PERM_SECTIONS.map((g, gi) => {
+      const keys = g.keys.filter(k => !q || permLabel(g.kind, k).toLowerCase().indexOf(q) >= 0 || k.toLowerCase().indexOf(q) >= 0);
+      if (!keys.length) return '';
+      const on = g.keys.filter(k => permVal(draft, role, g.kind, k)).length;
+      return html`<section class="pg" data-g="${gi}"><div class="pg-h"><h4>${gi === 0 ? L(g.km, g.t) : g.t}</h4><span class="pg-c" data-gc="${gi}">${on}/${g.keys.length}</span></div><div class="pg-b">
+        ${keys.map(k => { const v = permVal(draft, role, g.kind, k), chg = v !== permVal(S.ui.permOrig, role, g.kind, k);
+          return html`<label class="pr ${chg ? 'chg' : ''} ${v ? 'is-on' : ''}" data-row="${g.kind}|${k}"><span class="pr-l">${permLabel(g.kind, k)}</span><span class="pr-st">${chg ? '●' : ''}</span><span class="tsw"><input type="checkbox" data-perm="${role}|${g.kind}|${k}" ${v ? raw('checked') : ''} ${lock ? raw('disabled') : ''} aria-label="${role}: ${permLabel(g.kind, k)}"><i aria-hidden="true"></i></span></label>`; })}</div></section>`;
+    })}</div>
+    ${q && !PERM_SECTIONS.some(g => g.keys.some(k => permLabel(g.kind, k).toLowerCase().indexOf(q) >= 0 || k.toLowerCase().indexOf(q) >= 0)) ? emptyBox('🔍', L('រកមិនឃើញសិទ្ធិនេះ', 'No permission matches')) : ''}
+    <div class="perm-bar ${S.ui.permDirty ? '' : 'hidden'}" id="permBar"><span class="grow" id="permBarTxt">${permBarText()}</span><button type="button" class="btn ghost sm" data-act="permUndo">↩️ ${L('មិនយក', 'Undo')}</button><button type="button" class="btn sm" data-act="saveRoles">💾 ${t('save')}</button></div>
+  </div>`;
+}
+function permBarText() {
+  const parts = ROLES_CFG.map(r => [r, permDiff(r).length]).filter(x => x[1]);
+  const n = parts.reduce((a, x) => a + x[1], 0);
+  return n ? L('● មានការកែ ' + n + ' មិនទាន់រក្សាទុក — ', '● ' + n + ' unsaved change' + (n > 1 ? 's' : '') + ' — ') + parts.map(x => x[0] + ' (' + x[1] + ')').join(', ') : '';
+}
+function permRedraw(keepFocus) {
+  const box = $('#permBox'); if (!box || !S.data) return;
+  const y = window.scrollY;
+  mount(box, permMatrix(S.data.settings.rolePermissions));
+  window.scrollTo(0, y);
+  if (keepFocus) { const q = $('#permQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+}
+// update counts, ● marks and the save bar without redrawing (keeps the scroll and the finger in place)
+function permMeta() {
+  const role = S.ui.permRole, draft = S.ui.permDraft;
+  ROLES_CFG.forEach(r => { const tab = document.querySelector(`.pr-tab[data-r="${r}"]`); if (tab) tab.classList.toggle('dirty', permDiff(r).length > 0); const c = document.querySelector(`[data-pc="${r}"]`); if (c) c.textContent = permOnCount(r) + '/' + PERM_TOTAL; });
+  PERM_SECTIONS.forEach((g, gi) => { const c = document.querySelector(`[data-gc="${gi}"]`); if (c) c.textContent = g.keys.filter(k => permVal(draft, role, g.kind, k)).length + '/' + g.keys.length; });
+  $$('.perm-ed .pr').forEach(row => {
+    const [kind, key] = row.dataset.row.split('|');
+    const v = permVal(draft, role, kind, key), chg = v !== permVal(S.ui.permOrig, role, kind, key);
+    row.classList.toggle('chg', chg); row.classList.toggle('is-on', v); const st = $('.pr-st', row); if (st) st.textContent = chg ? '●' : '';
+  });
+  S.ui.permDirty = ROLES_CFG.some(r => permDiff(r).length > 0);
+  const bar = $('#permBar'); if (bar) bar.classList.toggle('hidden', !S.ui.permDirty);
+  const tx = $('#permBarTxt'); if (tx) tx.textContent = permBarText();
 }
 document.addEventListener('change', (e) => {
   const cb = e.target.closest && e.target.closest('[data-perm]');
@@ -2465,32 +3073,51 @@ document.addEventListener('change', (e) => {
   };
   set(key, cb.checked);
   S.ui.permDirty = true;
-  if (kind === 'btns' && cb.checked && LINKED_PAIRS[key]) LINKED_PAIRS[key].forEach(k => set(k, true));
+  if (kind === 'btns' && cb.checked && LINKED_PAIRS[key]) {
+    const also = LINKED_PAIRS[key].filter(k => !permVal(S.ui.permDraft, role, 'btns', k));
+    also.forEach(k => { set(k, true); const row = document.querySelector(`.pr[data-row="btns|${k}"]`); if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } });
+    if (also.length) toast(also.map(k => PERM_BTN_LABELS[k] || k).join(', '), '', '🔗 ' + L('បើកជាមួយដែរ (ត្រូវការគ្នា)', 'Also switched on (needed together)'));
+  }
+  permMeta();
 });
-ACTIONS.saveRoles = () => confirmPwd(t('rolePerms'), async (pwd) => {
-  const r = await api('saveSettings', { rolePermissions: S.ui.permDraft, actionPassword: pwd });
-  S.ui.permDirty = false;
-  toast(msg(r.message), 'ok'); await loadData(true);
+document.addEventListener('input', (e) => {
+  if (!e.target || e.target.id !== 'permQ') return;
+  clearTimeout(S.ui.permQT);
+  S.ui.permQT = setTimeout(() => { S.ui.permQ = e.target.value.trim(); permRedraw(true); }, 180);
 });
+ACTIONS.permRole = (b) => { S.ui.permRole = b.dataset.r; permRedraw(false); };
+ACTIONS.permUndo = () => { S.ui.permDraft = permClone(S.ui.permOrig); S.ui.permDirty = false; permRedraw(false); toast(L('បានត្រឡប់ទៅដូចមុនវិញ', 'Changes undone'), 'ok'); };
+ACTIONS.saveRoles = () => {
+  const ch = ROLES_CFG.map(r => [r, permDiff(r)]).filter(x => x[1].length);
+  if (!ch.length) return toast(L('មិនមានការកែទេ', 'Nothing has changed'), 'warn');
+  confirmPwd('🛡️ ' + t('rolePerms'), async (pwd) => {
+    const r = await api('saveSettings', { rolePermissions: S.ui.permDraft, actionPassword: pwd });
+    S.ui.permDirty = false; S.ui.permOrig = permClone(S.ui.permDraft);
+    return r;
+  }, { label: '💾 ' + t('save'), kind: 'ok', summary: html`<div class="cf-sum">${ch.map(([r, list]) => html`<div class="cf-role"><b>${r}</b> <span class="xs muted">(${list.length})</span>
+      <ul>${list.slice(0, 12).map(x => html`<li class="${x.on ? 'on' : 'off'}">${x.on ? '✅' : '⛔'} ${permLabel(x.kind, x.key)}</li>`)}${list.length > 12 ? html`<li class="muted">… +${list.length - 12}</li>` : ''}</ul></div>`)}</div>` });
+};
 ACTIONS.saveRate = () => {
   const rate = Number(val('setRate'));
-  confirmPwd(t('rate') + ': ' + rate.toLocaleString('en-US'), async (pwd) => {
-    const r = await api('saveSettings', { exchangeRate: rate, actionPassword: pwd });
-    toast(msg(r.message), 'ok'); await loadData(true);
-  });
+  confirmPwd(t('rate') + ': ' + rate.toLocaleString('en-US'), (pwd) => api('saveSettings', { exchangeRate: rate, actionPassword: pwd }));
 };
 ACTIONS.addAgent = () => {
   const name = val('newAgent'); if (!name) return;
-  confirmPwd(t('agents') + ': ' + name, async (pwd) => { const r = await api('addAgent', { agentName: name, actionPassword: pwd }); toast(msg(r.message), 'ok'); await loadData(true); });
+  confirmPwd(t('agents') + ': ' + name, (pwd) => api('addAgent', { agentName: name, actionPassword: pwd }));
 };
 
-// Simple "type your password to confirm" modal
+// "Type your password to confirm" popup (optionally with a summary of what will be saved).
+// fn(pwd) returns the API result → ✓ panel; opts.parent closes together on success.
 function confirmPwd(title, fn, opts) {
   const o = opts || {};
-  openModal({ title: title, render(m) {
-    mount(m.body, html`${o.note ? html`<div class="banner ${o.tone || 'info'}">${o.note}</div>` : ''}${actionPwdField()}`);
-    submitFoot(m, o.label || t('confirm'), o.kind || '', async () => { await fn($('#f_actionPwd', m.body).value); m.close(); });
-    setTimeout(() => $('#f_actionPwd', m.body).focus(), 50);
+  return openModal({ title: title, sticky: !!o.parent, closeAlso: o.parent ? [o.parent] : null, render(m) {
+    if (o.photos) m.photoStore = o.photos;
+    mount(m.body, html`${o.summary || ''}${o.note ? html`<div class="banner ${o.tone || 'info'}">${o.note}</div>` : ''}${actionPwdField()}`);
+    submitFoot(m, o.label || t('confirm'), o.kind || '', async () => {
+      const r = await fn($('#f_actionPwd', m.body).value, m);
+      if (r && typeof r === 'object' && 'ok' in r) afterWrite(m, r); else if (!m.doneLock) m.close();
+    });
+    setTimeout(() => { const i = $('#f_actionPwd', m.body); if (i) i.focus(); }, 60);
   } });
 }
 
@@ -2501,7 +3128,7 @@ ACTIONS.changePwd = () => openModal({ title: '🔑 ' + t('changePwd'), render(m)
     if ($('#cpNew', m.body).value !== $('#cpNew2', m.body).value) throw new Error(L('Password ថ្មី និងការបញ្ជាក់ មិនដូចគ្នា', 'The new passwords do not match'));
     const r = await api('changePassword', { oldPassword: $('#cpOld', m.body).value, newPassword: $('#cpNew', m.body).value, confirmPassword: $('#cpNew2', m.body).value });
     if (r.token) { S.token = r.token; LS.set('token', r.token); syncPushAuth(); }
-    m.close(); toast(msg(r.message), 'ok'); loadData(true);
+    doneMsg(m, r); loadData(true);
   });
 } });
 // "Account security" box on the profile card
@@ -2568,7 +3195,7 @@ ACTIONS.userEdit = (b) => {
         const pp = pwdProblem($('#uPass', m.body).value, name); if (pp) throw new Error(L('Password បណ្តោះអាសន្ន: ', 'Temporary password: ') + pp);
       }
       const r = await api('saveUser', { username: val('uName', m.body), staffName: val('uStaff', m.body), staffId: val('uId', m.body), role: val('uRole', m.body), password: u ? '' : $('#uPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
-      m.close(); toast(msg(r.message), 'ok'); loadUsers();
+      doneMsg(m, r); loadUsers();
     });
   } });
 };
@@ -2578,7 +3205,7 @@ ACTIONS.userReset = (b) => openModal({ title: '🔑 Reset • ' + b.dataset.u, r
   submitFoot(m, 'Reset', 'warn', async () => {
     const pp = pwdProblem($('#rsPass', m.body).value, b.dataset.u); if (pp) throw new Error(L('Password បណ្តោះអាសន្ន: ', 'Temporary password: ') + pp);
     const r = await api('resetPassword', { username: b.dataset.u, newPassword: $('#rsPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
-    m.close(); toast(msg(r.message), 'ok'); loadUsers();
+    doneMsg(m, r); loadUsers();
   });
 } });
 ACTIONS.userActive = (b) => {
@@ -2587,7 +3214,7 @@ ACTIONS.userActive = (b) => {
     mount(m.body, html`<div class="field"><label for="uaRemark">${t('remark')}</label><input class="input" id="uaRemark" placeholder="${on ? 'Reactivated' : 'Deactivated'}"></div>${actionPwdField()}`);
     submitFoot(m, on ? L('បើកគណនី', 'Activate') : L('បិទគណនី', 'Deactivate'), on ? 'ok' : 'bad', async () => {
       const r = await api('setActive', { username: b.dataset.u, active: on, remark: val('uaRemark', m.body), actionPassword: $('#f_actionPwd', m.body).value });
-      m.close(); toast(msg(r.message), 'ok'); loadUsers();
+      doneMsg(m, r); loadUsers();
     });
   } });
 };
@@ -2628,7 +3255,17 @@ function offsetOptions() {
   reusablePhones().forEach(p => o.push([p.phoneId, `🔄 Offset [${p.phoneId}] ${p.model} (${p.color}) ${p.stockStatus === 'Returned to Agent' ? '📤' : '🔵'}${p.owner ? ' ' + p.owner : ''}`]));
   return o;
 }
-async function afterWrite(m, r) { m.close(); toast(msg(r.message), 'ok'); await loadData(true); pollNow(); }
+function afterWrite(m, r) { doneMsg(m, r); loadData(true); pollNow(); }
+// what is about to be saved, shown above the password (Add bank / Add phone)
+function confirmSummary(rows, photos) {
+  const ph = Object.keys(photos || {}).filter(k => photos[k]);
+  return html`<div class="cf-sum">${rows.filter(r => r && r[1] !== '' && r[1] !== undefined && r[1] !== null).map(r => html`<div class="cf-r"><span class="k">${r[0]}</span><span class="v ${r[2] ? 'mono' : ''}">${r[1]}</span></div>`)}
+    ${ph.length ? html`<div class="cf-ph">${ph.map(k => html`<img alt="" decoding="async" src="${photos[k]}">`)}</div>` : ''}</div>`;
+}
+function requireFields(root, list) {
+  const miss = list.filter(x => !val(x[0], root));
+  if (miss.length) { const f = $('#' + miss[0][0], root); if (f) f.focus(); throw new Error(L('សូមបំពេញ៖ ', 'Please fill in: ') + miss.map(x => x[1]).join(', ')); }
+}
 function needPhotos(store, keys) {
   const miss = keys.filter(k => !store[k]);
   if (miss.length) throw new Error(L('សូមថតរូបឱ្យគ្រប់ (' + miss.length + ' រូបនៅខ្វះ)', 'Please add all photos (' + miss.length + ' missing)'));
@@ -2660,7 +3297,7 @@ ACTIONS.addBank = () => {
       <div id="abS1"><div class="grid3">${inp('abType', t('bankType'), { req: true, upper: true, ph: 'MTB, SEAB, VCB…', list: 'bankTypesDl' })}${inp('abName', t('bankName'), { req: true, upper: true })}${inp('abNum', t('bankNumber'), { req: true, mono: true, mode: 'numeric', ph: '0-9' })}</div>
         <datalist id="bankTypesDl">${Array.from(new Set(S.data.banks.map(b => b.bankType))).sort().map(x => html`<option value="${x}"></option>`)}</datalist>
         <div id="abDup" class="hidden"></div>
-        <div class="grid2">${inp('abStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'SOKHA…' })}${sel('abBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill (Default)'], ['Small Bill', '🪙 Small Bill']], 'Big Bill')}</div>${staffDatalist()}</div>
+        <div class="grid2">${inp('abStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...' })}${sel('abBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill (Default)'], ['Small Bill', '🪙 Small Bill']], 'Big Bill')}</div>${staffDatalist()}</div>
       <div id="abS2" class="hidden">
         ${sel('abSpare', '📱 ' + L('ជ្រើសទូរស័ព្ទ', 'Choose phone'), [['NEW', '➕ ' + t('newPhone')]].concat(spare.map(p => [p.phoneId, phoneOptLabel(p)])), 'NEW')}
         <div id="abOffBox">${sel('abOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
@@ -2668,7 +3305,7 @@ ACTIONS.addBank = () => {
         <div id="abImeiBar" class="hidden"></div>
         <div class="lbl" style="margin-bottom:8px">📷 ${t('photos')} <span id="abPhNote" class="xs muted"></span></div>
         <div class="photo-in">${photoSlot('phonePhoto', 'photoPhone', true)}${photoSlot('imeiPhoto', 'photoImei', true)}</div>
-        <div style="height:14px"></div>${actionPwdField()}</div>`);
+        <div class="hint" style="margin-top:12px">🔐 ${L('ចុច "បញ្ចូលធនាគារថ្មី" → ផ្ទាំងវាយ Password បញ្ជាក់នឹងលោតឡើង', 'Press "Add new bank" → a password box pops up to confirm')}</div></div>`);
     upperOnInput(m.body); digitsOnly($('#abNum', m.body)); bindPhotoSlots(m.body, ph);
     imeiWatch(m.body, 'abImei', 'abModel', 'abColor', 'abImeiBar');
     $('#abNum', m.body).addEventListener('input', () => {
@@ -2696,19 +3333,25 @@ ACTIONS.addBank = () => {
         st.step = 2; $('#abS1', m.body).classList.add('hidden'); $('#abS2', m.body).classList.remove('hidden'); $('#ab2', m.body).classList.add('on'); wire();
       });
       if (bk) bk.addEventListener('click', () => { st.step = 1; $('#abS2', m.body).classList.add('hidden'); $('#abS1', m.body).classList.remove('hidden'); $('#ab2', m.body).classList.remove('on'); wire(); });
-      if (gb) gb.addEventListener('click', async () => {
-        busy(gb, true);
+      if (gb) gb.addEventListener('click', () => {
+        clearFormErr(m);
+        const spareId = val('abSpare', m.body);
         try {
-          const spareId = val('abSpare', m.body);
-          if (spareId === 'NEW') needPhotos(ph, ['phonePhoto', 'imeiPhoto']);
-          const r = await api('addBank', {
-            bankType: val('abType', m.body), bankName: val('abName', m.body), bankNumber: val('abNum', m.body), staffInUse: val('abStaff', m.body), billType: val('abBill', m.body),
-            sparePhoneId: spareId, offsetPhoneId: spareId === 'NEW' ? val('abOffset', m.body) : 'NONE',
-            phoneModel: val('abModel', m.body), phoneColor: val('abColor', m.body), phoneImei: val('abImei', m.body),
-            phonePhoto: ph.phonePhoto || '', imeiPhoto: ph.imeiPhoto || '', actionPassword: pwdOf(m)
-          });
-          await afterWrite(m, r);
-        } catch (e) { toast(e.message, 'bad'); } finally { if (gb.isConnected) busy(gb, false); }
+          if (spareId === 'NEW') { requireFields(m.body, [['abModel', t('model')], ['abColor', t('color')], ['abImei', t('imei')]]); needPhotos(ph, ['phonePhoto', 'imeiPhoto']); }
+        } catch (e) { return showFormErr(m, e.message); }
+        const data = {
+          bankType: val('abType', m.body), bankName: val('abName', m.body), bankNumber: val('abNum', m.body), staffInUse: val('abStaff', m.body), billType: val('abBill', m.body),
+          sparePhoneId: spareId, offsetPhoneId: spareId === 'NEW' ? val('abOffset', m.body) : 'NONE',
+          phoneModel: val('abModel', m.body), phoneColor: val('abColor', m.body), phoneImei: val('abImei', m.body),
+          phonePhoto: ph.phonePhoto || '', imeiPhoto: ph.imeiPhoto || ''
+        };
+        const sp = phoneById(spareId);
+        confirmPwd('🔐 ' + L('បញ្ជាក់ការបញ្ចូលធនាគារ', 'Confirm the new bank'), (pwd) => api('addBank', Object.assign({}, data, { actionPassword: pwd })), {
+          parent: m, photos: ph, label: '➕ ' + t('addBank'), kind: 'ok',
+          summary: confirmSummary([['🏦 ' + t('bankType'), data.bankType.toUpperCase()], [t('bankName'), data.bankName.toUpperCase()], [t('bankNumber'), data.bankNumber, true],
+            ['👤 ' + t('staffInUse'), data.staffInUse ? data.staffInUse.toUpperCase() : '—'], ['💵 ' + t('billType'), data.billType],
+            ['📱 ' + t('phone'), sp ? `[${sp.phoneId}] ${sp.model} (${sp.color})` : `${data.phoneModel.toUpperCase()} (${data.phoneColor.toUpperCase()})`], [t('imei'), sp ? (sp.imei || '') : data.phoneImei, true]], ph)
+        });
       });
     };
     wire();
@@ -2777,7 +3420,7 @@ ACTIONS.reuse = (el) => {
       <div id="rsImeiBar" class="hidden"></div><div class="photo-in" style="margin-bottom:14px">${photoSlot('phonePhoto', 'photoPhone', true)}${photoSlot('imeiPhoto', 'photoImei', true)}</div></div>
     <div class="grid2">${agentVisible() ? sel('rsAgent', '🕵️ ' + L('Agent ថ្មី (ស្នើ)', 'New agent (suggested)'), [['Pending (Reuse)', L('-- ជ្រើសពេល Approve --', '-- choose at approval --')]].concat(agents.map(a => [a, a])), 'Pending (Reuse)') : ''}
       ${sel('rsOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
-    <div class="grid2">${inp('rsStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}${sel('rsBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}`,
+    <div class="grid2">${inp('rsStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}${sel('rsBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}`,
   '🔄 ' + L('ស្នើ Reuse', 'Request reuse'), '', (b, m, store) => {
     const mode = m.body.dataset.mode || 'SAME_PHONE';
     if (mode === 'SPARE_FROM_AGENT' && !val('rsSpareId', m.body)) throw new Error(L('សូមជ្រើសទូរស័ព្ទពីស្តុក', 'Please choose a stock phone'));
@@ -2844,7 +3487,7 @@ ACTIONS.editStop = (el) => bankModal(el.dataset.rec, '✏️ ' + t('editStop'), 
   ${inp('etDate', t('stopDate'), { req: true, type: 'date', value: b.stopDate && b.stopDate !== '-' ? String(b.stopDate).slice(0, 10) : '', max: todayYmd(), hint: L('បច្ចុប្បន្ន៖ ', 'Current: ') + (b.stopDate || '-') })}`,
   t('save'), '', (b, m) => api('editStopDate', { recordId: b.recordId, newStopDate: val('etDate', m.body), actionPassword: pwdOf(m) }));
 ACTIONS.editStaffBill = (el) => {
-  bankModal(el.dataset.rec, '✏️ ' + t('editStaffBill'), (b) => html`<div class="grid2">${inp('ebStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}
+  bankModal(el.dataset.rec, '✏️ ' + t('editStaffBill'), (b) => html`<div class="grid2">${inp('ebStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}
     ${sel('ebBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}
     ${inp('ebDate', '📅 ' + L('ថ្ងៃមានប្រសិទ្ធភាព (ប្តូរ Bill)', 'Effective date (bill switch)'), { type: 'date', value: todayYmd(), max: todayYmd(), hint: L('ទុកថ្ងៃនេះ បើប្តូរចាប់ពីថ្ងៃនេះ', 'Leave as today if the switch starts today') })}
     ${can('resetBillHistory') ? html`<label class="check" style="margin-bottom:14px"><input type="checkbox" id="ebReset"> 🔄 ${L('លុបប្រវត្តិប្តូរ Bill ចាស់ (Reset timeline)', 'Reset the old bill switch history')}</label>` : ''}
@@ -2866,13 +3509,26 @@ ACTIONS.addPhone = () => {
       <div id="apDmgBox" class="hidden">${inp('apDmg', '⚠️ ' + t('damageDetail'), { req: true })}</div>
       ${sel('apOffset', '🔄 ' + t('offset'), offsetOptions().filter(o => o[0].indexOf('AUTO_OFFSET|') !== 0), 'NONE')}
       ${inp('apRemark', '📝 ' + t('remark'), {})}
-      <div class="photo-in" style="margin-bottom:14px">${photoSlot('phonePhoto', 'photoPhone', false)}${photoSlot('imeiPhoto', 'photoImei', false)}</div>${actionPwdField()}`);
+      <div class="photo-in" style="margin-bottom:6px">${photoSlot('phonePhoto', 'photoPhone', false)}${photoSlot('imeiPhoto', 'photoImei', false)}</div>`);
     upperOnInput(m.body); bindPhotoSlots(m.body, store); imeiWatch(m.body, 'apImei', 'apModel', 'apColor', 'apImeiBar');
     $('#apCond', m.body).addEventListener('change', (e) => $('#apDmgBox', m.body).classList.toggle('hidden', e.target.value !== 'Damaged'));
-    submitFoot(m, '➕ ' + t('save'), '', async () => afterWrite(m, await api('addPhone', {
-      sourceAgent: agents.length ? val('apAgent', m.body) : '', condition: val('apCond', m.body), phoneModel: val('apModel', m.body), phoneColor: val('apColor', m.body), phoneImei: val('apImei', m.body),
-      damageDetail: val('apDmg', m.body), offsetPhoneId: val('apOffset', m.body), remark: val('apRemark', m.body), phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', actionPassword: pwdOf(m)
-    })));
+    mount(m.foot, html`<button class="btn ghost" data-close>${t('cancel')}</button><button class="btn" id="apGo">➕ ${t('save')}</button>`);
+    $('#apGo', m.foot).addEventListener('click', () => {
+      clearFormErr(m);
+      try {
+        requireFields(m.body, [['apModel', t('model')], ['apColor', t('color')], ['apImei', t('imei')]].concat(val('apCond', m.body) === 'Damaged' ? [['apDmg', t('damageDetail')]] : []));
+      } catch (e) { return showFormErr(m, e.message); }
+      const data = {
+        sourceAgent: agents.length ? val('apAgent', m.body) : '', condition: val('apCond', m.body), phoneModel: val('apModel', m.body), phoneColor: val('apColor', m.body), phoneImei: val('apImei', m.body),
+        damageDetail: val('apDmg', m.body), offsetPhoneId: val('apOffset', m.body), remark: val('apRemark', m.body), phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || ''
+      };
+      const condSel = $('#apCond', m.body);
+      confirmPwd('🔐 ' + L('បញ្ជាក់ការបញ្ចូលទូរស័ព្ទ', 'Confirm the new phone'), (pwd) => api('addPhone', Object.assign({}, data, { actionPassword: pwd })), {
+        parent: m, photos: store, label: '➕ ' + t('save'), kind: 'ok',
+        summary: confirmSummary([['📱 ' + t('model'), data.phoneModel.toUpperCase() + ' (' + data.phoneColor.toUpperCase() + ')'], [t('imei'), data.phoneImei, true],
+          ['🕵️ ' + t('owner'), data.sourceAgent], ['📍 ' + t('stockStatus'), condSel.options[condSel.selectedIndex].text], ['⚠️ ' + t('damageDetail'), data.condition === 'Damaged' ? data.damageDetail : ''], ['📝 ' + t('remark'), data.remark]], store)
+      });
+    });
   } });
 };
 const PHONE_MODES = {
@@ -2924,7 +3580,7 @@ ACTIONS.resetApi = () => {
 ACTIONS.logout = async () => {
   if (LS.get('pushOn', false)) { try { await disablePush(); } catch (e) {} }
   try { if (S.token) await api('logout', {}, { silentAuth: true }); } catch (e) {}
-  S.token = ''; LS.del('token'); S.data = null; S.dataSig = ''; S.photoCache = {}; S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {}, readIds: {} }; LS.del('ntLast');
+  S.token = ''; LS.del('token'); S.data = null; S.dataSig = ''; phClear(); S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {}, readIds: {} }; LS.del('ntLast');
   resetUiCaches();
   clearSnap(); idbDel('auth');
   stopPolling(); closeAllModals(); location.hash = ''; render();
@@ -2942,13 +3598,13 @@ ACTIONS.copyPwd = async (b) => {
   try { await navigator.clipboard.writeText(i.value); toast(L('បានចម្លង — សូមផ្ញើឱ្យម្ចាស់គណនីដោយផ្ទាល់', 'Copied — give it to the account owner privately'), 'ok'); }
   catch (e) { i.type = 'text'; i.select(); toast(L('សូមចម្លងដោយដៃ', 'Please copy it manually'), 'warn'); }
 };
-ACTIONS.refresh = async (b) => { b.classList.add('spin'); await Promise.all([loadData(false), pollTick()]); b.classList.remove('spin'); toast(t('synced'), 'ok'); };
+ACTIONS.refresh = async (b) => { if (b.classList.contains('spin')) return; b.classList.add('spin'); await Promise.all([loadData(false), pollTick()]); b.classList.remove('spin'); toast(t('synced'), 'ok'); };
 ACTIONS.enablePush = () => enablePush();
 ACTIONS.disablePush = () => disablePush();
 ACTIONS.testPush = async (b) => { busy(b, true); try { const r = await api('pushTest', {}); toast(msg(r.message), 'ok'); } finally { busy(b, false); } };
 ACTIONS.moreMenu = () => moreMenu();
 ACTIONS.closeMore = () => closeMore();
-ACTIONS.viewPhoto = (b) => viewPhoto(b.dataset.url, b.dataset.cap);
+ACTIONS.viewPhoto = (b) => viewPhoto(b.dataset.url, b.dataset.cap, b);
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act],[data-go]');
@@ -2966,8 +3622,9 @@ document.addEventListener('click', (e) => {
 // keyboard access for non-button rows (e.g. table rows)
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const el = e.target.closest && e.target.closest('tr[data-go]');
-  if (el) go(el.getAttribute('data-go'));
+  const el = e.target.closest && e.target.closest('tr[data-go], tr[data-act], .nt[data-act]');
+  if (!el || e.target.closest('input, button, select, textarea')) return;
+  if (el.hasAttribute('data-act')) el.click(); else go(el.getAttribute('data-go'));
 });
 
 // ---- boot ----
