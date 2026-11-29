@@ -1,9 +1,13 @@
 /* GO/7 Bank v4 — service worker
  * - Caches the app shell only (never API responses: they are private data)
+ * - Web Push: the server sends an empty wake-up push; this worker then fetches
+ *   the user's own notifications with the saved session and shows them
  * - Shows notifications and opens the right screen on click
  */
-const VERSION = 'go7-v4-4.0.0';
-const SHELL = ['./', './index.html', './app.css?v=4.0.0', './app.js?v=4.0.0', './config.js?v=4.0.0', './manifest.json',
+const V = '4.1.0';
+const VERSION = 'go7-v4-' + V;
+const ICON = './icons/icon-192.png';
+const SHELL = ['./', './index.html', './app.css?v=' + V, './app.js?v=' + V, './config.js?v=' + V, './manifest.json',
   './icons/logo.svg', './icons/favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -33,9 +37,71 @@ self.addEventListener('message', (e) => {
   if (d.type === 'notify') {
     self.registration.showNotification(d.title || 'GO/7 Bank', {
       body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag,
-      icon: './icons/icon-192.png', badge: './icons/icon-192.png', data: { link: d.link || '' }
+      icon: ICON, badge: ICON, data: { link: d.link || '' }
     });
   }
+});
+
+// ---- tiny IndexedDB (same database / store as the page) ----
+function kv(mode, fn) {
+  return new Promise((resolve) => {
+    let rq;
+    try { rq = indexedDB.open('go7v4', 1); } catch (e) { return resolve(null); }
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onerror = () => resolve(null);
+    rq.onsuccess = () => {
+      const db = rq.result;
+      try {
+        const tx = db.transaction('kv', mode); const r = fn(tx.objectStore('kv'));
+        tx.oncomplete = () => { db.close(); resolve(r ? r.result : null); };
+        tx.onerror = () => { db.close(); resolve(null); };
+      } catch (e) { db.close(); resolve(null); }
+    };
+  });
+}
+const kvGet = (k) => kv('readonly', (s) => s.get(k));
+const kvSet = (k, v) => kv('readwrite', (s) => s.put(v, k));
+
+async function fetchMyNotifications(auth, sinceMs) {
+  const res = await fetch(auth.api, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'notifications', token: auth.token, data: { sinceMs: sinceMs }, meta: { ua: 'push-sw', v: V } })
+  });
+  const j = await res.json();
+  return j && j.ok ? j : null;
+}
+
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    wins.forEach((c) => c.postMessage({ type: 'poll' }));          // open app refreshes at once
+    const ua = (self.navigator && self.navigator.userAgent) || '';
+    const silentOk = /Chrome|Edg\//.test(ua) && !/iPhone|iPad|Firefox/.test(ua);
+    if (silentOk && wins.some((c) => c.visibilityState === 'visible' && c.focused)) return; // user is looking at the app
+    const auth = await kvGet('auth');
+    const en = auth && auth.lang === 'en';
+    let shown = 0;
+    if (auth && auth.api && auth.token) {
+      try {
+        const last = (await kvGet('pushLastMs')) || (Date.now() - 15 * 60000);
+        const r = await fetchMyNotifications(auth, last);
+        const items = ((r && r.items) || []).filter((n) => n.ms > last).sort((a, b) => a.ms - b.ms).slice(-3);
+        for (const n of items) {
+          await self.registration.showNotification(n.title || 'GO/7 Bank', {
+            body: n.body || '', tag: n.id, renotify: true, icon: ICON, badge: ICON, timestamp: n.ms,
+            data: { link: n.link || (n.rec ? '#/bank/' + n.rec : '#/notifications') }
+          });
+          shown++;
+        }
+        if (items.length) await kvSet('pushLastMs', items[items.length - 1].ms);
+      } catch (err) { /* network / expired session → generic notice below */ }
+    }
+    if (!shown) {
+      await self.registration.showNotification('GO/7 Bank', {
+        body: en ? 'New update — tap to open' : 'មានដំណឹងថ្មី — ចុចដើម្បីមើល', tag: 'go7-update', icon: ICON, badge: ICON, data: { link: '#/notifications' }
+      });
+    }
+  })());
 });
 
 self.addEventListener('notificationclick', (e) => {

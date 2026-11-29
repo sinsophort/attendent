@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.0.0';
+const APP_VERSION = '4.1.0';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('go7v4.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('go7v4.' + k, JSON.stringify(v)); } catch (e) {} },
@@ -52,7 +52,8 @@ const T = {
   loginHint: ['ប្រើគណនីដដែលនឹងប្រព័ន្ធចាស់', 'Use the same account as the old system'],
   search: ['ស្វែងរក ធនាគារ ឈ្មោះ លេខ IMEI…', 'Search bank, name, number, IMEI…'],
   all: ['ទាំងអស់', 'All'], save: ['រក្សាទុក', 'Save'], cancel: ['បោះបង់', 'Cancel'], close: ['បិទ', 'Close'], next: ['បន្ទាប់', 'Next'], back: ['ថយក្រោយ', 'Back'],
-  confirm: ['បញ្ជាក់', 'Confirm'], refresh: ['ផ្ទុកឡើងវិញ', 'Refresh'], export: ['ទាញយក CSV', 'Export CSV'], loading: ['កំពុងផ្ទុក…', 'Loading…'],
+  confirm: ['បញ្ជាក់', 'Confirm'], refresh: ['ផ្ទុកឡើងវិញ', 'Refresh'], export: ['ទាញយក Excel', 'Export Excel'], loading: ['កំពុងផ្ទុក…', 'Loading…'],
+  updating: ['កំពុងធ្វើបច្ចុប្បន្នភាព…', 'Updating…'], pushTitle: ['ការជូនដំណឹង Push', 'Push notifications'],
   actionPwd: ['Password បញ្ជាក់សកម្មភាព', 'Confirm with your password'], actionPwdHint: ['វាយ Password គណនីរបស់អ្នក ដើម្បីបញ្ជាក់', 'Type your account password to confirm'],
   addBank: ['បញ្ចូលធនាគារថ្មី', 'Add new bank'], startUse: ['Start Use', 'Start Use'], stopUse: ['Stop Use', 'Stop Use'], reuse: ['Reuse', 'Reuse'],
   payback: ['Agent Payback', 'Agent Payback'], counterRec: ['Counter ទទួល', 'Counter receive'], counterRet: ['ប្រគល់ឱ្យ Agent', 'Return to Agent'],
@@ -133,11 +134,16 @@ const S = {
   loading: false,
   lastSync: 0,
   online: navigator.onLine,
-  notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {} },
-  ui: { bankFilter: 'all', bankQuery: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '' },
+  notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {}, readIds: {} },
+  ui: { bankFilter: 'all', bankQuery: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null },
   photoCache: {}
 };
-function can(btn) { return !!(S.data && S.data.perms && S.data.perms.btns[btn]); }
+function can(btn) {
+  const b = S.data && S.data.perms && S.data.perms.btns;
+  if (!b) return false;
+  if (btn === 'tgApprove' && !('tgApprove' in b)) return !!b.inAppTgApprove; // server not updated yet (v4.0)
+  return !!b[btn];
+}
 function canAny(list) { return list.some(can); }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
 
@@ -150,6 +156,7 @@ async function api(action, data, opts) {
   if (!S.api) throw new ApiError({ code: 'NO_API', message: { km: 'មិនទាន់កំណត់ Link Server', en: 'Server link not set' } });
   const body = JSON.stringify({ action, token: S.token, data: data || {}, meta: { ua: navigator.userAgent.slice(0, 160), v: APP_VERSION } });
   let res;
+  if (!o.bg) netBusy(1);
   try {
     const r = await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow', credentials: 'omit', cache: 'no-store' });
     const txt = await r.text();
@@ -157,7 +164,7 @@ async function api(action, data, opts) {
   } catch (e) {
     if (e instanceof ApiError) throw e;
     throw new ApiError({ code: 'NETWORK', message: { km: 'មិនអាចភ្ជាប់ទៅ Server បាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot reach the server, check your connection' } });
-  }
+  } finally { if (!o.bg) netBusy(-1); }
   if (!res.ok) {
     if ((res.code === 'AUTH') && !o.silentAuth) { onSessionLost(msg(res.message)); }
     if (res.code === 'MUST_CHANGE_PASSWORD') { S.profile = Object.assign({}, S.profile, { mustChange: true }); render(); }
@@ -165,8 +172,16 @@ async function api(action, data, opts) {
   }
   return res;
 }
+// Thin progress bar at the top while a request is running
+let NET_N = 0;
+function netBusy(d) {
+  NET_N = Math.max(0, NET_N + d);
+  document.documentElement.classList.toggle('net-busy', NET_N > 0);
+}
 function onSessionLost(text) {
-  S.token = ''; LS.del('token'); S.data = null;
+  S.token = ''; LS.del('token'); S.data = null; clearSnap(); idbDel('auth');
+  // drop cached pages of the old session (another person may sign in next)
+  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, apPick: {}, permDirty: false, permDraft: null });
   stopPolling();
   closeAllModals();
   render();
@@ -249,6 +264,59 @@ function bankPill(b) {
   return html`<div class="bank-pill"><div class="item-logo" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(b.bankType)}">${String(b.bankType).slice(0, 4)}</div>
     <div class="grow"><div class="b">${b.bankName}</div><div class="small muted mono">${b.bankNumber} • ${b.recordId}</div></div>${stBadge(b.status)}</div>`;
 }
+
+// ---------------------------------------------------------------------------
+// Skeletons (loading placeholders that look like the real content)
+// ---------------------------------------------------------------------------
+function skelLines(n) { return Array.from({ length: n }, (_, i) => html`<span class="sk-line" style="width:${[72, 46, 58, 34][i % 4]}%"></span>`); }
+function skelList(n) {
+  return html`<div class="sk-wrap" aria-busy="true" aria-label="${t('loading')}">${Array.from({ length: n || 4 }, () => html`<div class="sk-card"><span class="sk-av"></span><div class="sk-body">${skelLines(3)}</div><span class="sk-pill"></span></div>`)}</div>`;
+}
+function skelTable(rows) {
+  return html`<div class="sk-wrap sk-table" aria-busy="true" aria-label="${t('loading')}"><div class="sk-row head">${Array.from({ length: 6 }, () => html`<span class="sk-line"></span>`)}</div>${Array.from({ length: rows || 8 }, () => html`<div class="sk-row">${Array.from({ length: 6 }, (_, i) => html`<span class="sk-line" style="width:${[80, 60, 70, 50, 65, 40][i]}%"></span>`)}</div>`)}</div>`;
+}
+function updatingTag() { return html`<span class="updating"><span class="dot"></span>${t('updating')}</span>`; }
+
+// ---------------------------------------------------------------------------
+// Local snapshot (instant start) — cleared on logout / session loss
+// ---------------------------------------------------------------------------
+function saveSnap() {
+  if (!S.data || !S.profile) return;
+  try { localStorage.setItem('go7v4.snap', JSON.stringify({ u: S.profile.username, v: APP_VERSION, at: Date.now(), d: S.data })); } catch (e) { clearSnap(); }
+}
+function loadSnap() {
+  try {
+    const o = JSON.parse(localStorage.getItem('go7v4.snap') || 'null');
+    if (!o || o.v !== APP_VERSION || !S.profile || o.u !== S.profile.username) return null;
+    if (Date.now() - o.at > 3 * 86400000) return null;
+    return o;
+  } catch (e) { return null; }
+}
+function clearSnap() { try { localStorage.removeItem('go7v4.snap'); } catch (e) {} }
+
+// ---------------------------------------------------------------------------
+// Tiny IndexedDB key/value (shared with the service worker for Web Push)
+// ---------------------------------------------------------------------------
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('no idb'));
+    const rq = indexedDB.open('go7v4', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => resolve(rq.result);
+    rq.onerror = () => reject(rq.error);
+  });
+}
+function idbDo(mode, fn) {
+  return idbOpen().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', mode); const st = tx.objectStore('kv');
+    const rq = fn(st);
+    tx.oncomplete = () => { db.close(); resolve(rq && rq.result); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  })).catch(() => null);
+}
+function idbGet(k) { return idbDo('readonly', st => st.get(k)); }
+function idbSet(k, v) { return idbDo('readwrite', st => st.put(v, k)); }
+function idbDel(k) { return idbDo('readwrite', st => st.delete(k)); }
 
 // ---------------------------------------------------------------------------
 // Photos: compress before upload, lazy-load private Drive photos through API
@@ -337,74 +405,191 @@ function bindPhotoSlots(root, store) {
 
 // ---------------------------------------------------------------------------
 // Data loading & polling
+//   • bootstrap is re-rendered only when the data really changed (no flicker)
+//   • poll every 15 s while visible (60 s in background), plus right after
+//     your own actions, when the app comes back to the foreground, and when a
+//     Web Push arrives
 // ---------------------------------------------------------------------------
-async function loadData(quiet) {
-  if (!S.token) return;
-  if (S.loading) return;
-  S.loading = true;
-  try {
-    const r = await api('bootstrap', {});
-    S.data = r;
-    S.profile = r.profile; LS.set('profile', r.profile);
-    S.lastSync = Date.now();
-    S.notif.pendingApprovals = r.pendingApprovals || 0;
-    render();
-  } catch (e) {
-    if (!quiet && e.code !== 'AUTH') toast(e.message, 'bad');
-  } finally { S.loading = false; }
-}
-let pollTimer = null;
-function startPolling() {
-  stopPolling();
-  const tick = async () => {
-    if (!S.token) return;
+function dataSig(r) { const c = Object.assign({}, r); delete c.serverMs; delete c.ms; delete c.cached; delete c.dataVer; return JSON.stringify(c); }
+let loadPromise = null, loadAgain = false;
+function loadData(quiet) {
+  if (!S.token) return Promise.resolve();
+  if (loadPromise) { loadAgain = true; return loadPromise; }
+  loadPromise = (async () => {
     try {
-      const r = await api('notifications', { sinceMs: S.notif.lastMs || 0 }, { silentAuth: false });
-      const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
-      if (!S.notif.lastMs) { S.notif.items = r.items || []; }
-      else if (fresh.length) { S.notif.items = fresh.concat(S.notif.items).slice(0, 120); }
-      fresh.forEach(n => { S.notif.seen[n.id] = true; });
-      const maxMs = (r.items || []).reduce((m, n) => Math.max(m, n.ms), S.notif.lastMs || 0);
-      const first = !S.notif.lastMs;
-      S.notif.lastMs = maxMs || r.serverMs; LS.set('ntLast', S.notif.lastMs);
-      S.notif.unread = r.unread; S.notif.lastReadMs = r.lastReadMs;
-      const pendChanged = r.pendingApprovals !== S.notif.pendingApprovals;
-      S.notif.pendingApprovals = r.pendingApprovals;
-      if (!first && fresh.length) {
-        fresh.slice(0, 3).forEach(n => {
-          toast(n.body, n.level === 'danger' ? 'bad' : n.level === 'warning' ? 'warn' : n.level === 'success' ? 'ok' : '', n.title, () => go(n.link || '#/notifications'));
-          deviceNotify(n);
-        });
-        loadData(true);
-      } else if (pendChanged) { loadData(true); }
-      updateBadges();
-      if ((first || fresh.length) && !modalStack.length && ['dashboard', 'notifications'].indexOf(route().name) >= 0 && S.data) render();
-      S.online = true; setSyncState();
-    } catch (e) { if (e.code === 'NETWORK') { S.online = false; setSyncState(); } }
-  };
-  tick();
-  pollTimer = setInterval(() => { if (document.visibilityState === 'visible' || Date.now() % 4 === 0) tick(); }, 30000);
+      const r = await api('bootstrap', {}, { bg: !!(quiet && S.data) });
+      const sig = dataSig(r);
+      const changed = sig !== S.dataSig;
+      S.data = r; S.dataSig = sig; S.dataVer = r.dataVer;
+      S.profile = Object.assign({}, S.profile, r.profile); LS.set('profile', S.profile);
+      S.lastSync = Date.now();
+      S.notif.pendingApprovals = r.pendingApprovals || 0;
+      if (changed || S.fromSnap) { S.fromSnap = false; saveSnap(); render({ soft: true }); }
+      else { updateBadges(); setSyncState(); }
+      ensurePush(false);
+    } catch (e) {
+      if (!quiet && e.code !== 'AUTH') toast(e.message, 'bad');
+    } finally {
+      loadPromise = null;
+      if (loadAgain) { loadAgain = false; setTimeout(() => loadData(true), 50); }
+    }
+  })();
+  return loadPromise;
 }
-function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+let pollTimer = null, pollBusy = false, pollQueued = false;
+function pollDelay() { return document.visibilityState === 'visible' ? 15000 : 60000; }
+function schedulePoll(ms) { clearTimeout(pollTimer); if (S.token) pollTimer = setTimeout(pollTick, ms === undefined ? pollDelay() : ms); }
+function pollNow() { if (pollBusy) { pollQueued = true; return; } schedulePoll(0); }
+async function pollTick() {
+  if (!S.token) return;
+  pollBusy = true;
+  try {
+    const r = await api('notifications', { sinceMs: S.notif.lastMs || 0 }, { bg: true });
+    const first = !S.notif.lastMs;
+    const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
+    if (first) S.notif.items = r.items || [];
+    else if (fresh.length) S.notif.items = fresh.concat(S.notif.items).slice(0, 120);
+    (r.items || []).forEach(n => { S.notif.seen[n.id] = true; });
+    const maxMs = (r.items || []).reduce((m, n) => Math.max(m, n.ms), S.notif.lastMs || 0);
+    const prevMs = S.notif.lastMs;
+    S.notif.lastMs = maxMs || r.serverMs; LS.set('ntLast', S.notif.lastMs);
+    if (S.notif.lastMs !== prevMs && LS.get('pushOn', false)) idbSet('pushLastMs', S.notif.lastMs); // push won't repeat what was already shown here
+    S.notif.unread = r.unread; S.notif.lastReadMs = r.lastReadMs;
+    S.notif.readIds = {}; (r.readIds || []).forEach(id => { S.notif.readIds[id] = true; });
+    S.notif.pendingApprovals = r.pendingApprovals;
+    let needLoad = !!(r.dataVer && S.dataVer && r.dataVer !== S.dataVer);
+    // approvals decided elsewhere (Telegram / another admin) disappear at once
+    if (S.data && Array.isArray(S.data.approvals) && Array.isArray(r.apIds)) {
+      const live = {}; r.apIds.forEach(id => { live[id] = true; });
+      const gone = S.data.approvals.filter(a => !live[a.id]);
+      if (gone.length) { S.data.approvals = S.data.approvals.filter(a => live[a.id]); removeApCards(gone.map(a => a.id)); needLoad = true; }
+      if (r.apIds.some(id => !S.data.approvals.some(a => a.id === id))) needLoad = true;
+    }
+    if (!first && fresh.length) {
+      fresh.slice(0, 3).forEach(n => {
+        toast(n.body, n.level === 'danger' ? 'bad' : n.level === 'warning' ? 'warn' : n.level === 'success' ? 'ok' : '', n.title, () => { markOneRead(n.id); go(n.link || '#/notifications'); });
+        deviceNotify(n);
+      });
+      ringBell();
+      needLoad = true;
+    }
+    if (document.visibilityState === 'visible' && Date.now() - S.lastSync > 120000) needLoad = true;
+    updateBadges();
+    if ((first || fresh.length) && !modalStack.length && ['dashboard', 'notifications'].indexOf(route().name) >= 0 && S.data) render({ soft: true });
+    if (needLoad) loadData(true);
+    S.online = true; setSyncState();
+  } catch (e) { if (e.code === 'NETWORK') { S.online = false; setSyncState(); } }
+  finally {
+    pollBusy = false;
+    if (pollQueued) { pollQueued = false; schedulePoll(300); } else schedulePoll();
+  }
+}
+function startPolling() { syncPushAuth(); schedulePoll(0); }
+function stopPolling() { clearTimeout(pollTimer); pollTimer = null; }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && S.token && Date.now() - S.lastSync > 60000) loadData(true);
+  if (document.visibilityState === 'visible' && S.token) pollNow();
 });
-window.addEventListener('online', () => { S.online = true; setSyncState(); if (S.token) loadData(true); });
+window.addEventListener('online', () => { S.online = true; setSyncState(); if (S.token) { pollNow(); loadData(true); } });
 window.addEventListener('offline', () => { S.online = false; setSyncState(); });
+function ringBell() {
+  $$('[data-bell]').forEach(b => { b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); });
+}
+function markOneRead(id) {
+  if (!id || S.notif.readIds[id]) return;
+  const n = (S.notif.items || []).find(x => x.id === id);
+  if (n && n.ms > (S.notif.lastReadMs || 0)) { S.notif.readIds[id] = true; S.notif.unread = Math.max(0, S.notif.unread - 1); updateBadges(); }
+  api('markNotificationsRead', { ids: [id] }, { bg: true }).catch(() => {});
+}
+function removeApCards(ids) {
+  ids.forEach(id => {
+    const card = document.querySelector('.ap[data-ap="' + CSS.escape(id) + '"]');
+    if (!card) return;
+    card.style.height = card.offsetHeight + 'px';
+    card.classList.add('leaving');
+    setTimeout(() => {
+      card.remove();
+      const list = $('#apList .list');
+      if (list && !list.children.length) mount($('#apList'), emptyBox('🎉', L('គ្មានសំណើរង់ចាំ', 'No pending requests')));
+    }, 420);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Web Push (works when the app is closed). The server only sends a wake-up
+// signal; the service worker then fetches the notification text itself.
+// ---------------------------------------------------------------------------
+function b64uToBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+function isIosBrowser() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)); }
+function pushState() {
+  if (isIosBrowser() && !('PushManager' in window)) return 'ios-install';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+  if (!S.data || !S.data.pushKey) return 'nokey';
+  if (Notification.permission === 'denied') return 'denied';
+  return LS.get('pushOn', false) && Notification.permission === 'granted' ? 'on' : 'off';
+}
+function syncPushAuth() {
+  if (S.token && S.api) return idbSet('auth', { api: S.api, token: S.token, user: (S.profile || {}).username || '', lang: LANG });
+  return idbDel('auth');
+}
+async function pushSubscription(create) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const key = S.data.pushKey;
+  if (sub && LS.get('pushKey', '') && LS.get('pushKey', '') !== key) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
+  if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
+  return sub;
+}
+async function enablePush() {
+  const st = pushState();
+  if (st === 'ios-install') return toast(L('នៅលើ iPhone: ចុច Share → Add to Home Screen រួចបើក App ពី Home Screen ដើម្បីបើក Push', 'On iPhone: tap Share → Add to Home Screen, then open the app from the Home Screen to enable push'), 'warn');
+  if (st === 'unsupported' || st === 'nokey') return toast(L('ឧបករណ៍ ឬ Server នេះមិនទាន់គាំទ្រ Push', 'Push is not available on this device or server yet'), 'warn');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { render({ soft: true }); return toast(L('ការជូនដំណឹងត្រូវបានបិទក្នុង Browser', 'Notifications are blocked in the browser settings'), 'warn'); }
+  try {
+    const sub = await pushSubscription(true);
+    await syncPushAuth();
+    await idbSet('pushLastMs', Date.now());
+    await api('pushSubscribe', { endpoint: sub.endpoint });
+    LS.set('pushOn', true); LS.set('pushKey', S.data.pushKey); LS.set('pushReg', sub.endpoint + '|' + todayYmd());
+    toast(L('បានបើក Push ✅ ការជូនដំណឹងនឹងមកដល់ ទោះបិទ App ក៏ដោយ', 'Push enabled ✅ you will be notified even when the app is closed'), 'ok');
+  } catch (e) { toast(L('បើក Push មិនបាន: ', 'Could not enable push: ') + e.message, 'bad'); }
+  render({ soft: true });
+}
+async function disablePush() {
+  try {
+    const sub = 'serviceWorker' in navigator ? await pushSubscription(false) : null;
+    if (sub) { await api('pushUnsubscribe', { endpoint: sub.endpoint }, { bg: true }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+  } catch (e) {}
+  LS.set('pushOn', false); LS.del('pushReg');
+  render({ soft: true });
+}
+// keep the subscription registered (new token after login, rotated key, once a day)
+async function ensurePush() {
+  try {
+    if (pushState() !== 'on') return;
+    await syncPushAuth();
+    const sub = await pushSubscription(true);
+    const tag = sub.endpoint + '|' + todayYmd() + '|' + (S.profile || {}).username;
+    if (LS.get('pushReg', '') === tag) return;
+    await api('pushSubscribe', { endpoint: sub.endpoint }, { bg: true });
+    LS.set('pushReg', tag); LS.set('pushKey', S.data.pushKey);
+  } catch (e) {}
+}
 
 function deviceNotify(n) {
   try {
-    if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted' || document.visibilityState === 'visible' || LS.get('pushOn', false)) return;
     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
       navigator.serviceWorker.controller.postMessage({ type: 'notify', title: n.title, body: n.body, tag: n.id, link: n.link });
     } else { new Notification(n.title, { body: n.body, icon: 'icons/icon-192.png', tag: n.id }); }
   } catch (e) {}
 }
 async function enableDeviceNotifications() {
+  if (pushState() !== 'unsupported' && pushState() !== 'nokey') return enablePush();
   if (!('Notification' in window)) { toast(L('ឧបករណ៍នេះមិនគាំទ្រការជូនដំណឹង', 'This device does not support notifications'), 'warn'); return; }
   const p = await Notification.requestPermission();
   toast(p === 'granted' ? L('បានបើកការជូនដំណឹង ✅', 'Notifications enabled ✅') : L('ការជូនដំណឹងត្រូវបានបិទក្នុង Browser', 'Notifications are blocked in the browser settings'), p === 'granted' ? 'ok' : 'warn');
-  render();
+  render({ soft: true });
 }
 function setSyncState() {
   const el = $('#syncState');
@@ -427,7 +612,11 @@ function route() {
 }
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
 window.addEventListener('hashchange', () => { closeAllModals(); render(); window.scrollTo(0, 0); });
-if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'navigate' && e.data.link) go(e.data.link); });
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (d.type === 'navigate' && d.link) go(d.link);
+  if (d.type === 'poll') pollNow();
+});
 
 function navItems() {
   const d = S.data;
@@ -441,8 +630,8 @@ function navItems() {
   if (can('viewRoster')) items.push({ id: 'roster', ic: '📅', label: t('roster') });
   if (canAny(['viewDetailReport', 'exportBank', 'exportPhone', 'exportRoster', 'viewBanksReport'])) items.push({ id: 'reports', ic: '📊', label: t('reports') });
   items.push({ id: 'notifications', ic: '🔔', label: t('notifications'), badge: 'notif' });
+  if (can('myLogs')) items.push({ id: 'mylogs', ic: '📜', label: t('myLogs') });
   if (can('auditLogs')) items.push({ id: 'logs', ic: '🛡️', label: t('logs') });
-  else if (can('myLogs')) items.push({ id: 'mylogs', ic: '📜', label: t('myLogs') });
   items.push({ id: 'settings', ic: '⚙️', label: t('settings') });
   return items;
 }
@@ -450,13 +639,28 @@ function navItems() {
 // ---------------------------------------------------------------------------
 // Render root
 // ---------------------------------------------------------------------------
-function render() {
+let lastRouteKey = '';
+function render(opts) {
+  const o = opts || {};
   const app = $('#app');
   if (!S.api) return renderApiSetup(app);
   if (!S.token) return renderLogin(app);
   if (S.profile && S.profile.mustChange) return renderMustChange(app);
-  if (!S.data) { mount(app, html`<div class="boot"><img src="icons/logo.svg" alt="" width="72" height="72"><div class="boot-title">GO/7 Bank</div><div class="spinner"></div><div class="small" style="color:#cbd5e1">${t('loading')}</div></div>`); loadData(); return; }
-  renderShell(app);
+  if (!S.data) {
+    const snap = loadSnap();
+    if (snap) { S.data = snap.d; S.dataVer = snap.d.dataVer; S.fromSnap = true; renderShell(app, o); loadData(true); return; }
+    mount(app, html`<div class="boot"><img src="icons/logo.svg" alt="" width="72" height="72"><div class="boot-title">GO/7 Bank</div><div class="boot-bar"><span></span></div><div class="small" style="color:#cbd5e1">${t('loading')}</div></div>`);
+    loadData(); return;
+  }
+  // keep scroll position, focused field and caret on background refreshes
+  const ae = document.activeElement;
+  const keep = o.soft && ae && ae.id && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd, v: ae.value } : null;
+  const y = window.scrollY;
+  renderShell(app, o);
+  if (o.soft) {
+    window.scrollTo(0, y);
+    if (keep) { const n = document.getElementById(keep.id); if (n) { if (n.value !== keep.v && 'value' in n) n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
+  }
 }
 
 function langThemeTools() {
@@ -499,7 +703,8 @@ function renderLogin(app) {
       const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value });
       S.token = r.token; LS.set('token', r.token);
       S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword }); LS.set('profile', S.profile);
-      S.notif.lastMs = 0; S.notif.seen = {};
+      S.notif.lastMs = 0; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
+      Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, apPick: {}, permDirty: false, permDraft: null });
       render();
       if (!r.mustChangePassword) startPolling();
     } catch (err) { $('#lgErr').textContent = err.message; } finally { busy(btn, false); }
@@ -528,10 +733,10 @@ function renderMustChange(app) {
   });
 }
 
-function renderShell(app) {
+function renderShell(app, opts) {
   const r = route();
   const items = navItems();
-  const allowed = items.map(i => i.id).concat(['bank', 'mylogs']);
+  const allowed = items.map(i => i.id).concat(['bank']);
   const name = allowed.indexOf(r.name) >= 0 ? r.name : 'dashboard';
   const cur = items.find(i => i.id === name) || { label: name === 'bank' ? t('banks') : t(name) };
   const mobileMain = items.filter(i => ['dashboard', 'banks', 'approvals', 'counter', 'stock'].indexOf(i.id) >= 0).slice(0, 4);
@@ -550,7 +755,7 @@ function renderShell(app) {
         <h2 class="grow ellipsis">${cur.label}</h2>
         <span class="sync hide-m" id="syncState"></span>
         <button class="icon-btn" data-act="refresh" title="${t('refresh')}">⟳</button>
-        <button class="icon-btn" data-go="#/notifications" title="${t('notifications')}">🔔<span class="badge n hidden" data-badge="notif"></span></button>
+        <button class="icon-btn" data-bell data-go="#/notifications" title="${t('notifications')}">🔔<span class="badge n hidden" data-badge="notif"></span></button>
         <button class="icon-btn hide-m" data-act="toggleTheme" title="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
         <button class="chip hide-m" data-act="toggleLang">${LANG === 'en' ? 'ខ្មែរ' : 'EN'}</button>
       </header>
@@ -562,6 +767,9 @@ function renderShell(app) {
     </nav>
   </div>`);
   const view = $('#view');
+  const routeKey = name + '/' + (r.arg || '');
+  if (routeKey !== lastRouteKey && !(opts && opts.soft)) { view.classList.add('view-enter'); }
+  lastRouteKey = routeKey;
   const views = { dashboard: viewDashboard, banks: viewBanks, bank: viewBank, approvals: viewApprovals, counter: viewCounter, stock: viewStock, roster: viewRoster, reports: viewReports, notifications: viewNotifications, settings: viewSettings, logs: viewLogs, mylogs: viewLogs };
   try { (views[name] || viewDashboard)(view, r.arg); } catch (e) { console.error(e); mount(view, html`<div class="banner bad">${e.message}</div>`); }
   hydratePhotos(view);
@@ -631,23 +839,81 @@ function bankMatchesOp(b, key) {
   return false;
 }
 
-// CSV export (UTF-8 BOM so Excel shows Khmer correctly) + audit like the old logUserAction
-function csvCell(v) {
-  let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@]/.test(s)) s = "'" + s; // no formula injection when opened in Excel
-  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+// ---------------------------------------------------------------------------
+// Excel export (.xlsx) — every text cell is stored as text, so bank numbers
+// and IMEIs keep their leading zeros and never turn into 1.88E+12.
+// Small self-contained writer (stored ZIP + SpreadsheetML), no library.
+// ---------------------------------------------------------------------------
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(); const parts = []; const central = []; let offset = 0;
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, dosTime, true); h.setUint16(12, dosDate, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, dosTime, true); c.setUint16(14, dosDate, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    central.push(new Uint8Array(c.buffer), name);
+    offset += 30 + name.length + data.length;
+  });
+  const cdSize = central.reduce((n, a) => n + a.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
-function downloadCsv(name, header, rows, logType) {
-  const body = [header].concat(rows).map(r => r.map(csvCell).join(',')).join('\r\n');
-  const blob = new Blob(['﻿' + body], { type: 'text/csv;charset=utf-8' });
+function xmlEsc(v) { return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function colName(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function buildXlsx(sheetName, header, rows) {
+  const widths = header.map(h => Math.min(48, Math.max(8, String(h).length + 2)));
+  const cell = (v, r, c, head) => {
+    const ref = colName(c) + r;
+    if (v === null || v === undefined || v === '') return '';
+    if (!head && typeof v === 'number' && isFinite(v)) { widths[c] = Math.min(48, Math.max(widths[c], String(v).length + 4)); return `<c r="${ref}" s="2"><v>${v}</v></c>`; }
+    const sv = String(v).slice(0, 32000);
+    widths[c] = Math.min(48, Math.max(widths[c], Math.min(sv.length, 60) + 2));
+    return `<c r="${ref}" t="inlineStr"${head ? ' s="1"' : ''}><is><t xml:space="preserve">${xmlEsc(sv)}</t></is></c>`;
+  };
+  const body = [header].concat(rows).map((row, ri) => `<row r="${ri + 1}">${row.map((v, ci) => cell(v, ri + 1, ci, ri === 0)).join('')}</row>`).join('');
+  const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
+  const NS = 'http://schemas.openxmlformats.org';
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
+  return zipStore([
+    { name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets><sheet name="${xmlEsc(String(sheetName).slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${NS}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1E293B"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    { name: 'xl/worksheets/sheet1.xml', data: sheet }
+  ]);
+}
+// name: "GO7_Banks_2026-11-29" (no extension); rows: arrays of plain values
+function downloadSheet(name, sheetName, header, rows, logType) {
+  const blob = buildXlsx(sheetName, header, rows);
+  const file = name + '.xlsx';
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
+  a.href = URL.createObjectURL(blob); a.download = file;
   document.body.appendChild(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  if (logType) api('logAction', { type: logType, details: `${name} (${rows.length} rows)` }).catch(() => {});
-  toast(L('បានទាញយក ', 'Downloaded ') + name, 'ok');
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  if (logType) api('logAction', { type: logType, details: `${file} (${rows.length} rows)` }, { bg: true }).catch(() => {});
+  toast(L('បានទាញយក ', 'Downloaded ') + file, 'ok');
 }
+function numOrBlank(v) { return v === null ? '🔒' : (v === '' || v === undefined ? '' : (typeof v === 'number' ? v : v)); }
 
+// "41d (Big:40d | Small:1d)" -> big number + small breakdown (keeps the table narrow)
+function useCell(v) {
+  if (v === null || v === undefined || v === '' || v === '-') return hv(v);
+  const m = String(v).match(/^(.*?)\s*\((.*)\)\s*$/);
+  return m ? html`<div class="mono b nowrap">${m[1]}</div><div class="xs muted nowrap">${m[2].replace(/\s*\|\s*/g, ' • ')}</div>` : html`<span class="mono nowrap">${v}</span>`;
+}
 function bankItem(b) {
   const stripe = b.reuseColor ? html`<span class="stripe" style="background:${b.reuseColor}"></span>` : '';
   const pend = b.pending && b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : '';
@@ -740,13 +1006,15 @@ function viewBanks(el) {
     if (!list.length) return mount(box, emptyBox('🔍'));
     const shown = list.slice(0, 300);
     mount(box, html`<div class="hide-d list">${shown.map(bankItem)}</div>
-      <div class="hide-m tbl-wrap"><table class="tbl"><thead><tr><th>${t('bankType')}</th><th>${t('bankName')}</th><th>${t('bankNumber')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('billType')}</th><th>${t('status')}</th><th>${t('startDate')}</th><th>${t('stopDate')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}<th>${t('counterStatus')}</th></tr></thead>
-      <tbody>${shown.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
-        <td><span class="badge" style="background:${bankColor(b.bankType)};color:#fff">${b.bankType}</span></td><td class="b">${b.bankName}</td><td class="mono">${b.bankNumber}</td>
-        ${agentVisible() ? html`<td>${hv(b.agent)}</td>` : ''}<td>${hv(b.staffInUse)}</td><td>${billBadge(b.billType)}</td>
-        <td>${b.statusVisible ? stBadge(b.status) : html`<span class="lock">${t('hiddenCol')}</span>`}${b.pending.length ? html` <span class="badge st-Pending">⏳</span>` : ''}</td>
-        <td class="mono">${hv(b.startDate, fmtDate)}</td><td class="mono">${hv(b.stopDate, fmtDate)}</td><td class="r mono">${hv(b.totalUse)}</td>
-        ${canCol('shortFloat') ? html`<td class="r mono">${b.shortFloat ? vnd(b.shortFloat) : '-'}</td>` : ''}<td>${b.counterStatus && b.counterStatus !== '-' ? stBadge(b.counterStatus) : hv(b.counterStatus)}</td></tr>`)}</tbody></table></div>
+      <div class="hide-m tbl-wrap"><table class="tbl tbl-banks"><thead><tr><th>${L('ធនាគារ', 'Bank')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('status')}</th><th>${L('ថ្ងៃ Start / Stop', 'Start / Stop')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}</tr></thead>
+      <tbody>${shown.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" tabindex="0" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
+        <td><div class="cell-bank"><span class="badge" style="background:${bankColor(b.bankType)};color:#fff">${b.bankType}</span><div class="cb-t"><div class="b ellipsis">${b.bankName}</div><div class="mono xs muted">${b.bankNumber}</div></div></div></td>
+        ${agentVisible() ? html`<td class="nowrap">${hv(b.agent)}</td>` : ''}
+        <td><div class="ellipsis" style="max-width:160px">${hv(b.staffInUse)}</div>${b.billType ? html`<div style="margin-top:3px">${billBadge(b.billType)}</div>` : ''}</td>
+        <td><div class="cell-st">${b.statusVisible ? stBadge(b.status) : html`<span class="lock">${t('hiddenCol')}</span>`}${b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : ''}</div>${b.counterStatus && b.counterStatus !== '-' ? html`<div class="xs muted nowrap" style="margin-top:4px">🏢 ${stLabel(b.counterStatus)}</div>` : ''}</td>
+        <td class="mono xs nowrap"><div>▶ ${hv(b.startDate, fmtDate)}</div><div class="muted">■ ${hv(b.stopDate, fmtDate)}</div></td>
+        <td class="r">${useCell(b.totalUse)}</td>
+        ${canCol('shortFloat') ? html`<td class="r mono nowrap">${b.shortFloat ? vnd(b.shortFloat) : '-'}</td>` : ''}</tr>`)}</tbody></table></div>
       ${list.length > shown.length ? html`<div class="small muted" style="margin-top:8px">${L('បង្ហាញ 300 ដំបូង — សូមស្វែងរកឱ្យចំ', 'Showing the first 300 — refine your search')}</div>` : ''}`);
   };
   let tmr;
@@ -757,8 +1025,8 @@ ACTIONS.bankFilter = (b) => { S.ui.bankFilter = b.dataset.f; render(); };
 ACTIONS.exportBanks = () => {
   const rows = filterBanks(S.data.banks, S.ui.bankFilter).map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.status,
     b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark]
-    .map(v => v === null ? '🔒' : v));
-  downloadCsv(`GO7_Banks_${todayYmd()}.csv`, ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
+    .map(numOrBlank));
+  downloadSheet(`GO7_Banks_${todayYmd()}`, 'Banks', ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
     '1 Month Use', 'Total Use', 'Short Float', 'Amt Agent Pay', 'Payback Count', 'First Payback', 'Date Return', 'Counter Status', 'Phone ID', 'Model', 'Color', 'IMEI', 'Remark'], rows, 'EXPORT_BANK_REPORT');
 };
 
@@ -837,28 +1105,45 @@ ACTIONS.back = () => { if (history.length > 1) history.back(); else go('#/banks'
 const AP_TYPE = { ADD: ['➕ បញ្ចូលធនាគារថ្មី', '➕ New bank'], START: ['▶️ Start Use', '▶️ Start use'], REUSE: ['🔄 Reuse', '🔄 Reuse'], PAYBACK: ['💰 Agent Payback', '💰 Agent payback'] };
 const AP_COLOR = { ADD: 'var(--primary)', START: 'var(--ok)', REUSE: 'var(--violet)', PAYBACK: 'var(--gold)' };
 let apSeq = 0;
-function viewApprovals(el) {
+function viewApprovals(el, arg) {
   const scope = S.ui.apScope;
   mount(el, html`<div class="page-head"><div><h1>✅ ${t('approvals')}</h1><p>${L('Approve ឬ Reject ពីទីនេះ ឬពី Telegram — លទ្ធផលដូចគ្នា', 'Approve or reject here or in Telegram — same result')}</p></div>
-    <div class="seg"><button class="${scope === 'pending' ? 'on' : ''}" data-act="apScope" data-s="pending">${t('pending')}</button><button class="${scope === 'history' ? 'on' : ''}" data-act="apScope" data-s="history">${t('history')}</button></div></div>
-    <div id="apList"><div class="list">${[1, 2, 3].map(() => html`<div class="skeleton" style="height:130px"></div>`)}</div></div>`);
-  const my = ++apSeq;
-  api('approvals', { scope }).then(r => {
-    if (my !== apSeq) return;
-    const box = $('#apList', el); if (!box) return;
-    S.notif.pendingApprovals = r.pendingCount; updateBadges();
-    S.ui.apCache = r.approvals;
-    if (!r.approvals.length) return mount(box, emptyBox(scope === 'pending' ? '🎉' : '🗂️', scope === 'pending' ? L('គ្មានសំណើរង់ចាំ', 'No pending requests') : t('noData')));
-    mount(box, html`<div class="list">${r.approvals.map(apCard)}</div>`);
+    <div class="seg"><button class="${scope === 'pending' ? 'on' : ''}" data-act="apScope" data-s="pending">${t('pending')}${S.notif.pendingApprovals ? html` <span class="n">${S.notif.pendingApprovals}</span>` : ''}</button><button class="${scope === 'history' ? 'on' : ''}" data-act="apScope" data-s="history">${t('history')}</button></div></div>
+    <div id="apList"></div>`);
+  const box = $('#apList', el);
+  const draw = (list, updating) => {
+    S.ui.apCache = list;
+    if (!list.length) return mount(box, emptyBox(scope === 'pending' ? '🎉' : '🗂️', scope === 'pending' ? L('គ្មានសំណើរង់ចាំ', 'No pending requests') : t('noData')));
+    mount(box, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}<div class="list stagger">${list.map(apCard)}</div>`);
     hydratePhotos(box);
-  }).catch(e => { const box = $('#apList', el); if (box) mount(box, html`<div class="banner bad">${e.message}</div>`); });
+    if (arg && !S.ui.apFocused) {
+      S.ui.apFocused = arg;
+      const c = box.querySelector('.ap[data-ap="' + CSS.escape(arg) + '"]');
+      if (c) { c.classList.add('flash'); setTimeout(() => c.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }
+    }
+  };
+  if (arg !== S.ui.apFocused) S.ui.apFocused = '';
+  if (scope === 'pending' && Array.isArray(S.data.approvals)) {
+    // already in the bootstrap and kept fresh by polling → no extra request, no waiting
+    S.notif.pendingApprovals = S.data.approvals.length;
+    return draw(S.data.approvals, false);
+  }
+  if (scope === 'history' && S.ui.apHist) draw(S.ui.apHist, true);
+  else mount(box, skelList(3));
+  const my = ++apSeq;
+  api('approvals', { scope }, { bg: true }).then(r => {
+    if (my !== apSeq || !box.isConnected) return;
+    if (scope === 'pending') { S.notif.pendingApprovals = r.pendingCount; updateBadges(); } else S.ui.apHist = r.approvals;
+    draw(r.approvals, false);
+  }).catch(e => { if (box.isConnected && !(S.ui.apCache && S.ui.apCache.length)) mount(box, html`<div class="banner bad">${e.message}</div>`); });
 }
 function apCard(a) {
   const bk = a.bank || {};
   const pend = a.status === 'Pending';
   const multi = (a.type === 'ADD' || a.type === 'REUSE') && a.choices.length > 1;
   const photos = (a.photoLinks || []).filter(u => u && u !== '-').map((u, i) => ({ k: i === 0 ? 'addPhone' : 'addImei', url: u }));
-  return html`<div class="ap" data-ap="${a.id}" style="border-left:4px solid ${AP_COLOR[a.type] || 'var(--border)'}">
+  const pick = multi && S.ui.apPick && S.ui.apPick[a.id] !== undefined ? S.ui.apPick[a.id] : -1;
+  return html`<div class="ap" data-ap="${a.id}" ${pick >= 0 ? raw('data-pick="' + pick + '"') : ''} style="border-left:4px solid ${AP_COLOR[a.type] || 'var(--border)'}">
     <div class="row between wrap"><span class="typ" style="color:${AP_COLOR[a.type]}">${L((AP_TYPE[a.type] || [a.type])[0], (AP_TYPE[a.type] || [a.type, a.type])[1])}</span>
       <span class="row">${a.legacy ? html`<span class="badge st-Pending">${t('legacy')}</span>` : ''}${pend ? stBadge('Pending') : html`<span class="badge ${a.decision === 'Approved' ? 'st-InUse' : 'st-Stopped'}">${a.decision || a.status}</span>`}</span></div>
     <div class="row">${bk.type ? html`<div class="logo" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(bk.type)}">${String(bk.type).slice(0, 4)}</div>` : ''}
@@ -872,8 +1157,8 @@ function apCard(a) {
       ${!pend ? html`<div class="muted">⚖️ ${t('decidedBy')} ${a.decidedBy || '-'} • ${a.decidedAt || ''}${a.note ? ' • ' + a.note : ''}</div>` : ''}
     </div>
     ${photos.length ? photoGrid(photos) : ''}
-    ${pend ? html`${multi ? html`<div><div class="lbl" style="margin-bottom:6px">${t('chooseAgent')}</div><div class="agent-pick">${a.choices.map((c, i) => html`<button class="chip" data-act="apPick" data-ap="${a.id}" data-i="${i}">${c}</button>`)}</div></div>` : ''}
-      <div class="actions"><button class="btn ok" data-act="apDecide" data-ap="${a.id}" data-ok="1" ${multi ? raw('disabled') : ''}>✓ ${t('approve')}${!multi && a.choices[0] && a.type !== 'PAYBACK' ? ' • ' + a.choices[0] : ''}</button>
+    ${pend ? html`${multi ? html`<div><div class="lbl" style="margin-bottom:6px">${t('chooseAgent')}</div><div class="agent-pick">${a.choices.map((c, i) => html`<button class="chip ${pick === i ? 'on' : ''}" data-act="apPick" data-ap="${a.id}" data-i="${i}">${c}</button>`)}</div></div>` : ''}
+      <div class="actions"><button class="btn ok" data-act="apDecide" data-ap="${a.id}" data-ok="1" ${multi && pick < 0 ? raw('disabled') : ''}>✓ ${t('approve')}${multi ? (pick >= 0 ? ' • ' + a.choices[pick] : '') : (a.choices[0] && a.type !== 'PAYBACK' ? ' • ' + a.choices[0] : '')}</button>
       <button class="btn bad-ghost" data-act="apDecide" data-ap="${a.id}" data-ok="0">✕ ${t('reject')}</button></div>` : ''}
   </div>`;
 }
@@ -882,6 +1167,7 @@ ACTIONS.apPick = (b) => {
   const card = b.closest('.ap');
   $$('[data-act="apPick"]', card).forEach(x => x.classList.toggle('on', x === b));
   card.dataset.pick = b.dataset.i;
+  (S.ui.apPick = S.ui.apPick || {})[b.dataset.ap] = parseInt(b.dataset.i, 10);
   const ok = $('[data-act="apDecide"][data-ok="1"]', card); ok.disabled = false; ok.textContent = '✓ ' + t('approve') + ' • ' + b.textContent;
 };
 ACTIONS.apDecide = (b) => {
@@ -900,7 +1186,12 @@ ACTIONS.apDecide = (b) => {
     submitFoot(m, approve ? '✓ ' + t('approve') : '✕ ' + t('reject'), approve ? 'ok' : 'bad', async () => {
       const r = await api('decide', { approvalId: a.id, approve, choiceIndex: idx, actionPassword: $('#f_actionPwd', m.body).value });
       m.close(); toast(msg(r.message), 'ok');
-      await loadData(true);
+      // remove at once (no waiting for the next refresh)
+      if (Array.isArray(S.data.approvals)) S.data.approvals = S.data.approvals.filter(x => x.id !== a.id);
+      if (S.ui.apPick) delete S.ui.apPick[a.id];
+      S.notif.pendingApprovals = Math.max(0, (S.notif.pendingApprovals || 1) - 1); S.ui.apHist = null; updateBadges();
+      removeApCards([a.id]);
+      loadData(true); pollNow();
     });
     setTimeout(() => $('#f_actionPwd', m.body).focus(), 50);
   } });
@@ -988,8 +1279,8 @@ function viewStock(el) {
 }
 ACTIONS.stockFilter = (b) => { S.ui.stockFilter = b.dataset.f; render(); };
 ACTIONS.exportPhones = () => {
-  const rows = S.data.phones.map(p => [p.phoneId, p.owner, p.usingAgent, p.model, p.color, p.imei, p.condition, p.stockStatus, p.bankType, p.bankName, p.bankNumber, p.recordId, p.receivedDate, p.returnedDate, p.history, p.remark, p.details].map(v => v === null ? '🔒' : v));
-  downloadCsv(`GO7_PhoneStock_${todayYmd()}.csv`, ['Phone ID', 'Owner', 'Using Agent', 'Model', 'Color', 'IMEI', 'Condition', 'Stock Status', 'Bank Type', 'Bank Name', 'Bank Number', 'Record ID', 'Received', 'Returned', 'History', 'Remark', 'Details'], rows, 'EXPORT_PHONE_STOCK');
+  const rows = S.data.phones.map(p => [p.phoneId, p.owner, p.usingAgent, p.model, p.color, p.imei, p.condition, p.stockStatus, p.bankType, p.bankName, p.bankNumber, p.recordId, p.receivedDate, p.returnedDate, p.history, p.remark, p.details].map(numOrBlank));
+  downloadSheet(`GO7_PhoneStock_${todayYmd()}`, 'Phone stock', ['Phone ID', 'Owner', 'Using Agent', 'Model', 'Color', 'IMEI', 'Condition', 'Stock Status', 'Bank Type', 'Bank Name', 'Bank Number', 'Record ID', 'Received', 'Returned', 'History', 'Remark', 'Details'], rows, 'EXPORT_PHONE_STOCK');
 };
 function phoneActions(p) {
   const c = p.can, a = [];
@@ -1035,13 +1326,22 @@ function viewRoster(el) {
     <div class="actions"><select class="input" id="rsMonth" style="width:auto;min-width:150px">${months.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${m}</option>`)}</select>
     ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}</div></div>
     <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--roster-b)"></i>B = Big Bill</span><span><i style="background:var(--roster-s)"></i>S = Small Bill</span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')}</span></div>
-    <div id="rsBody"><div class="skeleton" style="height:320px"></div></div>`);
-  $('#rsMonth', el).addEventListener('change', (e) => { S.ui.rosterMonth = e.target.value; render(); });
+    <div id="rsBody"></div>`);
+  $('#rsMonth', el).addEventListener('change', (e) => { S.ui.rosterMonth = e.target.value; S.ui.rosterScroll = undefined; render(); });
+  const box = $('#rsBody', el);
+  const month = S.ui.rosterMonth;
+  const cached = S.ui.rosterCache[month];
+  if (cached) drawRoster(box, cached.r, true); else mount(box, skelTable(10));
+  if (cached && cached.ver === S.dataVer && Date.now() - cached.at < 60000) { const u = $('.upd-row', box); if (u) u.remove(); return; }
   const my = ++rosterSeq;
-  api('roster', { month: S.ui.rosterMonth }).then(r => {
-    if (my !== rosterSeq) return;
+  api('roster', { month }, { bg: !!cached }).then(r => {
+    if (my !== rosterSeq || !box.isConnected) return;
+    S.ui.rosterCache[month] = { r, at: Date.now(), ver: S.dataVer };
+    drawRoster(box, r, false);
+  }).catch(e => { if (box.isConnected && !cached) mount(box, html`<div class="banner bad">${e.message}</div>`); });
+}
+function drawRoster(box, r, updating) {
     S.ui.rosterData = r;
-    const box = $('#rsBody', el); if (!box) return;
     if (!r.rows.length) return mount(box, emptyBox('📅'));
     const days = Array.from({ length: r.daysInMonth }, (_, i) => i + 1);
     const now = new Date(); const isCur = now.getFullYear() === r.year && now.getMonth() + 1 === r.month;
@@ -1049,13 +1349,17 @@ function viewRoster(el) {
     mount(box, html`<div class="roster-wrap"><table class="roster"><thead><tr><th class="sticky">${t('banks')} (${r.rows.length})</th>${days.map(d => html`<th class="${isCur && d === now.getDate() ? 'today' : ''}">${d}<br><span class="xs">${dow(d)}</span></th>`)}<th>${t('count1M')}</th><th>${t('totalUse')}</th><th>${t('staffInUse')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}</tr></thead>
       <tbody>${r.rows.map(x => html`<tr><td class="sticky" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><a href="#/bank/${encodeURIComponent(x.recordId)}" class="b">${x.bankType} • ${x.bankNumber}</a><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
         ${x.days.map(v => html`<td class="d ${v}">${v}</td>`)}<td class="sum">${hv(x.monthDays)}</td><td class="sum">${hv(x.totalDays)}</td><td class="sum">${hv(x.staff)}</td>${agentVisible() ? html`<td class="sum">${hv(x.agent)}</td>` : ''}</tr>`)}</tbody></table></div>`);
-  }).catch(e => { const box = $('#rsBody', el); if (box) mount(box, html`<div class="banner bad">${e.message}</div>`); });
+    if (updating) box.insertAdjacentHTML('afterbegin', rv(html`<div class="upd-row">${updatingTag()}</div>`));
+    const w = $('.roster-wrap', box);
+    if (S.ui.rosterScroll !== undefined) w.scrollLeft = S.ui.rosterScroll;
+    else if (isCur) { const th = $('th.today', w); if (th) w.scrollLeft = Math.max(0, th.offsetLeft - w.clientWidth / 2); }
+    w.addEventListener('scroll', () => { S.ui.rosterScroll = w.scrollLeft; }, { passive: true });
 }
 ACTIONS.exportRoster = () => {
   const r = S.ui.rosterData; if (!r) return;
   const days = Array.from({ length: r.daysInMonth }, (_, i) => String(i + 1));
-  downloadCsv(`GO7_Roster_${r.year}_${String(r.month).padStart(2, '0')}.csv`, ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Start Date', 'Stop Date'].concat(days, ['1 Month Use', 'Total Use', 'Staff In Use', 'Bill Type']),
-    r.rows.map(x => [x.recordId, x.bankType, x.bankName, x.bankNumber, x.agent, x.prevAgent, x.startDate, x.stopDate].concat(x.days, [x.monthDays, x.totalDays, x.staff, x.bill]).map(v => v === null ? '🔒' : v)), 'EXPORT_ROSTER');
+  downloadSheet(`GO7_Roster_${r.year}_${String(r.month).padStart(2, '0')}`, 'Roster ' + r.year + '-' + String(r.month).padStart(2, '0'), ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Start Date', 'Stop Date'].concat(days, ['1 Month Use', 'Total Use', 'Staff In Use', 'Bill Type']),
+    r.rows.map(x => [x.recordId, x.bankType, x.bankName, x.bankNumber, x.agent, x.prevAgent, x.startDate, x.stopDate].concat(x.days, [x.monthDays, x.totalDays, x.staff, x.bill]).map(numOrBlank)), 'EXPORT_ROSTER');
 };
 
 // ---------------------------------------------------------------------------
@@ -1084,60 +1388,224 @@ function viewReports(el) {
       <tbody>${debtRows.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td><td class="r mono" style="color:var(--ok)">${hv(b.amtPay, vnd)}</td><td class="r mono">${hv(b.payCount)}</td><td class="mono">${hv(b.firstPay)}</td></tr>`)}</tbody></table></div>` : emptyBox('✨')}` : ''}
     ${!can('viewBanksReport') && !can('viewDetailReport') ? emptyBox('📊', L('ប្រើប៊ូតុងខាងលើដើម្បីទាញយក', 'Use the buttons above to download')) : ''}`);
 }
-ACTIONS.exportPaybacks = () => downloadCsv(`GO7_Paybacks_${todayYmd()}.csv`, ['Log ID', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Pay Amount', 'Remaining Debt', 'Pay Date', 'Remark', 'Approved By'],
+ACTIONS.exportPaybacks = () => downloadSheet(`GO7_Paybacks_${todayYmd()}`, 'Paybacks', ['Log ID', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Pay Amount', 'Remaining Debt', 'Pay Date', 'Remark', 'Approved By'],
   S.data.payLogs.map(p => [p.logId, p.recordId, p.bankType, p.bankName, p.bankNumber, p.agent === null ? '🔒' : p.agent, p.payAmount, p.remainingDebt, p.payDate, p.payRemark, p.approvedBy]), 'EXPORT_PAYBACK_LOG');
-ACTIONS.exportCounter = () => downloadCsv(`GO7_Counter_${todayYmd()}.csv`, ['Time', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Phone ID', 'Action', 'Model', 'Color', 'IMEI', 'Condition', 'Note', 'Handled By'],
+ACTIONS.exportCounter = () => downloadSheet(`GO7_Counter_${todayYmd()}`, 'Counter', ['Time', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Phone ID', 'Action', 'Model', 'Color', 'IMEI', 'Condition', 'Note', 'Handled By'],
   S.data.counterLogs.map(c => [c.timestamp, c.recordId, c.bankType, c.bankName, c.bankNumber, c.agent === null ? '🔒' : c.agent, c.phoneId, c.action, c.model, c.color, c.imei === null ? '🔒' : c.imei, c.condition, c.note, c.handledBy]), 'EXPORT_COUNTER_LOG');
 
 // ---------------------------------------------------------------------------
 // Notifications
 // ---------------------------------------------------------------------------
 const LV_IC = { action: '⚡', success: '✅', danger: '🚨', warning: '⚠️', info: 'ℹ️' };
+function isUnread(n) { return n.ms > (S.notif.lastReadMs || 0) && !(S.notif.readIds || {})[n.id]; }
 function notifRow(n) {
-  const unread = n.ms > (S.notif.lastReadMs || 0);
-  return html`<div class="nt lv-${n.level || 'info'} ${unread ? 'unread' : ''}" data-act="openNotif" data-link="${n.link || (n.rec ? '#/bank/' + n.rec : '')}">
+  return html`<div class="nt lv-${n.level || 'info'} ${isUnread(n) ? 'unread' : ''}" data-act="openNotif" data-id="${n.id}" data-link="${n.link || (n.rec ? '#/bank/' + n.rec : '')}" tabindex="0">
     <div class="ic">${LV_IC[n.level] || '🔔'}</div><div class="grow"><div class="t1 b small">${n.title}</div><div class="small muted">${n.body}</div><div class="xs muted mono" style="margin-top:2px">${timeAgo(n.ms)} • ${n.time}</div></div></div>`;
 }
+// Web Push status + buttons (also used in Settings)
+function pushCard(compact) {
+  const st = pushState();
+  if (st === 'nokey') return '';
+  const box = (tone, ic, title, sub, btns) => html`<div class="push-card tone-${tone}${compact ? ' compact' : ''}"><div class="pc-ic">${ic}</div><div class="grow"><div class="b">${title}</div><div class="small muted">${sub}</div></div>${btns ? html`<div class="actions">${btns}</div>` : ''}</div>`;
+  if (st === 'on') return box('ok', '🔔', L('Push Notification បានបើក', 'Push notifications are on'), L('ឧបករណ៍នេះនឹងទទួលដំណឹងភ្លាមៗ ទោះបិទ App ក៏ដោយ', 'This device gets alerts instantly, even when the app is closed'),
+    html`<button class="btn sm ghost" data-act="testPush">🧪 ${L('សាកល្បង', 'Test')}</button><button class="btn sm bad-ghost" data-act="disablePush">${L('បិទ', 'Turn off')}</button>`);
+  if (st === 'off') return box('info', '🔕', L('បើក Push Notification', 'Turn on push notifications'), L('ទទួលដំណឹង Approve, Stop, Payback ភ្លាមៗ ទោះមិនបានបើក App', 'Get approvals, stops and paybacks instantly, even when the app is closed'),
+    html`<button class="btn sm" data-act="enablePush">🔔 ${L('បើក Push', 'Turn on')}</button>`);
+  if (st === 'denied') return box('warn', '⛔', L('Push ត្រូវបានបិទក្នុង Browser', 'Push is blocked in this browser'), L('ចុចរូប 🔒 ក្បែរ Address bar → Notifications → Allow រួចចុច ⟳', 'Tap the 🔒 next to the address bar → Notifications → Allow, then refresh'));
+  if (st === 'ios-install') return box('info', '📲', L('iPhone: ត្រូវដំឡើង App ជាមុន', 'iPhone: install the app first'), L('ចុច Share ⬆️ → Add to Home Screen → បើក App ពី Home Screen → បើក Push', 'Tap Share ⬆️ → Add to Home Screen → open it from the Home Screen → turn on push'));
+  return box('muted', 'ℹ️', L('Browser នេះមិនគាំទ្រ Push', 'This browser does not support push'), L('App នៅតែបង្ហាញដំណឹង ពេលកំពុងបើក', 'The app still shows alerts while it is open'));
+}
+let ntReadTimer = null;
 function viewNotifications(el) {
   const items = S.notif.items || [];
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  mount(el, html`<div class="page-head"><div><h1>🔔 ${t('notifications')}</h1><p>${S.notif.unread ? S.notif.unread + L(' មិនទាន់អាន', ' unread') : L('បានអានទាំងអស់', 'All caught up')}</p></div>
-    <div class="actions">${perm === 'default' ? html`<button class="btn soft" data-act="enableNotif">🔔 ${t('enableNotif')}</button>` : ''}<button class="btn ghost" data-act="markAllRead">✓ ${t('markAllRead')}</button></div></div>
-    ${perm === 'denied' ? html`<div class="banner warn">${L('ការជូនដំណឹងលើឧបករណ៍ត្រូវបានបិទក្នុង Browser — បើកវិញក្នុង Site settings', 'Device notifications are blocked — allow them in the browser site settings')}</div>` : ''}
-    <div class="card">${items.length ? items.map(notifRow) : emptyBox('🔕')}</div>`);
+  const unread = items.filter(isUnread).length;
+  mount(el, html`<div class="page-head"><div><h1>🔔 ${t('notifications')}</h1><p>${S.notif.unread ? S.notif.unread + L(' មិនទាន់អាន', ' unread') : L('បានអានទាំងអស់ ✓', 'All caught up ✓')}</p></div>
+    <div class="actions">${S.notif.unread ? html`<button class="btn ghost" data-act="markAllRead">✓ ${t('markAllRead')}</button>` : ''}</div></div>
+    ${pushCard(false)}
+    <div class="card nt-list">${items.length ? items.map(notifRow) : emptyBox('🔕')}</div>`);
+  // opening the page = reading it: the badge clears by itself after a moment
+  clearTimeout(ntReadTimer);
+  if (S.notif.unread || unread) ntReadTimer = setTimeout(() => { if (route().name === 'notifications' && document.visibilityState === 'visible') markAllRead(true); }, 1500);
 }
-ACTIONS.openNotif = (b) => { const l = b.dataset.link; if (l) go(l.charAt(0) === '#' ? l : '#/bank/' + l); };
+function markAllRead(quiet) {
+  const maxMs = (S.notif.items || []).reduce((m, n) => Math.max(m, n.ms || 0), 0);
+  S.notif.unread = 0; S.notif.lastReadMs = Math.max(Date.now(), maxMs); S.notif.readIds = {};
+  updateBadges();
+  $$('.nt.unread').forEach(x => x.classList.remove('unread'));
+  if (route().name === 'notifications') { const p = $('.page-head p'); if (p) p.textContent = L('បានអានទាំងអស់ ✓', 'All caught up ✓'); const b = $('[data-act="markAllRead"]'); if (b) b.remove(); }
+  return api('markNotificationsRead', {}, { bg: true }).catch(e => { if (!quiet) toast(e.message, 'bad'); });
+}
+ACTIONS.openNotif = (b) => { markOneRead(b.dataset.id); b.classList.remove('unread'); const l = b.dataset.link; if (l) go(l.charAt(0) === '#' ? l : '#/bank/' + l); };
 ACTIONS.enableNotif = () => enableDeviceNotifications();
-ACTIONS.markAllRead = async () => {
-  try { await api('markNotificationsRead', {}); S.notif.unread = 0; S.notif.lastReadMs = Date.now(); updateBadges(); render(); } catch (e) { toast(e.message, 'bad'); }
-};
+ACTIONS.markAllRead = () => markAllRead(false);
 
 // ---------------------------------------------------------------------------
 // Audit logs / my logs
 // ---------------------------------------------------------------------------
+// Categories and friendly names for audit types (My Logs)
+const LOG_CATS = [
+  { id: 'all', ic: '📜', km: 'ទាំងអស់', en: 'All' },
+  { id: 'bank', ic: '🏦', km: 'ធនាគារ', en: 'Banks' },
+  { id: 'approve', ic: '✅', km: 'Approve / Reject', en: 'Approve / Reject' },
+  { id: 'phone', ic: '📱', km: 'ទូរស័ព្ទ / Counter', en: 'Phones / counter' },
+  { id: 'export', ic: '⬇️', km: 'ទាញយក', en: 'Downloads' },
+  { id: 'account', ic: '🔐', km: 'គណនី', en: 'Account' }
+];
+function logCat(type) {
+  const ty = String(type || '');
+  if (/^(APPROVE|REJECT)_/.test(ty)) return 'approve';
+  if (/^EXPORT_/.test(ty)) return 'export';
+  if (/LOGIN|LOGOUT|PASSWORD|TELEGRAM|^TG_|ACCOUNT|SETTINGS|AGENT_TYPE|SECURITY|SESSION|PUSH/.test(ty)) return 'account';
+  if (/COUNTER|RETURN|PHONE|STOCK|OFFSET|DAMAGED/.test(ty)) return 'phone';
+  if (/BANK|START|STOP|REUSE|PAYBACK|BILL|REMARK/.test(ty)) return 'bank';
+  return 'other';
+}
+const LOG_LABEL = {
+  LOGIN_SUCCESS: ['ចូលប្រព័ន្ធ', 'Signed in'], LOGOUT: ['ចេញពីប្រព័ន្ធ', 'Signed out'], LOGIN_FAILED: ['ចូលមិនបាន (Password ខុស)', 'Sign-in failed'],
+  ADD_BANK: ['បញ្ចូលធនាគារថ្មី', 'Added a bank'], ADD_BANK_DUPLICATE: ['ព្យាយាមបញ្ចូលធនាគារស្ទួន', 'Tried to add a duplicate bank'],
+  REQUEST_START_USE: ['ស្នើ Start Use', 'Requested start use'], STOP_USE: ['Stop Use', 'Stopped a bank'], REUSE_BANK: ['Reuse ធនាគារ', 'Reused a bank'],
+  SUBMIT_PAYBACK: ['ស្នើ Agent Payback', 'Submitted a payback'], CHANGE_START_DATE: ['កែថ្ងៃ Start', 'Changed a start date'], CHANGE_STOP_DATE: ['កែថ្ងៃ Stop', 'Changed a stop date'],
+  UPDATE_STAFF_BILL: ['កែ Staff / Bill', 'Changed staff / bill'],
+  APPROVE_ADD: ['Approve ធនាគារថ្មី', 'Approved a new bank'], APPROVE_START: ['Approve Start Use', 'Approved start use'], APPROVE_REUSE: ['Approve Reuse', 'Approved a reuse'], APPROVE_PAYBACK: ['Approve Payback', 'Approved a payback'],
+  REJECT_ADD_BANK: ['Reject ធនាគារថ្មី', 'Rejected a new bank'], REJECT_START: ['Reject Start Use', 'Rejected start use'], REJECT_REUSE: ['Reject Reuse', 'Rejected a reuse'], REJECT_PAYBACK: ['Reject Payback', 'Rejected a payback'],
+  ADD_PHONE_STOCK: ['បញ្ចូលទូរស័ព្ទក្នុងស្តុក', 'Added a stock phone'], UPDATE_PHONE_STOCK: ['កែស្ថានភាពទូរស័ព្ទ', 'Updated a phone'], OFFSET_PHONE_STOCK: ['Offset ទូរស័ព្ទ', 'Offset a phone'],
+  PHONE_MARKED_DAMAGED: ['កំណត់ទូរស័ព្ទខូច', 'Marked a phone damaged'], RETURN_TO_AGENT: ['ប្រគល់ទូរស័ព្ទឱ្យ Agent', 'Returned a phone to the agent'],
+  SELF_CHANGE_PASSWORD: ['ប្តូរ Password', 'Changed own password'], TELEGRAM_LINK: ['ភ្ជាប់ Telegram', 'Linked Telegram'], TELEGRAM_UNLINK: ['ផ្តាច់ Telegram', 'Unlinked Telegram'],
+  TG_UNAUTHORIZED: ['ចុច Approve ក្នុង Telegram ដោយគ្មានសិទ្ធិ', 'Telegram button without permission'], UPDATE_SETTINGS: ['កែការកំណត់', 'Changed settings'],
+  CREATE_ACCOUNT: ['បង្កើតគណនី', 'Created an account'], UPDATE_ACCOUNT_ROLE: ['កែគណនី / Role', 'Updated an account'], RESET_PASSWORD_SUCCESS: ['Reset Password', 'Reset a password'],
+  ACCOUNT_DEACTIVATED: ['បិទគណនី', 'Deactivated an account'], CREATE_AGENT_TYPE: ['បង្កើត Agent ថ្មី', 'Created an agent'], ACTION_PASSWORD_FAILED: ['Password បញ្ជាក់ខុស', 'Wrong confirm password'],
+  EXPORT_BANK_REPORT: ['ទាញយក Banks (Excel)', 'Downloaded banks'], EXPORT_PHONE_STOCK: ['ទាញយកស្តុកទូរស័ព្ទ', 'Downloaded phone stock'], EXPORT_ROSTER: ['ទាញយក Roster', 'Downloaded roster'],
+  EXPORT_PAYBACK_LOG: ['ទាញយក Paybacks', 'Downloaded paybacks'], EXPORT_COUNTER_LOG: ['ទាញយក Counter', 'Downloaded counter log'], EXPORT_MY_LOGS: ['ទាញយក My Logs', 'Downloaded my logs']
+};
+function logLabel(type) { const l = LOG_LABEL[type]; return l ? L(l[0], l[1]) : String(type || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()); }
+function logDevice(x) {
+  const d = String(x.device || '');
+  if (/telegram/i.test(d)) return '✈️ Telegram';
+  if (/iPhone|iPad|Android|Mobile/i.test(d)) return '📱 ' + L('ទូរស័ព្ទ', 'Phone');
+  if (/v3|Old|Legacy/i.test(d)) return '🗂️ ' + L('ប្រព័ន្ធចាស់', 'Old system');
+  return '💻 ' + L('កុំព្យូទ័រ', 'Computer');
+}
+const LOG_TONE = { approve: 'ok', bank: 'primary', phone: 'info', export: 'violet', account: 'gold', other: 'muted' };
+const LOG_IC = { approve: '✅', bank: '🏦', phone: '📱', export: '⬇️', account: '🔐', other: '•' };
+
+// ---- All audit logs (admins) ----
 let logSeq = 0;
 function viewLogs(el) {
-  const mine = route().name === 'mylogs' || !can('auditLogs');
-  mount(el, html`<div class="page-head"><div><h1>${mine ? '📜 ' + t('myLogs') : '🛡️ ' + t('logs')}</h1><p>${mine ? L('200 សកម្មភាពចុងក្រោយ', 'Last 200 actions') : L('400 សកម្មភាពចុងក្រោយ', 'Last 400 actions')}</p></div></div>
-    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="lgQ" type="search" placeholder="${L('ស្វែងរក ឈ្មោះ ប្រភេទ ឬព័ត៌មាន…', 'Search user, type or detail…')}" value="${S.ui.logQuery || ''}"></div><button class="btn ghost" id="lgGo">🔍</button></div>
-    <div id="lgBody"><div class="skeleton" style="height:240px"></div></div>`);
+  if (route().name === 'mylogs' || !can('auditLogs')) return viewMyLogs(el);
+  const q0 = S.ui.logQuery || '';
+  mount(el, html`<div class="page-head"><div><h1>🛡️ ${t('logs')}</h1><p>${L('400 សកម្មភាពចុងក្រោយ របស់អ្នកប្រើទាំងអស់', 'Last 400 actions of all users')}</p></div>
+    <div class="actions">${can('myLogs') ? html`<button class="btn ghost" data-go="#/mylogs">📜 ${t('myLogs')}</button>` : ''}</div></div>
+    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="lgQ" type="search" placeholder="${L('ស្វែងរក ឈ្មោះ ប្រភេទ ឬព័ត៌មាន…', 'Search user, type or detail…')}" value="${q0}"></div><button class="btn ghost" id="lgGo">🔍</button></div>
+    <div id="lgBody"></div>`);
+  const box = $('#lgBody', el);
+  const draw = (logs, updating) => {
+    if (!logs.length) return mount(box, emptyBox('📜'));
+    const danger = /FAIL|LOCK|DENIED|SECURITY|INVALID|REJECT|UNAUTHORIZED/;
+    mount(box, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}<div class="tbl-wrap"><table class="tbl tbl-logs"><thead><tr><th>${L('ពេលវេលា', 'Time')}</th><th>${t('username')}</th><th>Role</th><th>${L('ប្រភេទ', 'Type')}</th><th>${t('details')}</th><th>${L('ឧបករណ៍', 'Device')}</th></tr></thead>
+      <tbody>${logs.map(x => html`<tr style="cursor:default"><td class="mono xs nowrap">${x.time}</td><td class="b">${x.username}</td><td class="small nowrap">${x.role}</td>
+      <td><span class="badge ${danger.test(x.type) ? 'st-Stopped' : 'st-Available'}" title="${x.type}">${logLabel(x.type)}</span></td><td class="small wrap-cell">${x.details}</td><td class="xs muted nowrap" title="${x.device}">${logDevice(x)}</td></tr>`)}</tbody></table></div>`);
+  };
   const load = () => {
     const my = ++logSeq;
     S.ui.logQuery = $('#lgQ', el).value.trim();
-    api('logs', { scope: mine ? 'mine' : 'all', q: S.ui.logQuery }).then(r => {
-      if (my !== logSeq) return;
-      const box = $('#lgBody', el); if (!box) return;
-      if (!r.logs.length) return mount(box, emptyBox('📜'));
-      const danger = /FAIL|LOCK|DENIED|SECURITY|INVALID|REJECT/;
-      mount(box, html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('ពេលវេលា', 'Time')}</th>${mine ? '' : html`<th>${t('username')}</th><th>Role</th>`}<th>${L('ប្រភេទ', 'Type')}</th><th>${t('details')}</th><th>${L('ឧបករណ៍', 'Device')}</th></tr></thead>
-        <tbody>${r.logs.map(x => html`<tr style="cursor:default"><td class="mono xs" style="white-space:nowrap">${x.time}</td>${mine ? '' : html`<td class="b">${x.username}</td><td class="small">${x.role}</td>`}
-        <td><span class="badge ${danger.test(x.type) ? 'st-Stopped' : 'st-Available'}">${x.type}</span></td><td class="small" style="min-width:260px">${x.details}</td><td class="xs muted" style="max-width:200px">${x.device}</td></tr>`)}</tbody></table></div>`);
-    }).catch(e => { const box = $('#lgBody', el); if (box) mount(box, html`<div class="banner bad">${e.message}</div>`); });
+    const key = 'all|' + S.ui.logQuery;
+    const c = S.ui.logCache[key];
+    if (c) draw(c.logs, true); else mount(box, skelTable(10));
+    api('logs', { scope: 'all', q: S.ui.logQuery }, { bg: !!c }).then(r => {
+      if (my !== logSeq || !box.isConnected) return;
+      S.ui.logCache[key] = { logs: r.logs, at: Date.now() };
+      draw(r.logs, false);
+    }).catch(e => { if (box.isConnected && !c) mount(box, html`<div class="banner bad">${e.message}</div>`); });
   };
   $('#lgGo', el).addEventListener('click', load);
   $('#lgQ', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
   load();
 }
+
+// ---- My Logs: only what I did (the server filters by the signed-in account) ----
+const MY_RANGES = [['1', ['ថ្ងៃនេះ', 'Today']], ['7', ['7 ថ្ងៃ', '7 days']], ['30', ['30 ថ្ងៃ', '30 days']], ['all', ['ទាំងអស់', 'All time']]];
+function ymdAgo(days) { const d = new Date(Date.now() - days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function myLogState() {
+  if (!S.ui.my) S.ui.my = { range: '30', q: '', cat: 'all', logs: null, next: 0, key: '' };
+  return S.ui.my;
+}
+let myLogSeq = 0;
+function viewMyLogs(el) {
+  const st = myLogState();
+  const p = S.profile || {};
+  mount(el, html`<div class="page-head"><div><h1>📜 ${t('myLogs')}</h1><p>🔒 ${L('មានតែអ្នកទេដែលឃើញបញ្ជីនេះ', 'Only you can see this list')} • ${p.username}</p></div>
+    <div class="actions">${can('auditLogs') ? html`<button class="btn ghost" data-go="#/logs">🛡️ ${t('logs')}</button>` : ''}<button class="btn ghost" data-act="exportMyLogs">⬇️ ${t('export')}</button></div></div>
+    <div id="mlSum"></div>
+    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="mlQ" type="search" placeholder="${L('ស្វែងរក លេខគណនី Record ឬព័ត៌មាន…', 'Search bank number, record or detail…')}" value="${st.q}"></div>
+      <div class="seg">${MY_RANGES.map(([id, lb]) => html`<button class="${st.range === id ? 'on' : ''}" data-act="myRange" data-r="${id}">${L(lb[0], lb[1])}</button>`)}</div></div>
+    <div class="chips" id="mlCats" style="margin-bottom:12px"></div>
+    <div id="mlBody"></div>`);
+  const qi = $('#mlQ', el); let tmr;
+  qi.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = qi.value.trim(); loadMyLogs(false); }, 350); });
+  loadMyLogs(false, true);
+}
+function myLogKey(st) { return st.range + '|' + st.q; }
+function loadMyLogs(more, fromView) {
+  const st = myLogState();
+  const key = myLogKey(st);
+  const body = $('#mlBody'); if (!body) return;
+  if (!more) {
+    if (st.key === key && st.logs) { drawMyLogs(true); if (fromView && Date.now() - (st.at || 0) < 30000) { const u = $('.upd-row', body); if (u) u.remove(); return; } }
+    else { st.logs = null; st.next = 0; mount(body, skelList(5)); mount($('#mlSum'), ''); mount($('#mlCats'), ''); }
+  }
+  const my = ++myLogSeq;
+  const d = { scope: 'mine', q: st.q };
+  if (st.range !== 'all') d.from = ymdAgo(Number(st.range) - 1);
+  if (more && st.next) d.before = st.next;
+  api('logs', d, { bg: !!(st.logs && st.logs.length) }).then(r => {
+    if (my !== myLogSeq || myLogKey(st) !== key) return;
+    st.key = key; st.at = Date.now();
+    st.logs = more && st.logs ? st.logs.concat(r.logs) : r.logs;
+    st.next = r.nextBefore || 0;
+    drawMyLogs(false);
+  }).catch(e => { const b = $('#mlBody'); if (b && !st.logs) mount(b, html`<div class="banner bad">${e.message}</div>`); });
+}
+function dayTitle(ymd) {
+  if (ymd === ymdAgo(0)) return L('ថ្ងៃនេះ', 'Today');
+  if (ymd === ymdAgo(1)) return L('ម្សិលមិញ', 'Yesterday');
+  return ymd;
+}
+function drawMyLogs(updating) {
+  const st = myLogState();
+  const body = $('#mlBody'); if (!body || !st.logs) return;
+  const all = st.logs;
+  const counts = { all: all.length };
+  all.forEach(x => { const c = logCat(x.type); counts[c] = (counts[c] || 0) + 1; });
+  const today = ymdAgo(0);
+  const nToday = all.filter(x => String(x.time).slice(0, 10) === today).length;
+  const lastLogin = all.find(x => x.type === 'LOGIN_SUCCESS');
+  mount($('#mlSum'), html`<div class="kpis kpis-sm">
+    <div class="kpi tone-info"><div class="k"><span class="ic">📅</span>${L('ថ្ងៃនេះ', 'Today')}</div><div class="v">${nToday}</div><div class="s">${L('សកម្មភាព', 'actions')}</div></div>
+    <div class="kpi tone-ok"><div class="k"><span class="ic">✅</span>Approve / Reject</div><div class="v">${counts.approve || 0}</div><div class="s">${L(MY_RANGES.find(r => r[0] === st.range)[1][0], MY_RANGES.find(r => r[0] === st.range)[1][1])}</div></div>
+    <div class="kpi tone-violet"><div class="k"><span class="ic">🏦</span>${L('ការងារធនាគារ', 'Bank work')}</div><div class="v">${(counts.bank || 0) + (counts.phone || 0)}</div><div class="s">${L('ធនាគារ + ទូរស័ព្ទ', 'banks + phones')}</div></div>
+    <div class="kpi tone-warn"><div class="k"><span class="ic">🔐</span>${L('Login ចុងក្រោយ', 'Last sign-in')}</div><div class="v" style="font-size:16px">${lastLogin ? String(lastLogin.time).slice(5, 16) : '-'}</div><div class="s">${lastLogin ? logDevice(lastLogin) : ''}</div></div></div>`);
+  if (!LOG_CATS.some(c => c.id === st.cat)) st.cat = 'all';
+  mount($('#mlCats'), html`${LOG_CATS.filter(c => c.id === 'all' || counts[c.id]).map(c => html`<button class="chip ${st.cat === c.id ? 'on' : ''}" data-act="myCat" data-c="${c.id}">${c.ic} ${L(c.km, c.en)} <span class="n">${counts[c.id] || 0}</span></button>`)}`);
+  const list = st.cat === 'all' ? all : all.filter(x => logCat(x.type) === st.cat);
+  if (!list.length) return mount(body, html`${emptyBox('📜', st.q ? L('រកមិនឃើញ', 'Nothing found') : L('មិនទាន់មានសកម្មភាពក្នុងរយៈពេលនេះ', 'No activity in this period'))}${st.next ? html`<div class="row" style="justify-content:center"><button class="btn ghost" data-act="myMore">⬇️ ${L('មើលចាស់ជាងនេះ', 'Load older')}</button></div>` : ''}`);
+  const groups = [];
+  list.forEach(x => { const day = String(x.time).slice(0, 10); let g = groups[groups.length - 1]; if (!g || g.day !== day) groups.push(g = { day, items: [] }); g.items.push(x); });
+  mount(body, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}${groups.map(g => html`<div class="ml-day"><div class="ml-dh"><span>${dayTitle(g.day)}</span><span class="xs muted">${g.items.length}</span></div>
+    <div class="card ml-list">${g.items.map(x => { const c = logCat(x.type); return html`<div class="ml-it tone-${LOG_TONE[c]}">
+      <div class="ml-ic">${LOG_IC[c]}</div>
+      <div class="grow"><div class="row between wrap" style="gap:6px"><div class="b small">${logLabel(x.type)}</div><div class="xs muted mono nowrap">${String(x.time).slice(11, 16)}</div></div>
+      <div class="small muted ml-det">${x.details}</div><div class="xs muted" style="margin-top:3px">${logDevice(x)}</div></div></div>`; })}</div></div>`)}
+    ${st.next ? html`<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-act="myMore">⬇️ ${L('មើលចាស់ជាងនេះ', 'Load older')}</button></div>` : html`<div class="xs muted" style="text-align:center;margin-top:12px">${L('— ចប់ —', '— end —')}</div>`}`);
+}
+ACTIONS.myRange = (b) => { const st = myLogState(); st.range = b.dataset.r; $$('[data-act="myRange"]').forEach(x => x.classList.toggle('on', x === b)); loadMyLogs(false); };
+ACTIONS.myCat = (b) => { myLogState().cat = b.dataset.c; drawMyLogs(false); };
+ACTIONS.myMore = (b) => { busy(b, true); loadMyLogs(true); };
+ACTIONS.exportMyLogs = () => {
+  const st = myLogState(); const list = st.logs || [];
+  if (!list.length) return toast(L('គ្មានទិន្នន័យសម្រាប់ទាញយក', 'Nothing to download'), 'warn');
+  downloadSheet(`GO7_MyLogs_${(S.profile || {}).username}_${todayYmd()}`, 'My logs', ['Time', 'Action', 'Type', 'Details', 'Device'],
+    list.map(x => [x.time, logLabel(x.type), x.type, x.details, x.device]), 'EXPORT_MY_LOGS');
+};
 
 // ---------------------------------------------------------------------------
 // Settings: profile, password, Telegram, exchange rate, agents, users, roles
@@ -1155,7 +1623,7 @@ const PERM_BTN_LABELS = {
   opCardWaiting: '⏳ Operating: Waiting Approval', opCardPendingCounter: '📥 Operating: Pending Counter Receive', opCardReturnedAgent: '📤 Operating: Return to Agent',
   startUse: '▶️ Start Use', stopUse: '🛑 Stop Use', reuse: '🔄 Reuse', payback: '💰 Agent Payback', editStartDate: '📅 Edit Start Date (✏️)', editStopDate: '🛑 Edit Stop Date (✏️)',
   editStaffBill: '👤 Edit Staff In Use & Big/Small Bill (✏️)', viewBillPeriods: '👁️ View Bill Usage Periods', viewRemarkDetail: '📝 View Full Remark',
-  viewImeiPhotos: '🔢 View IMEI & 6 Staged Photos', resetBillHistory: '🔄 Reset Old Bill Switch History', inAppTgApprove: '⚡ In-App / Telegram Approve & Reject',
+  viewImeiPhotos: '🔢 View IMEI & 6 Staged Photos', resetBillHistory: '🔄 Reset Old Bill Switch History', inAppTgApprove: '⚡ In-App Approve & Reject (App)', tgApprove: '✈️ Telegram Group Approve & Reject (+ Link Telegram)',
   counterRec: '📥 Counter Received', counterRet: '📤 Return to Agent', viewCounterHistory: '🏢 Counter History', phoneInv: '📱 Open Phone Stock',
   phoneInvAdd: '➕ Add Phone to Stock', invReturnAgent: '📤 Return to Agent (Phone Stock)', invToStaff: '🔵 To Staff Stock', invOffset: '🔄 Offset Old Phone Stock',
   invDamaged: '🔴 Mark Phone Damaged', phoneInvManage: '🛠️ Available / Restore Phone', viewBanksReport: '🏦 Banks Data Explorer', viewDetailReport: '📊 Detailed Debt/Pay Report',
@@ -1164,7 +1632,7 @@ const PERM_BTN_LABELS = {
 };
 const PERM_GROUPS = [
   { t: '⚡ 1. Operating', keys: ['viewOperating', 'opCardStartUse', 'opCardStopUse', 'opCardReuse', 'opCardPayback', 'opCardWaiting', 'opCardPendingCounter', 'opCardReturnedAgent'] },
-  { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove'] },
+  { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove', 'tgApprove'] },
   { t: '🏢 3. Counter', keys: ['viewCounterHistory', 'counterRec', 'counterRet'] },
   { t: '📱 4. Phone stock', keys: ['phoneInv', 'phoneInvAdd', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged', 'phoneInvManage'] },
   { t: '📊 5. Reports & export', keys: ['viewBanksReport', 'viewDetailReport', 'viewRoster', 'exportBank', 'exportPhone', 'exportRoster'] },
@@ -1180,16 +1648,20 @@ const LINKED_PAIRS = {
 
 function viewSettings(el) {
   const p = S.profile || {}, d = S.data;
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   const sections = [];
+  const tgOk = can('tgApprove');
+  const tgRoles = (d.settings && d.settings.tgApproverRoles) || [];
   sections.push(html`<div class="card"><div class="card-h"><h3>👤 ${t('profile')}</h3></div><div class="card-b">
     <div class="row" style="margin-bottom:14px"><div class="avatar" style="width:52px;height:52px;font-size:18px">${initials(p.username)}</div><div><div class="b" style="font-size:17px">${p.username}</div><div class="small muted">${p.staffName || '-'} • ${p.staffId || '-'} • ${p.role}</div></div></div>
     <div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
-      ${perm === 'default' ? html`<button class="btn ghost" data-act="enableNotif">🔔 ${t('enableNotif')}</button>` : html`<span class="badge ${perm === 'granted' ? 'st-InUse' : 'st-Rejected'}">🔔 ${perm === 'granted' ? L('ការជូនដំណឹងបើក', 'Notifications on') : perm === 'denied' ? L('ការជូនដំណឹងបិទ', 'Notifications blocked') : L('មិនគាំទ្រ', 'Not supported')}</span>`}
       <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button><button class="btn ghost" data-act="toggleLang">🌐 ${LANG === 'en' ? 'ខ្មែរ' : 'English'}</button>
-      <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div></div></div>`);
-  sections.push(html`<div class="card"><div class="card-h"><h3>✈️ ${t('telegram')}</h3>${p.telegramLinked ? html`<span class="badge st-InUse">✓ ${L('បានភ្ជាប់', 'Linked')}</span>` : html`<span class="badge st-Rejected">${L('មិនទាន់ភ្ជាប់', 'Not linked')}</span>`}</div><div class="card-b">
-    <p class="small muted" style="margin-top:0">${L('ភ្ជាប់គណនី Telegram របស់អ្នក ដើម្បីទទួលការជូនដំណឹង ហើយ (បើមានសិទ្ធិ) ចុច Approve / Reject ក្នុង Telegram បាន។ អ្នកដែលមិនបានភ្ជាប់ នឹងមិនអាចចុចប៊ូតុងក្នុង Group បានទេ។', 'Link your Telegram account to receive alerts and, if permitted, approve or reject in Telegram. Unlinked people cannot use the group buttons.')}</p>
+      <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div>
+    <div style="margin-top:14px">${pushCard(true)}</div></div></div>`);
+  // Telegram linking is only for roles allowed to approve in the group (Role Settings → tgApprove)
+  if (tgOk || p.telegramLinked) sections.push(html`<div class="card"><div class="card-h"><h3>✈️ ${t('telegram')} • Approve ${L('ក្នុង Group', 'in group')}</h3>${p.telegramLinked ? html`<span class="badge st-InUse">✓ ${L('បានភ្ជាប់', 'Linked')}</span>` : html`<span class="badge st-Rejected">${L('មិនទាន់ភ្ជាប់', 'Not linked')}</span>`}</div><div class="card-b">
+    ${tgOk ? html`<p class="small muted" style="margin-top:0">${L('ភ្ជាប់ Telegram របស់អ្នក ដើម្បីចុច Approve / Reject ក្នុង Group បាន។ អ្នកដែលមិនបានភ្ជាប់ ឬ Role មិនមានសិទ្ធិ នឹងមិនអាចចុចប៊ូតុងក្នុង Group បានទេ។', 'Link your Telegram to approve or reject in the group. People who are not linked, or whose role is not allowed, cannot use the group buttons.')}</p>`
+      : html`<div class="banner warn" style="margin-top:0">${L('Role របស់អ្នក (' + p.role + ') មិនមានសិទ្ធិ Approve ក្នុង Telegram ទេ — ប៊ូតុងក្នុង Group នឹងមិនដំណើរការសម្រាប់អ្នកឡើយ។', 'Your role (' + p.role + ') cannot approve in Telegram — the group buttons will not work for you.')}</div>`}
+    ${tgRoles.length ? html`<div class="small" style="margin-bottom:12px"><span class="muted">🔐 ${L('Role ដែល Approve ក្នុង Group បាន:', 'Roles that can approve in the group:')}</span> ${tgRoles.map(r => html`<span class="chip chip-static ${r === p.role ? 'on' : ''}">${r}</span> `)}</div>` : ''}
     <div id="tgBox" class="actions">${p.telegramLinked ? html`<button class="btn bad-ghost" data-act="tgUnlink" data-u="">${t('unlink')}</button>` : html`<button class="btn" data-act="tgLink">🔗 ${t('link')} Telegram</button>`}</div></div></div>`);
   if (can('saveExchangeRate')) sections.push(html`<div class="card"><div class="card-h"><h3>💱 ${t('rate')}</h3></div><div class="card-b">
     <div class="field"><label for="setRate">1 USD = ? VND</label><input class="input mono" id="setRate" type="number" inputmode="numeric" min="1000" max="100000" value="${d.settings.exchangeRate}"></div>
@@ -1200,15 +1672,18 @@ function viewSettings(el) {
   const admin = can('roleSettings');
   mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>v${APP_VERSION} • ${L('Server', 'Server')} v${d.version}</p></div></div>
     <div class="two"><div class="col" style="gap:var(--gap)">${sections.slice(0, 2)}</div><div class="col" style="gap:var(--gap)">${sections.slice(2)}</div></div>
-    ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div><div id="usersBox"><div class="skeleton" style="height:160px"></div></div>` : ''}
+    ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div>` : ''}
     ${admin && d.settings.rolePermissions ? html`<div class="section-title"><h3>🛡️ ${t('rolePerms')}</h3><button class="btn sm" data-act="saveRoles">💾 ${t('save')}</button></div>
       <div class="banner warn">${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4) ដើម្បីកុំឱ្យជាន់គ្នា។', 'While the old system and v4 run side by side, edit permissions in one place only (v4) to avoid overwriting.')}</div>
+      <div class="banner info">✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។ កំណត់ដាច់ពីគ្នាបានតាម Role។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app. Set each one per role.')}</div>
       <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>` : ''}`);
   if (admin) loadUsers();
 }
 
 function permMatrix(rp) {
-  S.ui.permDraft = JSON.parse(JSON.stringify(rp));
+  // keep unsaved ticks when the page refreshes in the background
+  if (!S.ui.permDirty || !S.ui.permDraft) S.ui.permDraft = JSON.parse(JSON.stringify(rp));
+  rp = S.ui.permDraft;
   const primary = (S.profile || {}).isPrimaryAdmin;
   const cell = (role, kind, key) => {
     const v = !!(((rp[role] || {})[kind] || {})[key]);
@@ -1231,10 +1706,12 @@ document.addEventListener('change', (e) => {
     const box = document.querySelector(`[data-perm="${role}|${kind}|${k}"]`); if (box) box.checked = v;
   };
   set(key, cb.checked);
+  S.ui.permDirty = true;
   if (kind === 'btns' && cb.checked && LINKED_PAIRS[key]) LINKED_PAIRS[key].forEach(k => set(k, true));
 });
 ACTIONS.saveRoles = () => confirmPwd(t('rolePerms'), async (pwd) => {
   const r = await api('saveSettings', { rolePermissions: S.ui.permDraft, actionPassword: pwd });
+  S.ui.permDirty = false;
   toast(msg(r.message), 'ok'); await loadData(true);
 });
 ACTIONS.saveRate = () => {
@@ -1290,13 +1767,16 @@ async function loadUsers() {
     const r = await api('users', {});
     S.ui.users = r.users;
     if (!$('#usersBox')) return;
-    mount($('#usersBox'), html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t('username')}</th><th>${L('ឈ្មោះ', 'Name')}</th><th>Staff ID</th><th>Role</th><th>${t('status')}</th><th>Telegram</th><th>${L('Login ចុងក្រោយ', 'Last login')}</th><th></th></tr></thead><tbody>
+    const tgRoles = (S.data.settings && S.data.settings.tgApproverRoles) || [];
+    const out = html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t('username')}</th><th>${L('ឈ្មោះ', 'Name')}</th><th>Staff ID</th><th>Role</th><th>${t('status')}</th><th>Telegram</th><th>${L('Login ចុងក្រោយ', 'Last login')}</th><th></th></tr></thead><tbody>
       ${r.users.map(u => html`<tr style="cursor:default"><td class="b mono">${u.username}${u.mustChange ? html` <span class="badge st-Pending" title="must change">🔑</span>` : ''}${u.hashed ? '' : html` <span class="badge st-Rejected" title="${L('មិនទាន់ hash (Login v4 ម្តងនឹង hash)', 'Not hashed yet (hashed at first v4 login)')}">#</span>`}</td>
         <td>${u.staffName}</td><td class="mono">${u.staffId}</td><td>${u.role}</td>
         <td>${u.status === 'Active' ? html`<span class="badge st-InUse">Active</span>` : html`<span class="badge st-Stopped">${u.status}</span>`}${u.failed ? html` <span class="xs muted">✕${u.failed}</span>` : ''}</td>
-        <td>${u.telegramLinked ? html`<button class="chip" data-act="tgUnlink" data-u="${u.username}" title="${t('unlink')}">✓ ✕</button>` : '-'}</td><td class="xs mono">${u.lastLogin || '-'}</td>
+        <td class="nowrap">${u.telegramLinked ? html`<button class="chip" data-act="tgUnlink" data-u="${u.username}" title="${t('unlink')}">✓ ✕</button>` : '-'}${tgRoles.length && tgRoles.indexOf(u.role) < 0 ? html` <span class="xs muted" title="${L('Role នេះ Approve ក្នុង Group មិនបាន', 'This role cannot approve in the group')}">🚫</span>` : ''}</td><td class="xs mono">${u.lastLogin || '-'}</td>
         <td style="white-space:nowrap">${u.role !== 'Admin' ? html`<button class="chip" data-act="userEdit" data-u="${u.username}">✏️</button> <button class="chip" data-act="userReset" data-u="${u.username}">🔑</button> <button class="chip" data-act="userActive" data-u="${u.username}" data-on="${u.status === 'Active' ? '0' : '1'}">${u.status === 'Active' ? '⛔' : '✅'}</button>` : html`<button class="chip" data-act="userReset" data-u="${u.username}">🔑</button>`}</td></tr>`)}
-    </tbody></table></div>`);
+    </tbody></table></div>`;
+    S.ui.usersHtml = rv(out);
+    mount($('#usersBox'), out);
   } catch (e) { mount(box, html`<div class="banner bad">${e.message}</div>`); }
 }
 ACTIONS.userEdit = (b) => {
@@ -1370,7 +1850,7 @@ function offsetOptions() {
   reusablePhones().forEach(p => o.push([p.phoneId, `🔄 Offset [${p.phoneId}] ${p.model} (${p.color}) ${p.stockStatus === 'Returned to Agent' ? '📤' : '🔵'}${p.owner ? ' ' + p.owner : ''}`]));
   return o;
 }
-async function afterWrite(m, r) { m.close(); toast(msg(r.message), 'ok'); await loadData(true); }
+async function afterWrite(m, r) { m.close(); toast(msg(r.message), 'ok'); await loadData(true); pollNow(); }
 function needPhotos(store, keys) {
   const miss = keys.filter(k => !store[k]);
   if (miss.length) throw new Error(L('សូមថតរូបឱ្យគ្រប់ (' + miss.length + ' រូបនៅខ្វះ)', 'Please add all photos (' + miss.length + ' missing)'));
@@ -1658,11 +2138,17 @@ ACTIONS.resetApi = () => {
   S.api = ''; LS.del('api'); render();
 };
 ACTIONS.logout = async () => {
+  if (LS.get('pushOn', false)) { try { await disablePush(); } catch (e) {} }
   try { if (S.token) await api('logout', {}, { silentAuth: true }); } catch (e) {}
-  S.token = ''; LS.del('token'); S.data = null; S.photoCache = {}; S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {} }; LS.del('ntLast');
+  S.token = ''; LS.del('token'); S.data = null; S.dataSig = ''; S.photoCache = {}; S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {}, readIds: {} }; LS.del('ntLast');
+  S.ui.rosterCache = {}; S.ui.logCache = {}; S.ui.apHist = null; S.ui.usersHtml = ''; S.ui.users = null; S.ui.my = null; S.ui.apPick = {}; S.ui.permDirty = false; S.ui.permDraft = null;
+  clearSnap(); idbDel('auth');
   stopPolling(); closeAllModals(); location.hash = ''; render();
 };
-ACTIONS.refresh = async (b) => { b.classList.add('spin'); await loadData(false); toast(t('synced'), 'ok'); };
+ACTIONS.refresh = async (b) => { b.classList.add('spin'); await Promise.all([loadData(false), pollTick()]); b.classList.remove('spin'); toast(t('synced'), 'ok'); };
+ACTIONS.enablePush = () => enablePush();
+ACTIONS.disablePush = () => disablePush();
+ACTIONS.testPush = async (b) => { busy(b, true); try { const r = await api('pushTest', {}); toast(msg(r.message), 'ok'); } finally { busy(b, false); } };
 ACTIONS.moreMenu = () => moreMenu();
 ACTIONS.viewPhoto = (b) => viewPhoto(b.dataset.url, b.dataset.cap);
 
