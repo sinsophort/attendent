@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.1.1';
+const APP_VERSION = '4.2.0';
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('go7v4.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('go7v4.' + k, JSON.stringify(v)); } catch (e) {} },
@@ -47,7 +47,7 @@ const T = {
   dashboard: ['ផ្ទាំងសង្ខេប', 'Dashboard'], banks: ['ធនាគារ', 'Banks'], approvals: ['សំណើ Approve', 'Approvals'],
   counter: ['Counter', 'Counter'], stock: ['ស្តុកទូរស័ព្ទ', 'Phone stock'], roster: ['Roster ប្រចាំខែ', 'Monthly roster'],
   reports: ['របាយការណ៍', 'Reports'], notifications: ['ការជូនដំណឹង', 'Notifications'], settings: ['ការកំណត់', 'Settings'],
-  logs: ['កំណត់ហេតុប្រព័ន្ធ', 'Audit logs'], myLogs: ['សកម្មភាពរបស់ខ្ញុំ', 'My activity'], more: ['ផ្សេងៗ', 'More'], home: ['ដើម', 'Home'],
+  logs: ['Audit Logs', 'Audit Logs'], myLogs: ['My Logs', 'My Logs'], charts: ['ក្រាប & ស្ថិតិ', 'Charts'], more: ['ផ្សេងៗ', 'More'], home: ['ដើម', 'Home'],
   login: ['ចូលប្រព័ន្ធ', 'Log in'], logout: ['ចាកចេញ', 'Log out'], username: ['ឈ្មោះគណនី', 'Account'], password: ['ពាក្យសម្ងាត់', 'Password'],
   loginHint: ['ប្រើគណនីដដែលនឹងប្រព័ន្ធចាស់', 'Use the same account as the old system'],
   search: ['ស្វែងរក ធនាគារ ឈ្មោះ លេខ IMEI…', 'Search bank, name, number, IMEI…'],
@@ -74,7 +74,7 @@ const T = {
   synced: ['បានធ្វើបច្ចុប្បន្នភាព', 'Synced'], theme: ['ពន្លឺ / ងងឹត', 'Light / dark'],
   enableNotif: ['បើកការជូនដំណឹងលើឧបករណ៍', 'Enable device notifications'], markAllRead: ['សម្គាល់ថាបានអានទាំងអស់', 'Mark all as read'],
   installApp: ['ដំឡើងជា App', 'Install app'], changePwd: ['ប្តូរ Password', 'Change password'], oldPwd: ['Password បច្ចុប្បន្ន', 'Current password'],
-  newPwd: ['Password ថ្មី', 'New password'], confirmPwd: ['វាយ Password ថ្មីម្តងទៀត', 'Repeat new password'], pwdRule: ['យ៉ាងហោច 6 តួ មានទាំងអក្សរ និងលេខ', 'At least 6 characters with letters and numbers'],
+  newPwd: ['Password ថ្មី', 'New password'], confirmPwd: ['វាយ Password ថ្មីម្តងទៀត', 'Repeat new password'], pwdRule: ['យ៉ាងហោច 8 តួ មានទាំងអក្សរ និងលេខ ហើយមិនដាក់ឈ្មោះគណនី', 'At least 8 characters, letters and numbers, not your account name'],
   mustChange: ['សូមកំណត់ Password ផ្ទាល់ខ្លួន មុនចូលប្រើ', 'Please set your own password before continuing'],
   telegram: ['Telegram', 'Telegram'], link: ['ភ្ជាប់', 'Link'], unlink: ['ផ្តាច់', 'Unlink'], users: ['គណនីអ្នកប្រើ', 'User accounts'], rolePerms: ['សិទ្ធិតាម Role', 'Role permissions'],
   agents: ['ប្រភេទ Agent', 'Agent types'], rate: ['អត្រាប្តូរប្រាក់', 'Exchange rate'], profile: ['គណនីរបស់ខ្ញុំ', 'My account'],
@@ -90,7 +90,7 @@ const T = {
   month: ['ខែ', 'Month'], today: ['ថ្ងៃនេះ', 'Today'],
   photos: ['រូបថត', 'Photos'], timeline: ['ដំណើរការ', 'Timeline'], details: ['ព័ត៌មានលម្អិត', 'Details'], paybacks: ['ប្រវត្តិការសង', 'Payback history'],
   cycles: ['ជុំប្រើប្រាស់ (Reuse)', 'Usage cycles (reuse)'],
-  apiSetup: ['ភ្ជាប់ទៅ Server v4', 'Connect to the v4 server'], apiUrl: ['Link Web App (…/exec)', 'Web app link (…/exec)'],
+  apiSetup: ['ការកំណត់ការតភ្ជាប់', 'Connection setup'], apiUrl: ['Link Web App (…/exec)', 'Web app link (…/exec)'],
   apiHint: ['ចម្លងពី Apps Script → Deploy → Web app URL', 'Copy it from Apps Script → Deploy → Web app URL'],
   sessionExpired: ['Session ផុតកំណត់ សូម Login ម្តងទៀត', 'Session expired, please log in again']
 };
@@ -136,6 +136,7 @@ const S = {
   online: navigator.onLine,
   notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {}, readIds: {} },
   ui: { bankFilter: 'all', bankQuery: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null },
+  clockOff: 0, lastPoll: 0,
   photoCache: {}
 };
 function can(btn) {
@@ -145,6 +146,10 @@ function can(btn) {
   return !!b[btn];
 }
 function canAny(list) { return list.some(can); }
+// drop cached pages of the previous session (another person may sign in next)
+function resetUiCaches() {
+  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, rosterData: null });
+}
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
 
 // ---------------------------------------------------------------------------
@@ -153,17 +158,17 @@ function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col
 class ApiError extends Error { constructor(res) { super(msg(res.message) || res.code || 'Error'); this.code = res.code; this.res = res; } }
 async function api(action, data, opts) {
   const o = opts || {};
-  if (!S.api) throw new ApiError({ code: 'NO_API', message: { km: 'មិនទាន់កំណត់ Link Server', en: 'Server link not set' } });
+  if (!S.api) throw new ApiError({ code: 'NO_API', message: { km: 'មិនទាន់កំណត់ការតភ្ជាប់', en: 'Connection is not set up' } });
   const body = JSON.stringify({ action, token: S.token, data: data || {}, meta: { ua: navigator.userAgent.slice(0, 160), v: APP_VERSION } });
   let res;
   if (!o.bg) netBusy(1);
   try {
     const r = await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow', credentials: 'omit', cache: 'no-store' });
     const txt = await r.text();
-    try { res = JSON.parse(txt); } catch (e) { throw new ApiError({ code: 'BAD_RESPONSE', message: { km: 'Server ឆ្លើយតបមិនត្រឹមត្រូវ (ពិនិត្យ Link Web App)', en: 'Unexpected server response (check the web app link)' } }); }
+    try { res = JSON.parse(txt); } catch (e) { throw new ApiError({ code: 'BAD_RESPONSE', message: { km: 'ប្រព័ន្ធមិនឆ្លើយតបត្រឹមត្រូវ សូមព្យាយាមម្តងទៀតបន្តិចទៀត', en: 'The system did not answer correctly, please try again shortly' } }); }
   } catch (e) {
     if (e instanceof ApiError) throw e;
-    throw new ApiError({ code: 'NETWORK', message: { km: 'មិនអាចភ្ជាប់ទៅ Server បាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot reach the server, check your connection' } });
+    throw new ApiError({ code: 'NETWORK', message: { km: 'មិនអាចភ្ជាប់ប្រព័ន្ធបាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot connect, please check your internet' } });
   } finally { if (!o.bg) netBusy(-1); }
   if (!res.ok) {
     if ((res.code === 'AUTH') && !o.silentAuth) { onSessionLost(msg(res.message)); }
@@ -180,8 +185,7 @@ function netBusy(d) {
 }
 function onSessionLost(text) {
   S.token = ''; LS.del('token'); S.data = null; clearSnap(); idbDel('auth');
-  // drop cached pages of the old session (another person may sign in next)
-  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, apPick: {}, permDirty: false, permDraft: null });
+  resetUiCaches();
   stopPolling();
   closeAllModals();
   render();
@@ -198,6 +202,8 @@ function toast(text, kind, title, onClick) {
   el.innerHTML = rv(html`<div>${kind === 'ok' ? '✅' : kind === 'bad' ? '⛔' : kind === 'warn' ? '⚠️' : '🔔'}</div><div class="grow">${title ? html`<div class="ti">${title}</div>` : ''}<div>${text}</div></div>`);
   el.addEventListener('click', () => { el.remove(); if (onClick) onClick(); });
   root.appendChild(el);
+  // keep the screen readable: at most 3 toasts at once (oldest go first)
+  while (root.children.length > 3) root.firstElementChild.remove();
   setTimeout(() => el.remove(), kind === 'bad' ? 7000 : 4500);
 }
 let modalStack = [];
@@ -240,9 +246,58 @@ function busy(btn, on) {
 function pwdField(id, label, opts) {
   const o = opts || {};
   return html`<div class="field"><label for="${id}" class="${o.req === false ? '' : 'req'}">${label}</label>
-    <div class="pwd-wrap"><input class="input" type="password" id="${id}" autocomplete="${o.ac || 'current-password'}" ${o.autofocus ? raw('autofocus') : ''} />
+    <div class="pwd-wrap"><input class="input" type="password" id="${id}" autocomplete="${o.ac || 'current-password'}" ${o.autofocus ? raw('autofocus') : ''} ${o.meter ? raw(`data-meter="1" data-user="${esc(o.user || '')}"`) : ''} />
     <button type="button" class="eye" data-act="togglePwd" data-for="${id}" aria-label="show">👁️</button></div>
-    ${o.hint ? html`<div class="hint">${o.hint}</div>` : ''}</div>`;
+    ${o.gen ? html`<div class="row wrap" style="gap:6px;margin-top:6px"><button type="button" class="chip" data-act="genPwd" data-for="${id}">🎲 ${L('បង្កើត Password ខ្លាំង', 'Generate a strong password')}</button><button type="button" class="chip" data-act="copyPwd" data-for="${id}">📋 ${L('ចម្លង', 'Copy')}</button></div>` : ''}
+    ${o.meter ? html`<div class="pw-meter" data-meter-bar="${id}" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="xs pw-msg" data-meter-msg="${id}" aria-live="polite">${t('pwdRule')}</div>` : (o.hint ? html`<div class="hint">${o.hint}</div>` : '')}
+    ${o.caps ? html`<div class="xs pw-caps hidden" data-caps="${id}">⇪ ${L('Caps Lock កំពុងបើក', 'Caps Lock is on')}</div>` : ''}</div>`;
+}
+// ---- password policy (same rules as the server; the server always re-checks) ----
+const COMMON_PWDS = ['12345678', '123456789', '1234567890', '87654321', '11111111', '00000000', '12341234', '11223344', 'password', 'password1', 'password123', 'passw0rd', 'qwerty123', 'qwertyui', 'asdf1234', 'abcd1234', 'abc12345', 'a1234567', '1234abcd', '1q2w3e4r', 'iloveyou', 'admin123', 'admin1234', 'welcome1', 'go7bank1', 'go7bank123', 'bank1234', 'test1234', 'temp1234', 'aa123456'];
+function pwdProblem(pwd, user) {
+  const s = String(pwd || '').trim(), low = s.toLowerCase(), u = String(user || '').trim().toLowerCase();
+  if (s.length < 8) return L('ត្រូវមានយ៉ាងហោច 8 តួ', 'At least 8 characters');
+  if (s.length > 64) return L('វែងពេក (អតិបរមា 64 តួ)', 'Too long (max 64)');
+  if (!/[A-Za-z]/.test(s) || !/[0-9]/.test(s)) return L('ត្រូវមានទាំងអក្សរ និងលេខ', 'Use both letters and numbers');
+  if (u.length >= 3 && low.indexOf(u) >= 0) return L('មិនត្រូវមានឈ្មោះគណនី', 'Must not contain the account name');
+  if (/^(.)\1+$/.test(s.replace(/[0-9]/g, '')) && /^(.)\1+$/.test(s.replace(/[^0-9]/g, ''))) return L('ងាយទាយពេក (តួដដែលៗ)', 'Too easy to guess');
+  if (COMMON_PWDS.indexOf(low) >= 0) return L('Password នេះគេប្រើញឹកញាប់ពេក', 'This password is too common');
+  return '';
+}
+function pwdScore(pwd, user) {
+  const s = String(pwd || '');
+  if (!s) return 0;
+  if (pwdProblem(s, user)) return 1;
+  let n = 2;
+  if (/[a-z]/.test(s) && /[A-Z]/.test(s) || /[^A-Za-z0-9]/.test(s)) n++;
+  if (s.length >= 12) n++;
+  return Math.min(4, n);
+}
+function updateMeter(inp) {
+  const id = inp.id, s = inp.value, user = inp.dataset.user || '';
+  const sc = pwdScore(s, user), bar = document.querySelector(`[data-meter-bar="${id}"]`), m = document.querySelector(`[data-meter-msg="${id}"]`);
+  if (bar) { bar.dataset.score = sc; }
+  if (m) {
+    const p = s ? pwdProblem(s, user) : '';
+    m.className = 'xs pw-msg ' + (!s ? '' : p ? 'bad' : 'ok');
+    m.textContent = !s ? t('pwdRule') : p ? '✕ ' + p : (sc >= 4 ? L('✓ Password ខ្លាំងណាស់', '✓ Very strong password') : sc === 3 ? L('✓ Password ខ្លាំង', '✓ Strong password') : L('✓ ប្រើបាន — បន្ថែមអក្សរធំ ឬសញ្ញា ឱ្យខ្លាំងជាងនេះ', '✓ OK — add a capital or a symbol to make it stronger'));
+  }
+}
+document.addEventListener('input', (e) => { const i = e.target; if (i && i.dataset && i.dataset.meter) updateMeter(i); });
+document.addEventListener('keyup', (e) => {
+  const i = e.target; if (!i || i.type === undefined || !e.getModifierState) return;
+  const w = document.querySelector(`[data-caps="${i.id}"]`); if (w) w.classList.toggle('hidden', !e.getModifierState('CapsLock'));
+});
+// random temporary password, e.g. "Kp7m-Q2xz" (never stored by the app)
+function genPassword(user) {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ', a = 'abcdefghijkmnpqrstuvwxyz', D = '23456789';
+  const rnd = n => { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0] % n; };
+  const pick = set => set.charAt(rnd(set.length));
+  for (let k = 0; k < 20; k++) {
+    const p = pick(A) + pick(a) + pick(D) + pick(a) + '-' + pick(A) + pick(D) + pick(a) + pick(a) + pick(D);
+    if (!pwdProblem(p, user)) return p;
+  }
+  return 'Go7-' + Date.now().toString(36).slice(-4) + '-x9K';
 }
 function actionPwdField() { return pwdField('f_actionPwd', '🔐 ' + t('actionPwd'), { hint: t('actionPwdHint') }); }
 function val(id, root) { const el = (root || document).querySelector('#' + id); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; }
@@ -422,13 +477,14 @@ function loadData(quiet) {
       const changed = sig !== S.dataSig;
       S.data = r; S.dataSig = sig; S.dataVer = r.dataVer;
       S.profile = Object.assign({}, S.profile, r.profile); LS.set('profile', S.profile);
-      S.lastSync = Date.now();
+      S.lastSync = Date.now(); setClockOffset(r.serverMs);
       S.notif.pendingApprovals = r.pendingApprovals || 0;
       if (changed || S.fromSnap) { S.fromSnap = false; saveSnap(); render({ soft: true }); }
       else { updateBadges(); setSyncState(); }
       ensurePush(false);
     } catch (e) {
-      if (!quiet && e.code !== 'AUTH') toast(e.message, 'bad');
+      if (!S.data && e.code !== 'AUTH') bootError(e.message);
+      else if (!quiet && e.code !== 'AUTH') toast(e.message, 'bad');
     } finally {
       loadPromise = null;
       if (loadAgain) { loadAgain = false; setTimeout(() => loadData(true), 50); }
@@ -457,6 +513,7 @@ async function pollTick() {
     S.notif.unread = r.unread; S.notif.lastReadMs = r.lastReadMs;
     S.notif.readIds = {}; (r.readIds || []).forEach(id => { S.notif.readIds[id] = true; });
     S.notif.pendingApprovals = r.pendingApprovals;
+    S.lastPoll = Date.now(); setClockOffset(r.serverMs);
     let needLoad = !!(r.dataVer && S.dataVer && r.dataVer !== S.dataVer);
     // approvals decided elsewhere (Telegram / another admin) disappear at once
     if (S.data && Array.isArray(S.data.approvals) && Array.isArray(r.apIds)) {
@@ -591,11 +648,57 @@ async function enableDeviceNotifications() {
   toast(p === 'granted' ? L('បានបើកការជូនដំណឹង ✅', 'Notifications enabled ✅') : L('ការជូនដំណឹងត្រូវបានបិទក្នុង Browser', 'Notifications are blocked in the browser settings'), p === 'granted' ? 'ok' : 'warn');
   render({ soft: true });
 }
+// ---------------------------------------------------------------------------
+// Live clock (Phnom Penh time, corrected if the device clock is wrong) — the
+// old topbar showed the *last sync* time, which looked like a slow clock
+// ---------------------------------------------------------------------------
+function setClockOffset(serverMs) {
+  if (!serverMs) return;
+  const off = serverMs - Date.now();
+  S.clockOff = Math.abs(off) > 30000 ? off : 0;   // ignore network delay; fix only a wrong device clock
+}
+function nowMs() { return Date.now() + (S.clockOff || 0); }
+let CLK_FMT = null;
+function clockParts(ms) {
+  try {
+    if (!CLK_FMT) CLK_FMT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    const p = {}; CLK_FMT.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; });
+    return { hm: (p.hour === '24' ? '00' : p.hour) + ':' + p.minute, s: p.second };
+  } catch (e) { const d = new Date(ms); return { hm: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), s: String(d.getSeconds()).padStart(2, '0') }; }
+}
+function syncTitle() {
+  const last = Math.max(S.lastSync || 0, S.lastPoll || 0);
+  if (!S.online) return t('offline');
+  if (!last) return t('loading');
+  const c = clockParts(last + (S.clockOff || 0));
+  return L('ធ្វើបច្ចុប្បន្នភាពចុងក្រោយ ', 'Last updated ') + c.hm + ':' + c.s + ' (' + timeAgo(last) + ')';
+}
 function setSyncState() {
   const el = $('#syncState');
-  if (el) mount(el, html`<span class="dotlive ${S.online ? '' : 'off'}"></span>${S.online ? (S.lastSync ? new Date(S.lastSync).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'km-KH', { hour: '2-digit', minute: '2-digit' }) : '') : 'offline'}`);
+  if (el) {
+    const c = clockParts(nowMs());
+    mount(el, html`<span class="dotlive ${S.online ? '' : 'off'}"></span><span class="clk" id="clock"><b class="clk-hm">${c.hm}</b><span class="clk-s">:${c.s}</span></span>`);
+    el.title = syncTitle();
+  }
   const ob = $('#offlineBar'); if (ob) ob.classList.toggle('hidden', S.online);
 }
+let clockTick = 0;
+function tickClock() {
+  if (document.visibilityState === 'hidden') return;
+  const box = document.getElementById('clock');
+  if (box) {
+    const c = clockParts(nowMs());
+    const hm = box.firstChild, s = box.lastChild;
+    if (hm && hm.textContent !== c.hm) hm.textContent = c.hm;
+    if (s) s.textContent = ':' + c.s;
+  }
+  if (++clockTick % 20 === 0) {
+    const st = $('#syncState'); if (st) st.title = syncTitle();
+    $$('[data-ago]').forEach(x => { const v = timeAgo(Number(x.dataset.ago)); if (x.textContent !== v) x.textContent = v; });
+  }
+}
+setInterval(tickClock, 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { clockTick = 19; tickClock(); } });
 function updateBadges() {
   $$('[data-badge="notif"]').forEach(el => { el.textContent = S.notif.unread > 99 ? '99+' : S.notif.unread; el.classList.toggle('hidden', !S.notif.unread); });
   $$('[data-badge="ap"]').forEach(el => { el.textContent = S.notif.pendingApprovals; el.classList.toggle('hidden', !S.notif.pendingApprovals); });
@@ -629,6 +732,7 @@ function navItems() {
   if (canAny(['phoneInv', 'phoneInvAdd', 'phoneInvManage', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged'])) items.push({ id: 'stock', ic: '📱', label: t('stock') });
   if (can('viewRoster')) items.push({ id: 'roster', ic: '📅', label: t('roster') });
   if (canAny(['viewDetailReport', 'exportBank', 'exportPhone', 'exportRoster', 'viewBanksReport'])) items.push({ id: 'reports', ic: '📊', label: t('reports') });
+  if (canAny(['viewBanksReport', 'viewDetailReport'])) items.push({ id: 'charts', ic: '📈', label: t('charts') });
   items.push({ id: 'notifications', ic: '🔔', label: t('notifications'), badge: 'notif' });
   if (can('myLogs')) items.push({ id: 'mylogs', ic: '📜', label: t('myLogs') });
   if (can('auditLogs')) items.push({ id: 'logs', ic: '🛡️', label: t('logs') });
@@ -639,6 +743,7 @@ function navItems() {
 // ---------------------------------------------------------------------------
 // Render root
 // ---------------------------------------------------------------------------
+let viewEnterTimer = 0;
 let lastRouteKey = '';
 function render(opts) {
   const o = opts || {};
@@ -649,7 +754,7 @@ function render(opts) {
   if (!S.data) {
     const snap = loadSnap();
     if (snap) { S.data = snap.d; S.dataVer = snap.d.dataVer; S.fromSnap = true; renderShell(app, o); loadData(true); return; }
-    mount(app, html`<div class="boot"><img src="icons/logo.svg" alt="" width="72" height="72"><div class="boot-title">GO/7 Bank</div><div class="boot-bar"><span></span></div><div class="small" style="color:#cbd5e1">${t('loading')}</div></div>`);
+    renderBoot(app);
     loadData(); return;
   }
   // keep scroll position, focused field and caret on background refreshes
@@ -661,6 +766,55 @@ function render(opts) {
     window.scrollTo(0, y);
     if (keep) { const n = document.getElementById(keep.id); if (n) { if (n.value !== keep.v && 'value' in n) n.value = keep.v; n.focus(); try { n.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Boot / waiting screen (first load of a session — later loads are instant)
+// ---------------------------------------------------------------------------
+const BOOT_STEPS = [['🔐', 'ផ្ទៀងផ្ទាត់គណនី', 'Checking your account'], ['🏦', 'ផ្ទុកទិន្នន័យធនាគារ និងទូរស័ព្ទ', 'Loading banks and phones'], ['🔔', 'ពិនិត្យសំណើ និងការជូនដំណឹង', 'Checking requests and alerts'], ['✨', 'រៀបចំផ្ទាំងសង្ខេប', 'Preparing your dashboard']];
+const BOOT_TIPS = [
+  ['ចុច 🔔 ដើម្បីមើលការជូនដំណឹងទាំងអស់', 'Tap 🔔 to see all notifications'],
+  ['បើក Push ក្នុង ⚙️ ការកំណត់ ដើម្បីទទួលដំណឹង ទោះបិទ App', 'Turn on push in ⚙️ Settings to get alerts even when the app is closed'],
+  ['📜 My Logs បង្ហាញអ្វីដែលអ្នកបានធ្វើ — មានតែអ្នកទេដែលឃើញ', '📜 My Logs shows what you did — only you can see it'],
+  ['📅 Roster: ចុចលើធនាគារ ដើម្បីមើលព័ត៌មានភ្លាមៗ', '📅 Roster: tap a bank to see its details at once'],
+  ['📈 ក្រាប & ស្ថិតិ បង្ហាញនិន្នាការ Start / Stop និងបំណុល', '📈 Charts show start/stop trends and debt'],
+  ['🔑 ប្រើ Password យ៉ាងហោច 8 តួ មានអក្សរ និងលេខ', '🔑 Use a password of 8+ characters with letters and numbers']
+];
+let bootTimer = null;
+function renderBoot(app) {
+  const p = S.profile || {};
+  mount(app, html`<div class="boot" role="status" aria-live="polite"><div class="boot-card">
+    <div class="boot-logo"><span class="boot-ring"></span><img src="icons/logo.svg" alt="" width="64" height="64"></div>
+    <div class="boot-title">GO/7 Bank</div>
+    <div class="boot-sub">${p.username ? L('សួស្តី ', 'Hello ') + (p.staffName || p.username) + ' 👋' : L('សូមរង់ចាំបន្តិច…', 'One moment…')}</div>
+    <div class="boot-bar"><span></span></div>
+    <ul class="boot-steps">${BOOT_STEPS.map((s, i) => html`<li data-step="${i}" class="${i === 0 ? 'on' : ''}"><span class="bs-ic">${s[0]}</span><span>${L(s[1], s[2])}</span><span class="bs-st"></span></li>`)}</ul>
+    <div class="boot-tip" id="bootTip">💡 ${L(BOOT_TIPS[0][0], BOOT_TIPS[0][1])}</div>
+    <div class="boot-err hidden" id="bootErr"></div></div></div>`);
+  const t0 = Date.now();
+  let tip = 0;
+  clearInterval(bootTimer);
+  bootTimer = setInterval(() => {
+    const root = $('.boot');
+    if (!root) { clearInterval(bootTimer); return; }
+    if (root.classList.contains('failed')) return;
+    const sec = (Date.now() - t0) / 1000;
+    const step = sec < 0.8 ? 0 : sec < 2 ? 1 : sec < 3.6 ? 2 : 3;
+    $$('.boot-steps li', root).forEach((li, i) => { li.classList.toggle('done', i < step); li.classList.toggle('on', i === step); });
+    if (Math.floor(sec / 3.5) !== tip) {
+      tip = Math.floor(sec / 3.5);
+      const tp = $('#bootTip'); const x = BOOT_TIPS[tip % BOOT_TIPS.length];
+      if (tp) { tp.classList.remove('swap'); void tp.offsetWidth; tp.classList.add('swap'); tp.textContent = '💡 ' + L(x[0], x[1]); }
+    }
+    if (sec > 14) { const sub = $('.boot-sub', root); if (sub && !sub.dataset.slow) { sub.dataset.slow = '1'; sub.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច… សូមរង់ចាំ', '⏳ Taking a little longer than usual… please wait'); } }
+  }, 250);
+}
+function bootError(text) {
+  const root = $('.boot'); if (!root) return toast(text, 'bad');
+  root.classList.add('failed');
+  const box = $('#bootErr');
+  mount(box, html`<div class="b">⚠️ ${text}</div><div class="row wrap" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn" data-act="bootRetry">🔄 ${L('ព្យាយាមម្តងទៀត', 'Try again')}</button><button class="btn ghost" data-act="logout">⎋ ${t('logout')}</button></div>`);
+  box.classList.remove('hidden');
 }
 
 function langThemeTools() {
@@ -691,7 +845,7 @@ function renderLogin(app) {
     <div class="auth-tools">${langThemeTools()}</div>
     <div class="auth-logo"><img src="icons/logo.svg" alt=""><div><div class="t">${t('login')}</div><div class="small muted">${t('loginHint')}</div></div></div>
     <div class="field"><label class="req" for="lgUser">${t('username')}</label><input class="input upper" id="lgUser" autocomplete="username" autocapitalize="characters" value="${(S.profile && S.profile.username) || ''}"></div>
-    ${pwdField('lgPass', t('password'), {})}
+    ${pwdField('lgPass', t('password'), { caps: true })}
     <div id="lgErr" class="err" role="alert"></div>
     <button class="btn block lg" type="submit" id="lgBtn">${t('login')} →</button>
     <div class="row between" style="margin-top:16px"><span class="xs muted mono">v${APP_VERSION}</span>${window.GO7_V4_API ? html`<span class="xs muted">🔒 ${L('ការតភ្ជាប់មានសុវត្ថិភាព', 'Secure connection')}</span>` : html`<button type="button" class="chip" data-act="resetApi">⚙️ ${L('ការតភ្ជាប់', 'Connection')}</button>`}</div>
@@ -703,11 +857,12 @@ function renderLogin(app) {
     try {
       const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value });
       S.token = r.token; LS.set('token', r.token);
-      S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword }); LS.set('profile', S.profile);
+      S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword, mustChangeReason: r.mustChangeReason || '' }); LS.set('profile', S.profile);
       S.notif.lastMs = 0; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
-      Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, apPick: {}, permDirty: false, permDraft: null });
+      resetUiCaches();
       render();
       if (!r.mustChangePassword) startPolling();
+      if (r.passwordWeak && !r.mustChangePassword) setTimeout(() => toast(L('Password របស់អ្នកខ្សោយ — សូមប្តូរក្នុង ⚙️ ការកំណត់', 'Your password is weak — please change it in ⚙️ Settings'), 'warn'), 1200);
     } catch (err) { $('#lgErr').textContent = err.message; } finally { busy(btn, false); }
   });
   setTimeout(() => { const u = $('#lgUser'); (u && u.value ? $('#lgPass') : u).focus(); }, 50);
@@ -716,8 +871,8 @@ function renderMustChange(app) {
   mount(app, html`<div class="auth"><div class="auth-hero">${heroBlock()}</div><div class="auth-main"><form class="auth-card" id="mcForm">
     <div class="auth-tools">${langThemeTools()}</div>
     <div class="auth-logo"><img src="icons/logo.svg" alt=""><div><div class="t">${t('changePwd')}</div><div class="small muted">${S.profile.username}</div></div></div>
-    <div class="banner warn">${t('mustChange')}</div>
-    ${pwdField('mcOld', t('oldPwd'))}${pwdField('mcNew', t('newPwd'), { ac: 'new-password', hint: t('pwdRule') })}${pwdField('mcNew2', t('confirmPwd'), { ac: 'new-password' })}
+    <div class="banner warn">${S.profile.mustChangeReason === 'WEAK' ? html`🔐 <b>${L('ដើម្បីសុវត្ថិភាព', 'For your security')}</b> — ${L('Password បច្ចុប្បន្នរបស់អ្នកខ្សោយពេក (ងាយទាយ)។ សូមកំណត់ Password ថ្មីដែលខ្លាំង មុនបន្តប្រើ។ Password ថ្មីនេះប្រើបានទាំងប្រព័ន្ធចាស់ផងដែរ។', 'Your current password is too weak (easy to guess). Please set a strong new one to continue. The new password also works in the old system.')}` : t('mustChange')}</div>
+    ${pwdField('mcOld', t('oldPwd'))}${pwdField('mcNew', t('newPwd'), { ac: 'new-password', meter: true, user: S.profile.username })}${pwdField('mcNew2', t('confirmPwd'), { ac: 'new-password' })}
     <div id="mcErr" class="err"></div>
     <button class="btn block lg" type="submit" id="mcBtn">${t('save')}</button>
     <button class="btn block ghost" type="button" data-act="logout" style="margin-top:10px">${t('logout')}</button></form></div></div>`);
@@ -725,9 +880,12 @@ function renderMustChange(app) {
     e.preventDefault();
     const btn = $('#mcBtn'); busy(btn, true);
     try {
+      const p = pwdProblem($('#mcNew').value, S.profile.username);
+      if (p) throw new Error(p);
+      if ($('#mcNew').value !== $('#mcNew2').value) throw new Error(L('Password ថ្មី និងការបញ្ជាក់ មិនដូចគ្នា', 'The new passwords do not match'));
       const r = await api('changePassword', { oldPassword: $('#mcOld').value, newPassword: $('#mcNew').value, confirmPassword: $('#mcNew2').value });
       if (r.token) { S.token = r.token; LS.set('token', r.token); }
-      S.profile.mustChange = false; LS.set('profile', S.profile);
+      S.profile.mustChange = false; S.profile.mustChangeReason = ''; LS.set('profile', S.profile);
       toast(msg(r.message), 'ok');
       render(); startPolling();
     } catch (err) { $('#mcErr').textContent = err.message; } finally { busy(btn, false); }
@@ -754,7 +912,7 @@ function renderShell(app, opts) {
       <header class="topbar">
         <img class="hide-d" src="icons/logo.svg" alt="" width="30" height="30">
         <h2 class="grow ellipsis">${cur.label}</h2>
-        <span class="sync hide-m" id="syncState"></span>
+        <span class="sync" id="syncState"></span>
         <button class="icon-btn" data-act="refresh" title="${t('refresh')}">⟳</button>
         <button class="icon-btn" data-bell data-go="#/notifications" title="${t('notifications')}">🔔<span class="badge n hidden" data-badge="notif"></span></button>
         <button class="icon-btn hide-m" data-act="toggleTheme" title="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
@@ -769,9 +927,13 @@ function renderShell(app, opts) {
   </div>`);
   const view = $('#view');
   const routeKey = name + '/' + (r.arg || '');
-  if (routeKey !== lastRouteKey && !(opts && opts.soft)) { view.classList.add('view-enter'); }
+  if (routeKey !== lastRouteKey && !(opts && opts.soft)) {
+    view.classList.add('view-enter');
+    // drop the entry animation once it has played, so filter/tab redraws inside the page do not flash
+    clearTimeout(viewEnterTimer); viewEnterTimer = setTimeout(() => view.classList.remove('view-enter'), 700);
+  }
   lastRouteKey = routeKey;
-  const views = { dashboard: viewDashboard, banks: viewBanks, bank: viewBank, approvals: viewApprovals, counter: viewCounter, stock: viewStock, roster: viewRoster, reports: viewReports, notifications: viewNotifications, settings: viewSettings, logs: viewLogs, mylogs: viewLogs };
+  const views = { dashboard: viewDashboard, banks: viewBanks, bank: viewBank, approvals: viewApprovals, counter: viewCounter, stock: viewStock, roster: viewRoster, reports: viewReports, charts: viewCharts, notifications: viewNotifications, settings: viewSettings, logs: viewLogs, mylogs: viewLogs };
   try { (views[name] || viewDashboard)(view, r.arg); } catch (e) { console.error(e); mount(view, html`<div class="banner bad">${e.message}</div>`); }
   hydratePhotos(view);
   updateBadges();
@@ -1323,7 +1485,7 @@ let rosterSeq = 0;
 function viewRoster(el) {
   const months = monthOptions();
   if (!S.ui.rosterMonth) S.ui.rosterMonth = months[0];
-  mount(el, html`<div class="page-head"><div><h1>📅 ${t('roster')}</h1><p>${L('គណនាផ្ទាល់ពី Database (ដូច Sheet Roster)', 'Calculated live from the database (same as the Roster sheet)')}</p></div>
+  mount(el, html`<div class="page-head"><div><h1>📅 ${t('roster')}</h1><p>${L('គណនាផ្ទាល់ពីទិន្នន័យ • ចុចលើធនាគារ ដើម្បីមើលព័ត៌មាន', 'Calculated live • tap a bank to see its details')}</p></div>
     <div class="actions"><select class="input" id="rsMonth" style="width:auto;min-width:150px">${months.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${m}</option>`)}</select>
     ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}</div></div>
     <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--roster-b)"></i>B = Big Bill</span><span><i style="background:var(--roster-s)"></i>S = Small Bill</span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')}</span></div>
@@ -1348,7 +1510,7 @@ function drawRoster(box, r, updating) {
     const now = new Date(); const isCur = now.getFullYear() === r.year && now.getMonth() + 1 === r.month;
     const dow = d => ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(r.year, r.month - 1, d).getDay()];
     mount(box, html`<div class="roster-wrap"><table class="roster"><thead><tr><th class="sticky">${t('banks')} (${r.rows.length})</th>${days.map(d => html`<th class="${isCur && d === now.getDate() ? 'today' : ''}">${d}<br><span class="xs">${dow(d)}</span></th>`)}<th>${t('count1M')}</th><th>${t('totalUse')}</th><th>${t('staffInUse')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}</tr></thead>
-      <tbody>${r.rows.map(x => html`<tr><td class="sticky" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><a href="#/bank/${encodeURIComponent(x.recordId)}" class="b">${x.bankType} • ${x.bankNumber}</a><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
+      <tbody>${r.rows.map(x => html`<tr><td class="sticky" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><button type="button" class="rs-bank b" data-act="rosterBank" data-rec="${x.recordId}" title="${L('ចុចដើម្បីមើលព័ត៌មាន', 'Tap to see details')}">${x.bankType} • ${x.bankNumber} <span class="rs-i">ⓘ</span></button><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
         ${x.days.map(v => html`<td class="d ${v}">${v}</td>`)}<td class="sum">${hv(x.monthDays)}</td><td class="sum">${hv(x.totalDays)}</td><td class="sum">${hv(x.staff)}</td>${agentVisible() ? html`<td class="sum">${hv(x.agent)}</td>` : ''}</tr>`)}</tbody></table></div>`);
     if (updating) box.insertAdjacentHTML('afterbegin', rv(html`<div class="upd-row">${updatingTag()}</div>`));
     const w = $('.roster-wrap', box);
@@ -1356,6 +1518,40 @@ function drawRoster(box, r, updating) {
     else if (isCur) { const th = $('th.today', w); if (th) w.scrollLeft = Math.max(0, th.offsetLeft - w.clientWidth / 2); }
     w.addEventListener('scroll', () => { S.ui.rosterScroll = w.scrollLeft; }, { passive: true });
 }
+// Roster: tap a bank → a popup with its month at a glance (no page jump)
+// "27d (Big:27d | Small:0d)" -> { main: '27d', sub: 'Big:27d | Small:0d' }
+function splitDays(v) {
+  const m = String(v == null ? '' : v).match(/^\s*([^()]*?)\s*\((.*)\)\s*$/);
+  return m ? { main: m[1] || '0', sub: m[2] } : { main: hv(v), sub: '' };
+}
+ACTIONS.rosterBank = (el) => {
+  const r = S.ui.rosterData; if (!r) return;
+  const x = r.rows.find(y => y.recordId === el.dataset.rec); if (!x) return;
+  const b = bankByRec(x.recordId);
+  const cnt = { B: 0, S: 0, X: 0 };
+  x.days.forEach(v => { if (v === 'B') cnt.B++; else if (v === 'S') cnt.S++; else if (v === 'X' || v === 'XS') cnt.X++; });
+  const ym = r.year + '-' + String(r.month).padStart(2, '0');
+  const lead = new Date(r.year, r.month - 1, 1).getDay();
+  const now = new Date(nowMs()); const isCur = now.getFullYear() === r.year && now.getMonth() + 1 === r.month;
+  const dows = LANG === 'en' ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['អា', 'ច', 'អ', 'ពុ', 'ព្រ', 'សុ', 'ស'];
+  const DL = { B: 'Big Bill', S: 'Small Bill', X: L('ថ្ងៃ Stop', 'Stop day'), XS: L('ថ្ងៃ Stop (Small)', 'Stop day (small)') };
+  openModal({ title: '📅 ' + x.bankType + ' • ' + x.bankNumber, size: 'lg', render(m) {
+    mount(m.body, html`<div class="rs-pop">
+      <div class="bank-pill"><div class="item-logo" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(x.bankType)}">${String(x.bankType).slice(0, 4)}</div>
+        <div class="grow"><div class="b">${x.bankName}</div><div class="small muted mono">${x.bankNumber} • ${x.recordId}</div></div>${b && b.statusVisible ? stBadge(b.status) : ''}${b && b.billType ? billBadge(b.billType) : ''}</div>
+      <div class="rs-stats">
+        ${[[('📅 ' + L('ថ្ងៃប្រើ ខែ ', 'Days used in ') + monthLabel(ym)), x.monthDays], ['📊 ' + t('totalUse'), x.totalDays]].map(([k, v]) => { const p = splitDays(v); return html`<div class="rs-stat"><span class="k">${k}</span><b>${p.main}</b>${p.sub ? html`<span class="xs muted">${p.sub}</span>` : ''}</div>`; })}
+      </div>
+      <div class="rs-cal" role="grid" aria-label="${ym}">${dows.map(d => html`<div class="rs-dow">${d}</div>`)}${Array.from({ length: lead }, () => html`<div class="rs-d empty"></div>`)}
+        ${x.days.map((v, i) => html`<div class="rs-d ${v || 'none'} ${isCur && i + 1 === now.getDate() ? 'today' : ''}" title="${ym}-${String(i + 1).padStart(2, '0')}${v ? ' • ' + (DL[v] || v) : ''}"><span class="n">${i + 1}</span><span class="c">${v || ''}</span></div>`)}</div>
+      <div class="legend" style="margin:10px 0 4px"><span><i style="background:var(--roster-b)"></i>B = Big Bill <b class="mono">(${cnt.B})</b></span><span><i style="background:var(--roster-s)"></i>S = Small Bill <b class="mono">(${cnt.S})</b></span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')} <b class="mono">(${cnt.X})</b></span></div>
+      <div class="kv" style="margin-top:12px">${kvBox(t('startDate'), x.startDate)}${kvBox(t('stopDate'), x.stopDate || '-')}${kvBox(t('staffInUse'), x.staff)}${agentVisible() ? kvBox(t('agent'), x.agent) : ''}
+        ${b ? html`${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor})`)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}${canCol('shortFloat') && b.shortFloat ? kvBox(t('shortFloat'), b.shortFloat, vnd) : ''}` : ''}</div>
+    </div>`);
+    mount(m.foot, html`${b ? html`<button class="btn ghost" data-act="rosterOpenBank" data-rec="${x.recordId}">📄 ${L('ទំព័រធនាគារពេញ', 'Full bank page')}</button>` : ''}<button class="btn" data-close>✓ ${t('close')}</button>`);
+  } });
+};
+ACTIONS.rosterOpenBank = (el) => { closeAllModals(); go('#/bank/' + encodeURIComponent(el.dataset.rec)); };
 ACTIONS.exportRoster = () => {
   const r = S.ui.rosterData; if (!r) return;
   const days = Array.from({ length: r.daysInMonth }, (_, i) => String(i + 1));
@@ -1395,13 +1591,277 @@ ACTIONS.exportCounter = () => downloadSheet(`GO7_Counter_${todayYmd()}`, 'Counte
   S.data.counterLogs.map(c => [c.timestamp, c.recordId, c.bankType, c.bankName, c.bankNumber, c.agent === null ? '🔒' : c.agent, c.phoneId, c.action, c.model, c.color, c.imei === null ? '🔒' : c.imei, c.condition, c.note, c.handledBy]), 'EXPORT_COUNTER_LOG');
 
 // ---------------------------------------------------------------------------
+// Charts (📈) — computed in the browser from the data this role may already see
+//   palette: validated categorical slots 1-4 (light + dark), thin marks,
+//   one tooltip layer, and a table view for every chart
+// ---------------------------------------------------------------------------
+const CH_MONTHS = [[3, ['3 ខែ', '3 months']], [6, ['6 ខែ', '6 months']], [12, ['12 ខែ', '12 months']]];
+function chartState() { if (!S.ui.ch) S.ui.ch = { months: 6, by: '', table: {} }; return S.ui.ch; }
+const isYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+function ymdOf(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function lastMonths(n) {
+  const out = [], d = new Date(nowMs());
+  for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0')); }
+  return out;
+}
+const MONTH_KM = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
+const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function monthLabel(ym) { const m = Number(ym.slice(5, 7)) - 1; return (LANG === 'en' ? MONTH_EN : MONTH_KM)[m] + (ym.slice(5, 7) === '01' ? ' ' + ym.slice(0, 4) : ''); }
+function compact(n) {
+  const a = Math.abs(n);
+  if (a >= 1e9) return (n / 1e9).toFixed(a >= 1e10 ? 0 : 1).replace(/\.0$/, '') + 'B';
+  if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (a >= 1e4) return (n / 1e3).toFixed(0) + 'K';
+  return Number(n).toLocaleString('en-US');
+}
+function niceMax(v, ticks) {
+  if (v <= 0) return { max: ticks, step: 1 };
+  const raw0 = v / ticks, p = Math.pow(10, Math.floor(Math.log10(raw0)));
+  const step = [1, 2, 2.5, 5, 10].map(k => k * p).find(s => s >= raw0) || 10 * p;
+  const st = step < 1 ? 1 : step;
+  return { max: Math.ceil(v / st) * st, step: st };
+}
+
+// ---- tooltip layer (values lead, labels follow; text via textContent) ----
+let vizTip = null;
+function tipShow(x, y, head, rows) {
+  if (!vizTip) { vizTip = document.createElement('div'); vizTip.className = 'viz-tip'; vizTip.setAttribute('role', 'tooltip'); document.body.appendChild(vizTip); }
+  vizTip.textContent = '';
+  const h = document.createElement('div'); h.className = 'vt-h'; h.textContent = head; vizTip.appendChild(h);
+  rows.forEach(r => {
+    const row = document.createElement('div'); row.className = 'vt-r';
+    const k = document.createElement('i'); k.style.background = r.c || 'var(--muted)'; row.appendChild(k);
+    const v = document.createElement('b'); v.textContent = r.v; row.appendChild(v);
+    const n = document.createElement('span'); n.textContent = r.n; row.appendChild(n);
+    vizTip.appendChild(row);
+  });
+  vizTip.classList.add('on');
+  const w = vizTip.offsetWidth, hh = vizTip.offsetHeight;
+  let left = x + 14, top = y - hh - 12;
+  if (left + w > window.innerWidth - 8) left = x - w - 14;
+  if (top < 8) top = y + 16;
+  vizTip.style.left = Math.max(8, left) + 'px'; vizTip.style.top = top + 'px';
+}
+function tipHide() { if (vizTip) vizTip.classList.remove('on'); }
+function tipFrom(el, e) {
+  const rows = String(el.dataset.tip || '').split(';;').filter(Boolean).map(s => { const p = s.split('|'); return { n: p[0], v: p[1], c: p[2] }; });
+  const r = el.getBoundingClientRect();
+  tipShow(e && e.clientX ? e.clientX : r.left + r.width / 2, e && e.clientY ? e.clientY : r.top, el.dataset.tipH || '', rows);
+}
+document.addEventListener('pointerover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { el.classList.add('hot'); tipFrom(el, e); } });
+document.addEventListener('pointermove', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && vizTip && vizTip.classList.contains('on')) tipFrom(el, e); });
+document.addEventListener('pointerout', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) { el.classList.remove('hot'); tipHide(); } });
+document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) tipFrom(el); });
+document.addEventListener('focusout', (e) => { if (e.target.closest && e.target.closest('[data-tip]')) tipHide(); });
+window.addEventListener('scroll', tipHide, { passive: true });
+const tipRows = rows => rows.map(r => [r.n, r.v, r.c].join('|')).join(';;');
+
+// ---- marks ----
+const SER = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+function legend(items, kind) { return html`<div class="viz-legend">${items.map((n, i) => html`<span><i class="${kind || 'rect'}" style="background:${SER[i]}"></i>${n}</span>`)}</div>`; }
+
+// line + area wash, crosshair tooltip (single series)
+function drawLine(box, pts, name, fmt) {
+  const W = Math.max(280, box.clientWidth), H = 220, pl = 40, pr = 14, pt = 14, pb = 26;
+  const n = pts.length, pw = W - pl - pr, ph = H - pt - pb;
+  const mx = niceMax(Math.max(1, ...pts.map(p => p.v)), 4);
+  const X = i => pl + (n <= 1 ? pw / 2 : i * pw / (n - 1)), Y = v => pt + ph - v / mx.max * ph;
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.v).toFixed(1)).join(' ');
+  const area = line + ` L${X(n - 1).toFixed(1)} ${pt + ph} L${X(0).toFixed(1)} ${pt + ph} Z`;
+  const ticks = []; for (let v = 0; v <= mx.max + 1e-9; v += mx.step) ticks.push(v);
+  const xl = []; const every = Math.max(1, Math.round(n / 6));
+  pts.forEach((p, i) => { if (i % every === 0 || i === n - 1) xl.push(i); });
+  if (xl.length > 1 && xl[xl.length - 1] - xl[xl.length - 2] < every * 0.6) xl.splice(xl.length - 2, 1);
+  const last = pts[n - 1];
+  box.innerHTML = rv(html`<svg class="viz-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${name}">
+    ${ticks.map(v => html`<line class="grid" x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}"></line><text class="tick" x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">${compact(v)}</text>`)}
+    <line class="axis" x1="${pl}" x2="${W - pr}" y1="${pt + ph}" y2="${pt + ph}"></line>
+    ${xl.map(i => html`<text class="tick" x="${X(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${pts[i].lab}</text>`)}
+    <path class="area" d="${area}" style="fill:var(--s1)"></path><path class="line" d="${line}" style="stroke:var(--s1)"></path>
+    <circle class="dot" cx="${X(n - 1)}" cy="${Y(last.v)}" r="4.5" style="fill:var(--s1)"></circle>
+    <text class="vlab" x="${Math.min(X(n - 1), W - pr) - 8}" y="${Y(last.v) - 10}" text-anchor="end">${fmt(last.v)}</text>
+    <line class="xhair hidden" x1="0" x2="0" y1="${pt}" y2="${pt + ph}"></line><circle class="xdot hidden" r="4.5" style="fill:var(--s1)"></circle>
+    <rect class="hit" x="${pl}" y="${pt}" width="${pw}" height="${ph}" tabindex="0" aria-label="${name}"></rect></svg>`);
+  const svg = $('svg', box), hit = $('.hit', svg), xh = $('.xhair', svg), xd = $('.xdot', svg);
+  const at = (clientX, clientY) => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(n - 1, Math.round(((clientX - r.left) - pl) / pw * (n - 1))));
+    xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xd.setAttribute('cx', X(i)); xd.setAttribute('cy', Y(pts[i].v));
+    xh.classList.remove('hidden'); xd.classList.remove('hidden');
+    tipShow(r.left + X(i), clientY || r.top + Y(pts[i].v), pts[i].full || pts[i].lab, [{ n: name, v: fmt(pts[i].v), c: 'var(--s1)' }]);
+  };
+  hit.addEventListener('pointermove', (e) => at(e.clientX, e.clientY));
+  hit.addEventListener('pointerleave', () => { xh.classList.add('hidden'); xd.classList.add('hidden'); tipHide(); });
+  hit.addEventListener('focus', () => { const r = svg.getBoundingClientRect(); at(r.left + X(n - 1), r.top + Y(last.v)); });
+  hit.addEventListener('blur', () => { xh.classList.add('hidden'); xd.classList.add('hidden'); tipHide(); });
+}
+// grouped columns (one or more series), per-bar tooltip
+function drawColumns(box, cats, series, fmt) {
+  const W = Math.max(280, box.clientWidth), H = 220, pl = 40, pr = 10, pt = 18, pb = 26;
+  const pw = W - pl - pr, ph = H - pt - pb, n = cats.length, k = series.length;
+  const mx = niceMax(Math.max(1, ...series.map(s => Math.max(...s.values))), 4);
+  const band = pw / n, bw = Math.min(24, (band * 0.66 - (k - 1) * 2) / k), gw = bw * k + (k - 1) * 2;
+  const Y = v => pt + ph - v / mx.max * ph;
+  const ticks = []; for (let v = 0; v <= mx.max + 1e-9; v += mx.step) ticks.push(v);
+  const bar = (x, v) => { const y = Y(v), h = pt + ph - y; if (h <= 0.5) return ''; const r = Math.min(4, h, bw / 2); return `M${x} ${pt + ph}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + bw - r}Q${x + bw} ${y} ${x + bw} ${y + r}V${pt + ph}Z`; };
+  const every = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(pw / 54))));
+  box.innerHTML = rv(html`<svg class="viz-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">
+    ${ticks.map(v => html`<line class="grid" x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}"></line><text class="tick" x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end">${compact(v)}</text>`)}
+    <line class="axis" x1="${pl}" x2="${W - pr}" y1="${pt + ph}" y2="${pt + ph}"></line>
+    ${cats.map((c, i) => { const x0 = pl + i * band + (band - gw) / 2;
+      return html`<g class="col" data-tip-h="${c.full || c.lab}" data-tip="${tipRows(series.map((s, j) => ({ n: s.name, v: fmt(s.values[i]), c: SER[j] })))}" tabindex="0">
+        <rect class="hitc" x="${pl + i * band}" y="${pt}" width="${band}" height="${ph}"></rect>
+        ${series.map((s, j) => html`<path d="${bar(x0 + j * (bw + 2), s.values[i])}" style="fill:${SER[j]}"></path>`)}
+        ${i % every === 0 || i === n - 1 ? html`<text class="tick" x="${pl + i * band + band / 2}" y="${H - 8}" text-anchor="middle">${c.lab}</text>` : ''}</g>`; })}</svg>`);
+}
+// horizontal bars (stacked parts or grouped series); HTML so labels stay crisp
+function hbars(rows, parts, fmt, opts) {
+  const o = opts || {};
+  const max = Math.max(1, ...rows.map(r => o.grouped ? Math.max(...r.v) : r.v.reduce((a, b) => a + b, 0)));
+  return html`<div class="hb">${rows.map(r => {
+    const tot = r.v.reduce((a, b) => a + b, 0);
+    const tip = tipRows(parts.map((p, j) => ({ n: p, v: fmt(r.v[j]), c: SER[j] })).concat(o.grouped ? [] : [{ n: L('សរុប', 'Total'), v: fmt(tot), c: 'transparent' }]));
+    if (o.grouped) return html`<div class="hb-row g" data-tip-h="${r.name}" data-tip="${tip}" tabindex="0"><div class="hb-n ellipsis" title="${r.name}">${r.name}</div><div class="hb-gs">${r.v.map((v, j) => html`<div class="hb-track"><span class="hb-seg end" style="width:${v / max * 100}%;background:${SER[j]}"></span><span class="hb-v">${fmt(v)}</span></div>`)}</div></div>`;
+    const segs = r.v.map((v, j) => ({ v, j })).filter(x => x.v > 0);
+    return html`<div class="hb-row" data-tip-h="${r.name}" data-tip="${tip}" tabindex="0"><div class="hb-n ellipsis" title="${r.name}">${r.name}</div><div class="hb-track"><span class="hb-stack" style="width:${tot / max * 100}%">${segs.map((x, i) => html`<span class="hb-seg ${i === segs.length - 1 ? 'end' : ''}" style="flex:${x.v} 1 0;background:${SER[x.j]}"></span>`)}</span><span class="hb-v">${fmt(tot)}</span></div></div>`;
+  })}</div>`;
+}
+// tall segmented bar — one whole split into parts (share printed when it fits)
+function segBar(parts, fmt) {
+  const tot = parts.reduce((a, p) => a + p.v, 0) || 1;
+  const vis = parts.filter(p => p.v > 0);
+  return html`<div class="sb" role="img" aria-label="${parts.map(p => p.n + ' ' + fmt(p.v)).join(', ')}">${vis.map(p => { const sh = p.v / tot * 100; const ink = p.ink || '#fff';
+      return html`<span class="sb-seg" style="flex:${p.v} 1 0;background:${p.c}" data-tip-h="${p.n}" data-tip="${tipRows([{ n: L('ចំនួន', 'Count'), v: fmt(p.v), c: p.c }, { n: L('ភាគរយ', 'Share'), v: Math.round(sh) + '%', c: 'transparent' }])}" tabindex="0">${sh >= 9 ? html`<b style="color:${ink}">${Math.round(sh)}%</b>` : ''}</span>`; })}</div>
+    <div class="viz-legend">${parts.map(p => html`<span><i class="rect" style="background:${p.c}"></i>${p.n} <b>${fmt(p.v)}</b></span>`)}</div>`;
+}
+function vizTable(head, rows) {
+  return html`<div class="tbl-wrap viz-table"><table class="tbl"><thead><tr>${head.map((h, i) => html`<th class="${i ? 'r' : ''}">${h}</th>`)}</tr></thead><tbody>${rows.map(r => html`<tr style="cursor:default">${r.map((c, i) => html`<td class="${i ? 'r mono' : ''}">${c}</td>`)}</tr>`)}</tbody></table></div>`;
+}
+
+function viewCharts(el) {
+  const d = S.data, st = chartState();
+  const banks = d.banks.filter(b => !b.isRejected);
+  const showAg = agentVisible();
+  if (!st.by || (st.by === 'agent' && !showAg)) st.by = showAg ? 'agent' : 'type';
+  const months = lastMonths(st.months);
+  const dateOk = canCol('startDate') && canCol('stopDate');
+  const debtOk = canCol('shortFloat'), paidOk = canCol('amtPay');
+  const n = s => Number(s || 0);
+  // KPI tiles
+  const inUse = banks.filter(b => b.status === 'In Use').length;
+  const waiting = banks.filter(b => ['Pending', 'Approved', 'Pending Start'].indexOf(b.status) >= 0).length;
+  const curM = months[months.length - 1];
+  const stopsNow = dateOk ? banks.filter(b => String(b.stopDate).slice(0, 7) === curM).length : null;
+  const debt = debtOk ? banks.reduce((s, b) => s + n(b.shortFloat), 0) : null;
+  const paid = paidOk ? banks.reduce((s, b) => s + n(b.amtPay), 0) : null;
+  const cards = [];
+  // 1) banks in use per day
+  let daily = null;
+  if (dateOk) {
+    const days = Math.min(365, st.months * 30), end = new Date(nowMs()); end.setHours(12, 0, 0, 0);
+    const first = new Date(end.getTime() - (days - 1) * 86400000), firstY = ymdOf(first.getTime());
+    const diff = new Array(days + 1).fill(0);
+    const idx = ymd => Math.round((new Date(ymd + 'T12:00:00').getTime() - first.getTime()) / 86400000);
+    banks.forEach(b => {
+      if (!isYmd(b.startDate)) return;
+      const e = isYmd(b.stopDate) ? b.stopDate : (b.status === 'In Use' ? '9999-12-31' : '');
+      if (!e || e < firstY) return;
+      const a = Math.max(0, idx(b.startDate)), z = e === '9999-12-31' ? days - 1 : Math.min(days - 1, idx(e));
+      if (a > days - 1 || z < a) return;
+      diff[a]++; diff[z + 1]--;
+    });
+    let run = 0; daily = [];
+    for (let i = 0; i < days; i++) { run += diff[i]; const ms = first.getTime() + i * 86400000; const y = ymdOf(ms); daily.push({ v: run, lab: y.slice(8, 10) + '/' + y.slice(5, 7), full: y }); }
+    cards.push({ id: 'daily', wide: true, title: '📈 ' + L('ធនាគារកំពុងប្រើ ប្រចាំថ្ងៃ', 'Banks in use per day'), sub: L(days + ' ថ្ងៃចុងក្រោយ • គណនាពី Start / Stop Date', 'Last ' + days + ' days • from start / stop dates'),
+      chart: box => drawLine(box, daily, L('កំពុងប្រើ', 'In use'), v => v + L(' ធនាគារ', ' banks')),
+      table: () => vizTable([L('ថ្ងៃ', 'Day'), L('កំពុងប្រើ', 'In use')], daily.slice().reverse().map(p => [p.full, p.v])) });
+  }
+  // 2) start vs stop per month
+  if (dateOk) {
+    const sv = months.map(m => banks.filter(b => String(b.startDate).slice(0, 7) === m).length);
+    const xv = months.map(m => banks.filter(b => String(b.stopDate).slice(0, 7) === m).length);
+    const names = ['▶️ Start Use', '🛑 Stop Use'];
+    cards.push({ id: 'startstop', title: '🔁 ' + L('Start / Stop ប្រចាំខែ', 'Start / stop per month'), legend: legend(names),
+      chart: box => drawColumns(box, months.map(m => ({ lab: monthLabel(m), full: m })), [{ name: names[0], values: sv }, { name: names[1], values: xv }], v => String(v)),
+      table: () => vizTable([t('month'), names[0], names[1]], months.map((m, i) => [m, sv[i], xv[i]])) });
+  }
+  // 3) banks by agent / bank type (stacked status)
+  {
+    const by = {};
+    banks.forEach(b => { const k = (st.by === 'agent' ? b.agent : b.bankType) || '-'; const o = by[k] = by[k] || [0, 0, 0]; if (b.status === 'In Use') o[0]++; else if (b.status === 'Stopped') o[2]++; else o[1]++; });
+    let rows = Object.keys(by).map(k => ({ name: k, v: by[k] })).sort((a, b) => (b.v[0] + b.v[1] + b.v[2]) - (a.v[0] + a.v[1] + a.v[2]));
+    if (rows.length > 10) { const rest = rows.slice(9).reduce((o, r) => [o[0] + r.v[0], o[1] + r.v[1], o[2] + r.v[2]], [0, 0, 0]); rows = rows.slice(0, 9).concat([{ name: L('ផ្សេងៗ', 'Other'), v: rest }]); }
+    const parts = [stLabel('In Use'), L('រង់ចាំ', 'Waiting'), stLabel('Stopped')];
+    cards.push({ id: 'by', title: '🏦 ' + (st.by === 'agent' ? L('ធនាគារតាម Agent', 'Banks by agent') : L('ធនាគារតាមប្រភេទ', 'Banks by bank type')), legend: legend(parts),
+      chart: box => mount(box, rows.length ? hbars(rows, parts, v => String(v)) : emptyBox('📊')),
+      table: () => vizTable([st.by === 'agent' ? t('agent') : t('bankType')].concat(parts, [L('សរុប', 'Total')]), rows.map(r => [r.name, r.v[0], r.v[1], r.v[2], r.v[0] + r.v[1] + r.v[2]])) });
+  }
+  // 4) debt remaining vs paid by agent / type
+  if (debtOk) {
+    const by = {};
+    banks.forEach(b => { if (!n(b.shortFloat) && !n(b.amtPay)) return; const k = (st.by === 'agent' ? b.agent : b.bankType) || '-'; const o = by[k] = by[k] || [0, 0]; o[0] += n(b.shortFloat); o[1] += paidOk ? n(b.amtPay) : 0; });
+    const rows = Object.keys(by).map(k => ({ name: k, v: paidOk ? by[k] : [by[k][0]] })).sort((a, b) => b.v[0] - a.v[0]).slice(0, 10);
+    const parts = paidOk ? [L('បំណុលនៅសល់', 'Debt remaining'), L('បានសង', 'Paid')] : [L('បំណុលនៅសល់', 'Debt remaining')];
+    cards.push({ id: 'debt', title: '💸 ' + L('បំណុល និងការសង', 'Debt and paybacks') + (st.by === 'agent' ? ' • Agent' : ''), legend: parts.length > 1 ? legend(parts) : '', sub: parts.length > 1 ? '' : L('ទឹកប្រាក់ VND', 'Amounts in VND'),
+      chart: box => mount(box, rows.length ? hbars(rows, parts, v => compact(v) + ' ₫', { grouped: true }) : emptyBox('✨', L('គ្មានបំណុល', 'No debt'))),
+      table: () => vizTable([st.by === 'agent' ? t('agent') : t('bankType')].concat(parts), rows.map(r => [r.name].concat(r.v.map(v => vnd(v))))) });
+  }
+  // 5) paybacks per month (amount)
+  if (paidOk && (d.payLogs || []).length) {
+    const amt = months.map(m => d.payLogs.filter(p => String(p.payDate).slice(0, 7) === m).reduce((s, p) => s + n(p.payAmount), 0));
+    const cnt = months.map(m => d.payLogs.filter(p => String(p.payDate).slice(0, 7) === m).length);
+    cards.push({ id: 'pay', title: '💰 ' + L('ទឹកប្រាក់ Payback ប្រចាំខែ', 'Paybacks per month'), sub: L('ទឹកប្រាក់ VND ដែលបាន Approve', 'Approved amounts in VND'),
+      chart: box => drawColumns(box, months.map(m => ({ lab: monthLabel(m), full: m })), [{ name: 'Payback', values: amt }], v => vnd(v)),
+      table: () => vizTable([t('month'), L('ទឹកប្រាក់', 'Amount'), L('ចំនួនដង', 'Count')], months.map((m, i) => [m, vnd(amt[i]), cnt[i]])) });
+  }
+  // 6) big / small bill among banks in use
+  if (canCol('billType')) {
+    const use = banks.filter(b => b.status === 'In Use');
+    const big = use.filter(b => b.billType !== 'Small Bill').length, small = use.length - big;
+    if (use.length) cards.push({ id: 'bill', title: '💵 ' + L('Big / Small Bill (កំពុងប្រើ)', 'Big / small bill (in use)'),
+      chart: box => mount(box, segBar([{ n: '💎 Big Bill', v: big, c: SER[0] }, { n: '🪙 Small Bill', v: small, c: SER[1] }], v => String(v))),
+      table: () => vizTable([L('ប្រភេទ', 'Type'), L('ចំនួន', 'Count')], [['Big Bill', big], ['Small Bill', small]]) });
+  }
+  // 7) phone stock
+  if ((d.phones || []).length) {
+    const s = d.stock;
+    const parts = [{ n: L('នៅដៃ Staff', 'At staff'), v: s.staff, c: SER[0] }, { n: L('កំពុងប្រើ', 'In use'), v: s.inUse, c: SER[1] }, { n: L('ដៃ Agent', 'At agent'), v: s.agent, c: SER[2] }, { n: L('ខូច', 'Damaged'), v: s.damaged, c: SER[3], ink: '#0b0b0b' }];
+    cards.push({ id: 'stock', title: '📱 ' + L('ស្តុកទូរស័ព្ទ', 'Phone stock'),
+      chart: box => mount(box, segBar(parts, v => String(v))),
+      table: () => vizTable([t('stockStatus'), L('ចំនួន', 'Count')], parts.map(p => [p.n, p.v])) });
+  }
+
+  const tile = (tone, ic, k, v, s) => html`<div class="kpi tone-${tone}"><div class="k"><span class="ic">${ic}</span>${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  mount(el, html`<div class="page-head"><div><h1>📈 ${t('charts')}</h1><p>${L('ទិន្នន័យផ្ទាល់ តាមសិទ្ធិរបស់អ្នក', 'Live data, limited to what your role can see')} • ${d.today}</p></div>
+    <div class="actions"><button class="btn ghost" data-go="#/reports">📊 ${t('reports')}</button></div></div>
+    <div class="toolbar viz-filters"><div class="seg">${CH_MONTHS.map(([m, lb]) => html`<button class="${st.months === m ? 'on' : ''}" data-act="chMonths" data-m="${m}">${L(lb[0], lb[1])}</button>`)}</div>
+      ${showAg ? html`<div class="seg">${[['agent', '🕵️ Agent'], ['type', '🏦 ' + L('ប្រភេទធនាគារ', 'Bank type')]].map(([v, lb]) => html`<button class="${st.by === v ? 'on' : ''}" data-act="chBy" data-v="${v}">${lb}</button>`)}</div>` : ''}</div>
+    <div class="kpis kpis-sm">
+      ${tile('info', '🏦', L('កំពុងប្រើ', 'In use'), inUse, L('សរុប ', 'of ') + banks.length)}
+      ${tile('warn', '⏳', L('រង់ចាំ', 'Waiting'), waiting, L('Approve / Start', 'approval / start'))}
+      ${stopsNow !== null ? tile('violet', '🛑', L('Stop ខែនេះ', 'Stopped this month'), stopsNow, monthLabel(curM)) : ''}
+      ${debt !== null ? tile('bad', '💸', L('បំណុលនៅសល់', 'Debt remaining'), compact(debt) + ' ₫', paid !== null ? L('បានសង ', 'Paid ') + compact(paid) + ' ₫' : usd(debt)) : ''}</div>
+    <div class="viz-grid">${cards.map(c => html`<section class="card viz-card ${c.wide ? 'wide' : ''}" data-card="${c.id}"><div class="card-h"><div class="grow"><h3>${c.title}</h3>${c.sub ? html`<div class="xs muted">${c.sub}</div>` : ''}</div>
+      <button class="chip" data-act="chTable" data-id="${c.id}" aria-pressed="${st.table[c.id] ? 'true' : 'false'}">${st.table[c.id] ? L('📈 ក្រាប', '📈 Chart') : L('📋 តារាង', '📋 Table')}</button></div>
+      <div class="card-b">${c.legend && !st.table[c.id] ? c.legend : ''}<div class="viz-plot" data-plot="${c.id}"></div></div></section>`)}</div>
+    ${!cards.length ? emptyBox('📈') : ''}`);
+  S.ui.chCards = cards;
+  cards.forEach(c => { const box = $(`[data-plot="${c.id}"]`, el); if (!box) return; if (st.table[c.id]) mount(box, c.table()); else c.chart(box); });
+}
+ACTIONS.chMonths = (b) => { chartState().months = Number(b.dataset.m); render({ soft: true }); };
+ACTIONS.chBy = (b) => { chartState().by = b.dataset.v; render({ soft: true }); };
+ACTIONS.chTable = (b) => { const st = chartState(); st.table[b.dataset.id] = !st.table[b.dataset.id]; render({ soft: true }); };
+let chResize = null;
+window.addEventListener('resize', () => { clearTimeout(chResize); chResize = setTimeout(() => { if (S.data && route().name === 'charts' && !modalStack.length) render({ soft: true }); }, 250); });
+
+// ---------------------------------------------------------------------------
 // Notifications
 // ---------------------------------------------------------------------------
 const LV_IC = { action: '⚡', success: '✅', danger: '🚨', warning: '⚠️', info: 'ℹ️' };
 function isUnread(n) { return n.ms > (S.notif.lastReadMs || 0) && !(S.notif.readIds || {})[n.id]; }
 function notifRow(n) {
   return html`<div class="nt lv-${n.level || 'info'} ${isUnread(n) ? 'unread' : ''}" data-act="openNotif" data-id="${n.id}" data-link="${n.link || (n.rec ? '#/bank/' + n.rec : '')}" tabindex="0">
-    <div class="ic">${LV_IC[n.level] || '🔔'}</div><div class="grow"><div class="t1 b small">${n.title}</div><div class="small muted">${n.body}</div><div class="xs muted mono" style="margin-top:2px">${timeAgo(n.ms)} • ${n.time}</div></div></div>`;
+    <div class="ic">${LV_IC[n.level] || '🔔'}</div><div class="grow"><div class="t1 b small">${n.title}</div><div class="small muted">${n.body}</div><div class="xs muted mono" style="margin-top:2px"><span data-ago="${n.ms}">${timeAgo(n.ms)}</span> • ${n.time}</div></div></div>`;
 }
 // Web Push status + buttons (also used in Settings)
 function pushCard(compact) {
@@ -1476,7 +1936,9 @@ const LOG_LABEL = {
   CREATE_ACCOUNT: ['បង្កើតគណនី', 'Created an account'], UPDATE_ACCOUNT_ROLE: ['កែគណនី / Role', 'Updated an account'], RESET_PASSWORD_SUCCESS: ['Reset Password', 'Reset a password'],
   ACCOUNT_DEACTIVATED: ['បិទគណនី', 'Deactivated an account'], CREATE_AGENT_TYPE: ['បង្កើត Agent ថ្មី', 'Created an agent'], ACTION_PASSWORD_FAILED: ['Password បញ្ជាក់ខុស', 'Wrong confirm password'],
   EXPORT_BANK_REPORT: ['ទាញយក Banks (Excel)', 'Downloaded banks'], EXPORT_PHONE_STOCK: ['ទាញយកស្តុកទូរស័ព្ទ', 'Downloaded phone stock'], EXPORT_ROSTER: ['ទាញយក Roster', 'Downloaded roster'],
-  EXPORT_PAYBACK_LOG: ['ទាញយក Paybacks', 'Downloaded paybacks'], EXPORT_COUNTER_LOG: ['ទាញយក Counter', 'Downloaded counter log'], EXPORT_MY_LOGS: ['ទាញយក My Logs', 'Downloaded my logs']
+  EXPORT_PAYBACK_LOG: ['ទាញយក Paybacks', 'Downloaded paybacks'], EXPORT_COUNTER_LOG: ['ទាញយក Counter', 'Downloaded counter log'], EXPORT_MY_LOGS: ['ទាញយក My Logs', 'Downloaded my logs'],
+  EXPORT_AUDIT_LOGS: ['ទាញយក Audit Logs', 'Downloaded audit logs'], ACTION_PASSWORD_LOCKOUT: ['Logout ព្រោះវាយ Password ខុសច្រើនដង', 'Logged out after wrong passwords'], FORCE_CHANGE_PASSWORD_DONE: ['កំណត់ Password ថ្មី (តម្រូវ)', 'Set a new password (required)'],
+  LOGIN_BLOCKED_INACTIVE: ['Login ពេលគណនីបិទ', 'Sign-in to an inactive account'], ACCOUNT_AUTO_INACTIVE: ['គណនីបិទស្វ័យប្រវត្តិ', 'Account locked automatically'], ACCOUNT_ACTIVATED: ['បើកគណនី', 'Activated an account']
 };
 function logLabel(type) { const l = LOG_LABEL[type]; return l ? L(l[0], l[1]) : String(type || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()); }
 function logDevice(x) {
@@ -1489,123 +1951,142 @@ function logDevice(x) {
 const LOG_TONE = { approve: 'ok', bank: 'primary', phone: 'info', export: 'violet', account: 'gold', other: 'muted' };
 const LOG_IC = { approve: '✅', bank: '🏦', phone: '📱', export: '⬇️', account: '🔐', other: '•' };
 
-// ---- All audit logs (admins) ----
-let logSeq = 0;
-function viewLogs(el) {
-  if (route().name === 'mylogs' || !can('auditLogs')) return viewMyLogs(el);
-  const q0 = S.ui.logQuery || '';
-  mount(el, html`<div class="page-head"><div><h1>🛡️ ${t('logs')}</h1><p>${L('400 សកម្មភាពចុងក្រោយ របស់អ្នកប្រើទាំងអស់', 'Last 400 actions of all users')}</p></div>
-    <div class="actions">${can('myLogs') ? html`<button class="btn ghost" data-go="#/mylogs">📜 ${t('myLogs')}</button>` : ''}</div></div>
-    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="lgQ" type="search" placeholder="${L('ស្វែងរក ឈ្មោះ ប្រភេទ ឬព័ត៌មាន…', 'Search user, type or detail…')}" value="${q0}"></div><button class="btn ghost" id="lgGo">🔍</button></div>
-    <div id="lgBody"></div>`);
-  const box = $('#lgBody', el);
-  const draw = (logs, updating) => {
-    if (!logs.length) return mount(box, emptyBox('📜'));
-    const danger = /FAIL|LOCK|DENIED|SECURITY|INVALID|REJECT|UNAUTHORIZED/;
-    mount(box, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}<div class="tbl-wrap"><table class="tbl tbl-logs"><thead><tr><th>${L('ពេលវេលា', 'Time')}</th><th>${t('username')}</th><th>Role</th><th>${L('ប្រភេទ', 'Type')}</th><th>${t('details')}</th><th>${L('ឧបករណ៍', 'Device')}</th></tr></thead>
-      <tbody>${logs.map(x => html`<tr style="cursor:default"><td class="mono xs nowrap">${x.time}</td><td class="b">${x.username}</td><td class="small nowrap">${x.role}</td>
-      <td><span class="badge ${danger.test(x.type) ? 'st-Stopped' : 'st-Available'}" title="${x.type}">${logLabel(x.type)}</span></td><td class="small wrap-cell">${x.details}</td><td class="xs muted nowrap" title="${x.device}">${logDevice(x)}</td></tr>`)}</tbody></table></div>`);
-  };
-  const load = () => {
-    const my = ++logSeq;
-    S.ui.logQuery = $('#lgQ', el).value.trim();
-    const key = 'all|' + S.ui.logQuery;
-    const c = S.ui.logCache[key];
-    if (c) draw(c.logs, true); else mount(box, skelTable(10));
-    api('logs', { scope: 'all', q: S.ui.logQuery }, { bg: !!c }).then(r => {
-      if (my !== logSeq || !box.isConnected) return;
-      S.ui.logCache[key] = { logs: r.logs, at: Date.now() };
-      draw(r.logs, false);
-    }).catch(e => { if (box.isConnected && !c) mount(box, html`<div class="banner bad">${e.message}</div>`); });
-  };
-  $('#lgGo', el).addEventListener('click', load);
-  $('#lgQ', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') load(); });
-  load();
-}
-
-// ---- My Logs: only what I did (the server filters by the signed-in account) ----
+// ---- Log explorer: "My Logs" (mine) and "Audit Logs" (all users) share one UI ----
+//   KPIs • date range • search • category chips • day timeline or table • load older • Excel
 const MY_RANGES = [['1', ['ថ្ងៃនេះ', 'Today']], ['7', ['7 ថ្ងៃ', '7 days']], ['30', ['30 ថ្ងៃ', '30 days']], ['all', ['ទាំងអស់', 'All time']]];
-function ymdAgo(days) { const d = new Date(Date.now() - days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-function myLogState() {
-  if (!S.ui.my) S.ui.my = { range: '30', q: '', cat: 'all', logs: null, next: 0, key: '' };
-  return S.ui.my;
+const LOG_DANGER = /FAIL|LOCK|DENIED|SECURITY|INVALID|UNAUTHORIZED|BLOCKED/;
+function ymdAgo(days) { const d = new Date(nowMs() - days * 86400000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function logState(mode) {
+  const k = mode === 'all' ? 'aud' : 'my';
+  if (!S.ui[k]) S.ui[k] = { mode, range: mode === 'all' ? '7' : '30', q: '', cat: 'all', user: '', view: 'timeline', logs: null, next: 0, key: '', users: null };
+  return S.ui[k];
 }
-let myLogSeq = 0;
-function viewMyLogs(el) {
-  const st = myLogState();
+function myLogState() { return logState('mine'); }
+function viewLogs(el) {
+  const mode = route().name === 'mylogs' || !can('auditLogs') ? 'mine' : 'all';
+  if (mode === 'mine' && !can('myLogs')) return mount(el, emptyBox('🔒', L('Role របស់អ្នកមិនមានសិទ្ធិមើល Logs', 'Your role cannot view logs')));
+  const st = logState(mode);
   const p = S.profile || {};
-  mount(el, html`<div class="page-head"><div><h1>📜 ${t('myLogs')}</h1><p>🔒 ${L('មានតែអ្នកទេដែលឃើញបញ្ជីនេះ', 'Only you can see this list')} • ${p.username}</p></div>
-    <div class="actions">${can('auditLogs') ? html`<button class="btn ghost" data-go="#/logs">🛡️ ${t('logs')}</button>` : ''}<button class="btn ghost" data-act="exportMyLogs">⬇️ ${t('export')}</button></div></div>
-    <div id="mlSum"></div>
-    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="mlQ" type="search" placeholder="${L('ស្វែងរក លេខគណនី Record ឬព័ត៌មាន…', 'Search bank number, record or detail…')}" value="${st.q}"></div>
-      <div class="seg">${MY_RANGES.map(([id, lb]) => html`<button class="${st.range === id ? 'on' : ''}" data-act="myRange" data-r="${id}">${L(lb[0], lb[1])}</button>`)}</div></div>
-    <div class="chips" id="mlCats" style="margin-bottom:12px"></div>
-    <div id="mlBody"></div>`);
-  const qi = $('#mlQ', el); let tmr;
-  qi.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = qi.value.trim(); loadMyLogs(false); }, 350); });
-  loadMyLogs(false, true);
+  const all = mode === 'all';
+  mount(el, html`<div class="page-head"><div><h1>${all ? '🛡️' : '📜'} ${all ? t('logs') : t('myLogs')}</h1><p>${all ? L('សកម្មភាពរបស់អ្នកប្រើទាំងអស់ • ត្រងតាមអ្នកប្រើ ថ្ងៃ និងប្រភេទ', 'Actions of every user • filter by user, date and type') : html`🔒 ${L('មានតែអ្នកទេដែលឃើញបញ្ជីនេះ', 'Only you can see this list')} • ${p.username}`}</p></div>
+    <div class="actions">${all && can('myLogs') ? html`<button class="btn ghost" data-go="#/mylogs">📜 ${t('myLogs')}</button>` : ''}${!all && can('auditLogs') ? html`<button class="btn ghost" data-go="#/logs">🛡️ ${t('logs')}</button>` : ''}<button class="btn ghost" data-act="exportLogs" data-mode="${mode}">⬇️ ${t('export')}</button></div></div>
+    <div id="lgSum"></div>
+    <div class="toolbar lg-tools"><div class="search"><span class="ic">🔍</span><input class="input" id="lgQ" type="search" placeholder="${all ? L('ស្វែងរក ឈ្មោះ លេខគណនី Record ឬព័ត៌មាន…', 'Search name, bank number, record or detail…') : L('ស្វែងរក លេខគណនី Record ឬព័ត៌មាន…', 'Search bank number, record or detail…')}" value="${st.q}"></div>
+      ${all ? html`<select class="input lg-user" id="lgUser" aria-label="${L('អ្នកប្រើ', 'User')}"><option value="">👥 ${L('អ្នកប្រើទាំងអស់', 'All users')}</option>${(st.users || (st.user ? [{ username: st.user, role: '' }] : [])).map(u => html`<option value="${u.username}" ${u.username === st.user ? raw('selected') : ''}>${u.username}${u.role ? ' • ' + u.role : ''}</option>`)}</select>` : ''}
+      <div class="seg">${MY_RANGES.map(([id, lb]) => html`<button class="${st.range === id ? 'on' : ''}" data-act="logRange" data-mode="${mode}" data-r="${id}">${L(lb[0], lb[1])}</button>`)}</div>
+      ${all ? html`<div class="seg hide-m">${[['timeline', '🕒 Timeline'], ['table', L('📋 តារាង', '📋 Table')]].map(([v, lb]) => html`<button class="${st.view === v ? 'on' : ''}" data-act="logView" data-v="${v}">${lb}</button>`)}</div>` : ''}</div>
+    <div class="chips" id="lgCats" style="margin-bottom:12px"></div>
+    <div id="lgBody"></div>`);
+  const qi = $('#lgQ', el); let tmr;
+  qi.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(() => { st.q = qi.value.trim(); loadLogs(mode, false); }, 350); });
+  const us = $('#lgUser', el);
+  if (us) us.addEventListener('change', () => { st.user = us.value; loadLogs(mode, false); });
+  loadLogs(mode, false, true);
 }
-function myLogKey(st) { return st.range + '|' + st.q; }
-function loadMyLogs(more, fromView) {
-  const st = myLogState();
-  const key = myLogKey(st);
-  const body = $('#mlBody'); if (!body) return;
+function logKey(st) { return st.range + '|' + st.q + '|' + (st.user || ''); }
+let logSeq = 0;
+function loadLogs(mode, more, fromView) {
+  const st = logState(mode);
+  const key = logKey(st);
+  const body = $('#lgBody'); if (!body) return;
   if (!more) {
-    if (st.key === key && st.logs) { drawMyLogs(true); if (fromView && Date.now() - (st.at || 0) < 30000) { const u = $('.upd-row', body); if (u) u.remove(); return; } }
-    else { st.logs = null; st.next = 0; mount(body, skelList(5)); mount($('#mlSum'), ''); mount($('#mlCats'), ''); }
+    if (st.key === key && st.logs) { drawLogs(mode, true); if (fromView && Date.now() - (st.at || 0) < 30000) { const u = $('.upd-row', body); if (u) u.remove(); return; } }
+    else { st.logs = null; st.next = 0; mount(body, skelList(5)); mount($('#lgSum'), ''); mount($('#lgCats'), ''); }
   }
-  const my = ++myLogSeq;
-  const d = { scope: 'mine', q: st.q };
+  const my = ++logSeq;
+  const d = { scope: mode === 'all' ? 'all' : 'mine', q: st.q };
+  if (mode === 'all') { if (st.user) d.user = st.user; if (!st.users) d.withUsers = true; }
   if (st.range !== 'all') d.from = ymdAgo(Number(st.range) - 1);
   if (more && st.next) d.before = st.next;
   api('logs', d, { bg: !!(st.logs && st.logs.length) }).then(r => {
-    if (my !== myLogSeq || myLogKey(st) !== key) return;
+    if (my !== logSeq || logKey(st) !== key) return;
     st.key = key; st.at = Date.now();
     st.logs = more && st.logs ? st.logs.concat(r.logs) : r.logs;
     st.next = r.nextBefore || 0;
-    drawMyLogs(false);
-  }).catch(e => { const b = $('#mlBody'); if (b && !st.logs) mount(b, html`<div class="banner bad">${e.message}</div>`); });
+    if (r.users && !st.users) {
+      st.users = r.users;
+      const us = $('#lgUser');
+      if (us) mount(us, html`<option value="">👥 ${L('អ្នកប្រើទាំងអស់', 'All users')}</option>${r.users.map(u => html`<option value="${u.username}" ${u.username === st.user ? raw('selected') : ''}>${u.username}${u.role ? ' • ' + u.role : ''}</option>`)}`);
+    }
+    drawLogs(mode, false);
+  }).catch(e => { const b = $('#lgBody'); if (b && !st.logs) mount(b, html`<div class="banner bad">${e.message}</div>`); });
 }
 function dayTitle(ymd) {
   if (ymd === ymdAgo(0)) return L('ថ្ងៃនេះ', 'Today');
   if (ymd === ymdAgo(1)) return L('ម្សិលមិញ', 'Yesterday');
   return ymd;
 }
-function drawMyLogs(updating) {
-  const st = myLogState();
-  const body = $('#mlBody'); if (!body || !st.logs) return;
-  const all = st.logs;
-  const counts = { all: all.length };
-  all.forEach(x => { const c = logCat(x.type); counts[c] = (counts[c] || 0) + 1; });
+function logMatchesCat(x, cat) { return cat === 'all' || (cat === 'security' ? LOG_DANGER.test(String(x.type)) : logCat(x.type) === cat); }
+function drawLogs(mode, updating) {
+  const st = logState(mode);
+  const body = $('#lgBody'); if (!body || !st.logs) return;
+  const all = st.logs, isAll = mode === 'all';
+  const counts = { all: all.length, security: 0 };
+  all.forEach(x => { const c = logCat(x.type); counts[c] = (counts[c] || 0) + 1; if (LOG_DANGER.test(String(x.type))) counts.security++; });
   const today = ymdAgo(0);
   const nToday = all.filter(x => String(x.time).slice(0, 10) === today).length;
-  const lastLogin = all.find(x => x.type === 'LOGIN_SUCCESS');
-  mount($('#mlSum'), html`<div class="kpis kpis-sm">
-    <div class="kpi tone-info"><div class="k"><span class="ic">📅</span>${L('ថ្ងៃនេះ', 'Today')}</div><div class="v">${nToday}</div><div class="s">${L('សកម្មភាព', 'actions')}</div></div>
-    <div class="kpi tone-ok"><div class="k"><span class="ic">✅</span>Approve / Reject</div><div class="v">${counts.approve || 0}</div><div class="s">${L(MY_RANGES.find(r => r[0] === st.range)[1][0], MY_RANGES.find(r => r[0] === st.range)[1][1])}</div></div>
-    <div class="kpi tone-violet"><div class="k"><span class="ic">🏦</span>${L('ការងារធនាគារ', 'Bank work')}</div><div class="v">${(counts.bank || 0) + (counts.phone || 0)}</div><div class="s">${L('ធនាគារ + ទូរស័ព្ទ', 'banks + phones')}</div></div>
-    <div class="kpi tone-warn"><div class="k"><span class="ic">🔐</span>${L('Login ចុងក្រោយ', 'Last sign-in')}</div><div class="v" style="font-size:16px">${lastLogin ? String(lastLogin.time).slice(5, 16) : '-'}</div><div class="s">${lastLogin ? logDevice(lastLogin) : ''}</div></div></div>`);
-  if (!LOG_CATS.some(c => c.id === st.cat)) st.cat = 'all';
-  mount($('#mlCats'), html`${LOG_CATS.filter(c => c.id === 'all' || counts[c.id]).map(c => html`<button class="chip ${st.cat === c.id ? 'on' : ''}" data-act="myCat" data-c="${c.id}">${c.ic} ${L(c.km, c.en)} <span class="n">${counts[c.id] || 0}</span></button>`)}`);
-  const list = st.cat === 'all' ? all : all.filter(x => logCat(x.type) === st.cat);
-  if (!list.length) return mount(body, html`${emptyBox('📜', st.q ? L('រកមិនឃើញ', 'Nothing found') : L('មិនទាន់មានសកម្មភាពក្នុងរយៈពេលនេះ', 'No activity in this period'))}${st.next ? html`<div class="row" style="justify-content:center"><button class="btn ghost" data-act="myMore">⬇️ ${L('មើលចាស់ជាងនេះ', 'Load older')}</button></div>` : ''}`);
+  const rangeLb = MY_RANGES.find(r => r[0] === st.range)[1];
+  const kpi = (tone, ic, k, v, s, cat) => html`<${raw(cat ? 'button' : 'div')} class="kpi tone-${tone}" ${cat ? raw(`data-act="logCat" data-mode="${mode}" data-c="${cat}"`) : ''}><div class="k"><span class="ic">${ic}</span>${k}</div><div class="v">${v}</div><div class="s">${s}</div></${raw(cat ? 'button' : 'div')}>`;
+  if (isAll) {
+    const people = {}; all.forEach(x => { if (x.username) people[x.username] = (people[x.username] || 0) + 1; });
+    const top = Object.keys(people).sort((a, b) => people[b] - people[a])[0];
+    mount($('#lgSum'), html`<div class="kpis kpis-sm">
+      ${kpi('info', '📅', L('ថ្ងៃនេះ', 'Today'), nToday, L('សកម្មភាព', 'actions'))}
+      ${kpi('ok', '✅', 'Approve / Reject', counts.approve || 0, L(rangeLb[0], rangeLb[1]), 'approve')}
+      ${kpi('violet', '👥', L('អ្នកប្រើសកម្ម', 'Active users'), Object.keys(people).length, top ? L('ច្រើនជាងគេ: ', 'Most: ') + top : '-')}
+      ${kpi('bad', '🚨', L('សុវត្ថិភាព', 'Security'), counts.security, L('Login ខុស / គ្មានសិទ្ធិ', 'Failed sign-ins / denied'), 'security')}</div>`);
+  } else {
+    const lastLogin = all.find(x => x.type === 'LOGIN_SUCCESS');
+    mount($('#lgSum'), html`<div class="kpis kpis-sm">
+      ${kpi('info', '📅', L('ថ្ងៃនេះ', 'Today'), nToday, L('សកម្មភាព', 'actions'))}
+      ${kpi('ok', '✅', 'Approve / Reject', counts.approve || 0, L(rangeLb[0], rangeLb[1]), 'approve')}
+      ${kpi('violet', '🏦', L('ការងារធនាគារ', 'Bank work'), (counts.bank || 0) + (counts.phone || 0), L('ធនាគារ + ទូរស័ព្ទ', 'banks + phones'), 'bank')}
+      <div class="kpi tone-warn"><div class="k"><span class="ic">🔐</span>${L('Login ចុងក្រោយ', 'Last sign-in')}</div><div class="v" style="font-size:16px">${lastLogin ? String(lastLogin.time).slice(5, 16) : '-'}</div><div class="s">${lastLogin ? logDevice(lastLogin) : ''}</div></div></div>`);
+  }
+  const cats = LOG_CATS.concat([{ id: 'security', ic: '🚨', km: 'សុវត្ថិភាព', en: 'Security' }]);
+  if (!cats.some(c => c.id === st.cat)) st.cat = 'all';
+  mount($('#lgCats'), html`${cats.filter(c => c.id === 'all' || c.id === st.cat || counts[c.id]).map(c => html`<button class="chip ${st.cat === c.id ? 'on' : ''}" data-act="logCat" data-mode="${mode}" data-c="${c.id}">${c.ic} ${L(c.km, c.en)} <span class="n">${counts[c.id] || 0}</span></button>`)}`);
+  const list = all.filter(x => logMatchesCat(x, st.cat));
+  const moreBtn = st.next ? html`<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-act="logMore" data-mode="${mode}">⬇️ ${L('មើលចាស់ជាងនេះ', 'Load older')}</button></div>` : html`<div class="xs muted" style="text-align:center;margin-top:12px">${L('— ចប់ —', '— end —')}</div>`;
+  if (!list.length) return mount(body, html`${emptyBox('📜', st.q || st.user ? L('រកមិនឃើញ', 'Nothing found') : L('មិនទាន់មានសកម្មភាពក្នុងរយៈពេលនេះ', 'No activity in this period'))}${st.next ? moreBtn : ''}`);
+  const upd = updating ? html`<div class="upd-row">${updatingTag()}</div>` : '';
+  if (isAll && st.view === 'table' && window.matchMedia('(min-width: 861px)').matches) {
+    mount(body, html`${upd}<div class="tbl-wrap"><table class="tbl tbl-logs"><thead><tr><th>${L('ពេលវេលា', 'Time')}</th><th>${t('username')}</th><th>Role</th><th>${L('សកម្មភាព', 'Action')}</th><th>${t('details')}</th><th>${L('ឧបករណ៍', 'Device')}</th></tr></thead>
+      <tbody>${list.map(x => html`<tr style="cursor:default"><td class="mono xs nowrap">${x.time}</td><td class="b"><button class="chip chip-user" data-act="logUser" data-u="${x.username}">${x.username}</button></td><td class="small nowrap">${x.role}</td>
+      <td><span class="badge ${LOG_DANGER.test(x.type) ? 'st-Stopped' : 'st-Available'}" title="${x.type}">${LOG_IC[logCat(x.type)]} ${logLabel(x.type)}</span></td><td class="small wrap-cell">${x.details}</td><td class="xs muted nowrap" title="${x.device}">${logDevice(x)}</td></tr>`)}</tbody></table></div>${moreBtn}`);
+    return;
+  }
   const groups = [];
   list.forEach(x => { const day = String(x.time).slice(0, 10); let g = groups[groups.length - 1]; if (!g || g.day !== day) groups.push(g = { day, items: [] }); g.items.push(x); });
-  mount(body, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}${groups.map(g => html`<div class="ml-day"><div class="ml-dh"><span>${dayTitle(g.day)}</span><span class="xs muted">${g.items.length}</span></div>
-    <div class="card ml-list">${g.items.map(x => { const c = logCat(x.type); return html`<div class="ml-it tone-${LOG_TONE[c]}">
-      <div class="ml-ic">${LOG_IC[c]}</div>
+  mount(body, html`${upd}${groups.map(g => html`<div class="ml-day"><div class="ml-dh"><span>${dayTitle(g.day)}</span><span class="xs muted">${g.items.length}</span></div>
+    <div class="card ml-list">${g.items.map(x => { const c = logCat(x.type); const bad = LOG_DANGER.test(String(x.type)); return html`<div class="ml-it tone-${bad ? 'bad' : LOG_TONE[c]}">
+      <div class="ml-ic">${bad ? '🚨' : LOG_IC[c]}</div>
       <div class="grow"><div class="row between wrap" style="gap:6px"><div class="b small">${logLabel(x.type)}</div><div class="xs muted mono nowrap">${String(x.time).slice(11, 16)}</div></div>
+      ${isAll ? html`<div class="ml-who"><button class="chip chip-user" data-act="logUser" data-u="${x.username}"><span class="av">${initials(x.username)}</span>${x.username}</button><span class="xs muted">${x.role}</span></div>` : ''}
       <div class="small muted ml-det">${x.details}</div><div class="xs muted" style="margin-top:3px">${logDevice(x)}</div></div></div>`; })}</div></div>`)}
-    ${st.next ? html`<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost" data-act="myMore">⬇️ ${L('មើលចាស់ជាងនេះ', 'Load older')}</button></div>` : html`<div class="xs muted" style="text-align:center;margin-top:12px">${L('— ចប់ —', '— end —')}</div>`}`);
+    ${moreBtn}`);
 }
-ACTIONS.myRange = (b) => { const st = myLogState(); st.range = b.dataset.r; $$('[data-act="myRange"]').forEach(x => x.classList.toggle('on', x === b)); loadMyLogs(false); };
-ACTIONS.myCat = (b) => { myLogState().cat = b.dataset.c; drawMyLogs(false); };
-ACTIONS.myMore = (b) => { busy(b, true); loadMyLogs(true); };
-ACTIONS.exportMyLogs = () => {
-  const st = myLogState(); const list = st.logs || [];
+ACTIONS.logRange = (b) => { const st = logState(b.dataset.mode); st.range = b.dataset.r; $$('[data-act="logRange"]').forEach(x => x.classList.toggle('on', x === b)); loadLogs(st.mode, false); };
+ACTIONS.logCat = (b) => { const st = logState(b.dataset.mode); st.cat = st.cat === b.dataset.c && b.classList.contains('kpi') ? 'all' : b.dataset.c; drawLogs(st.mode, false); };
+ACTIONS.logView = (b) => { const st = logState('all'); st.view = b.dataset.v; $$('[data-act="logView"]').forEach(x => x.classList.toggle('on', x === b)); drawLogs('all', false); };
+ACTIONS.logUser = (b) => {
+  if (route().name !== 'logs') return;
+  const st = logState('all'); st.user = st.user === b.dataset.u ? '' : b.dataset.u;
+  const us = $('#lgUser'); if (us) { if (st.user && !$$('option', us).some(o => o.value === st.user)) us.insertAdjacentHTML('beforeend', rv(html`<option value="${st.user}">${st.user}</option>`)); us.value = st.user; }
+  loadLogs('all', false);
+};
+ACTIONS.logMore = (b) => { busy(b, true); loadLogs(b.dataset.mode, true); };
+ACTIONS.exportLogs = (b) => {
+  const mode = b.dataset.mode, st = logState(mode);
+  const list = (st.logs || []).filter(x => logMatchesCat(x, st.cat));
   if (!list.length) return toast(L('គ្មានទិន្នន័យសម្រាប់ទាញយក', 'Nothing to download'), 'warn');
-  downloadSheet(`GO7_MyLogs_${(S.profile || {}).username}_${todayYmd()}`, 'My logs', ['Time', 'Action', 'Type', 'Details', 'Device'],
-    list.map(x => [x.time, logLabel(x.type), x.type, x.details, x.device]), 'EXPORT_MY_LOGS');
+  if (mode === 'all') {
+    downloadSheet(`GO7_AuditLogs_${st.user || 'ALL'}_${todayYmd()}`, 'Audit logs', ['Time', 'User', 'Role', 'Action', 'Type', 'Details', 'Device'],
+      list.map(x => [x.time, x.username, x.role, logLabel(x.type), x.type, x.details, x.device]), 'EXPORT_AUDIT_LOGS');
+  } else {
+    downloadSheet(`GO7_MyLogs_${(S.profile || {}).username}_${todayYmd()}`, 'My logs', ['Time', 'Action', 'Type', 'Details', 'Device'],
+      list.map(x => [x.time, logLabel(x.type), x.type, x.details, x.device]), 'EXPORT_MY_LOGS');
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -1629,7 +2110,7 @@ const PERM_BTN_LABELS = {
   phoneInvAdd: '➕ Add Phone to Stock', invReturnAgent: '📤 Return to Agent (Phone Stock)', invToStaff: '🔵 To Staff Stock', invOffset: '🔄 Offset Old Phone Stock',
   invDamaged: '🔴 Mark Phone Damaged', phoneInvManage: '🛠️ Available / Restore Phone', viewBanksReport: '🏦 Banks Data Explorer', viewDetailReport: '📊 Detailed Debt/Pay Report',
   viewRoster: '📅 Monthly Roster', exportBank: '📥 Export Bank Report', exportPhone: '📥 Export Phone Stock', exportRoster: '📥 Export Roster',
-  myLogs: '📜 My Activity Logs', changeOwnPwd: '🔑 Change Own Password', roleSettings: '⚙️ Role & Account Settings', auditLogs: '🛡️ All System Audit Logs', saveExchangeRate: '💾 Save Exchange Rate'
+  myLogs: '📜 My Logs (own actions)', changeOwnPwd: '🔑 Change Own Password', roleSettings: '⚙️ Role & Account Settings', auditLogs: '🛡️ Audit Logs (all users)', saveExchangeRate: '💾 Save Exchange Rate'
 };
 const PERM_GROUPS = [
   { t: '⚡ 1. Operating', keys: ['viewOperating', 'opCardStartUse', 'opCardStopUse', 'opCardReuse', 'opCardPayback', 'opCardWaiting', 'opCardPendingCounter', 'opCardReturnedAgent'] },
@@ -1657,7 +2138,8 @@ function viewSettings(el) {
     <div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
       <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button><button class="btn ghost" data-act="toggleLang">🌐 ${LANG === 'en' ? 'ខ្មែរ' : 'English'}</button>
       <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div>
-    <div style="margin-top:14px">${pushCard(true)}</div></div></div>`);
+    <div style="margin-top:14px">${pushCard(true)}</div>
+    ${securityBox()}</div></div>`);
   // Telegram linking is only for roles allowed to approve in the group (Role Settings → tgApprove)
   if (tgOk || p.telegramLinked) sections.push(html`<div class="card"><div class="card-h"><h3>✈️ ${t('telegram')} • Approve ${L('ក្នុង Group', 'in group')}</h3>${p.telegramLinked ? html`<span class="badge st-InUse">✓ ${L('បានភ្ជាប់', 'Linked')}</span>` : html`<span class="badge st-Rejected">${L('មិនទាន់ភ្ជាប់', 'Not linked')}</span>`}</div><div class="card-b">
     ${tgOk ? html`<p class="small muted" style="margin-top:0">${L('ភ្ជាប់ Telegram របស់អ្នក ដើម្បីចុច Approve / Reject ក្នុង Group បាន។ អ្នកដែលមិនបានភ្ជាប់ ឬ Role មិនមានសិទ្ធិ នឹងមិនអាចចុចប៊ូតុងក្នុង Group បានទេ។', 'Link your Telegram to approve or reject in the group. People who are not linked, or whose role is not allowed, cannot use the group buttons.')}</p>`
@@ -1671,9 +2153,10 @@ function viewSettings(el) {
     <div class="row wrap" style="margin-bottom:12px">${d.settings.agents.map(a => html`<span class="chip" style="cursor:default">${a}</span>`)}</div>
     ${p.isPrimaryAdmin ? html`<div class="row"><input class="input" id="newAgent" placeholder="Agent A"><button class="btn" data-act="addAgent">➕</button></div>` : html`<div class="xs muted">${L('មានតែ ADMIN ទេដែលបង្កើត Agent ថ្មីបាន', 'Only ADMIN can create new agents')}</div>`}</div></div>`);
   const admin = can('roleSettings');
-  mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>v${APP_VERSION} • ${L('Server', 'Server')} v${d.version}</p></div></div>
+  mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${d.version && d.version !== APP_VERSION ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${d.version}">⚠️ ${d.version}</span>` : ''}</p></div></div>
     <div class="two"><div class="col" style="gap:var(--gap)">${sections.slice(0, 2)}</div><div class="col" style="gap:var(--gap)">${sections.slice(2)}</div></div>
-    ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div>` : ''}
+    ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div>
+      <div class="banner info">🔐 ${L('Password ត្រូវមានយ៉ាងហោច 8 តួ មានអក្សរ និងលេខ ហើយមិនដាក់ឈ្មោះគណនី។ គណនីដែលមានស្លាក ⚠️ មាន Password ខ្សោយ ហើយនឹងត្រូវប្តូរ Password ពេល Login លើកក្រោយ។', 'Passwords need 8+ characters with letters and numbers, without the account name. Accounts marked ⚠️ have a weak password and must change it at their next sign-in.')}</div><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div>` : ''}
     ${admin && d.settings.rolePermissions ? html`<div class="section-title"><h3>🛡️ ${t('rolePerms')}</h3><button class="btn sm" data-act="saveRoles">💾 ${t('save')}</button></div>
       <div class="banner warn">${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4) ដើម្បីកុំឱ្យជាន់គ្នា។', 'While the old system and v4 run side by side, edit permissions in one place only (v4) to avoid overwriting.')}</div>
       <div class="banner info">✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។ កំណត់ដាច់ពីគ្នាបានតាម Role។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app. Set each one per role.')}</div>
@@ -1738,13 +2221,26 @@ function confirmPwd(title, fn, opts) {
 }
 
 ACTIONS.changePwd = () => openModal({ title: '🔑 ' + t('changePwd'), render(m) {
-  mount(m.body, html`${pwdField('cpOld', t('oldPwd'))}${pwdField('cpNew', t('newPwd'), { ac: 'new-password', hint: t('pwdRule') })}${pwdField('cpNew2', t('confirmPwd'), { ac: 'new-password' })}`);
+  mount(m.body, html`${pwdField('cpOld', t('oldPwd'))}${pwdField('cpNew', t('newPwd'), { ac: 'new-password', meter: true, user: (S.profile || {}).username })}${pwdField('cpNew2', t('confirmPwd'), { ac: 'new-password' })}`);
   submitFoot(m, t('save'), '', async () => {
+    const pp = pwdProblem($('#cpNew', m.body).value, (S.profile || {}).username); if (pp) throw new Error(pp);
+    if ($('#cpNew', m.body).value !== $('#cpNew2', m.body).value) throw new Error(L('Password ថ្មី និងការបញ្ជាក់ មិនដូចគ្នា', 'The new passwords do not match'));
     const r = await api('changePassword', { oldPassword: $('#cpOld', m.body).value, newPassword: $('#cpNew', m.body).value, confirmPassword: $('#cpNew2', m.body).value });
-    if (r.token) { S.token = r.token; LS.set('token', r.token); }
-    m.close(); toast(msg(r.message), 'ok');
+    if (r.token) { S.token = r.token; LS.set('token', r.token); syncPushAuth(); }
+    m.close(); toast(msg(r.message), 'ok'); loadData(true);
   });
 } });
+// "Account security" box on the profile card
+function securityBox() {
+  const sec = (S.data && S.data.security) || null;
+  if (!sec) return '';
+  const age = sec.pwdChangedMs ? Math.floor((Date.now() - sec.pwdChangedMs) / 86400000) : null;
+  return html`<div class="sec-box ${sec.weakPwd ? 'weak' : 'ok'}"><div class="sec-ic">${sec.weakPwd ? '⚠️' : '🛡️'}</div><div class="grow">
+    <div class="b">${sec.weakPwd ? L('Password របស់អ្នកខ្សោយ', 'Your password is weak') : L('គណនីមានសុវត្ថិភាព', 'Your account is secure')}</div>
+    <div class="small muted">${sec.weakPwd ? L('សូមប្តូរ Password ថ្មីឱ្យខ្លាំង (8 តួ+ អក្សរ និងលេខ)', 'Please change to a strong password (8+ characters, letters and numbers)') : (age !== null ? L('ប្តូរ Password ចុងក្រោយ ', 'Password changed ') + (age === 0 ? L('ថ្ងៃនេះ', 'today') : L(age + ' ថ្ងៃមុន', age + ' days ago')) : L('Password ត្រឹមត្រូវតាមច្បាប់សុវត្ថិភាព', 'Password meets the security rules'))}
+    • ${L('Session ១ ឧបករណ៍', 'One device per session')} • ${L('វាយ Password បញ្ជាក់ខុស ៥ ដង = Logout', '5 wrong confirm passwords = logged out')}</div></div>
+    ${sec.weakPwd && can('changeOwnPwd') ? html`<button class="btn sm warn" data-act="changePwd">🔑 ${t('changePwd')}</button>` : can('myLogs') ? html`<button class="btn sm ghost" data-go="#/mylogs">📜 ${t('myLogs')}</button>` : ''}</div>`;
+}
 
 ACTIONS.tgLink = async (b) => {
   busy(b, true);
@@ -1770,7 +2266,7 @@ async function loadUsers() {
     if (!$('#usersBox')) return;
     const tgRoles = (S.data.settings && S.data.settings.tgApproverRoles) || [];
     const out = html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t('username')}</th><th>${L('ឈ្មោះ', 'Name')}</th><th>Staff ID</th><th>Role</th><th>${t('status')}</th><th>Telegram</th><th>${L('Login ចុងក្រោយ', 'Last login')}</th><th></th></tr></thead><tbody>
-      ${r.users.map(u => html`<tr style="cursor:default"><td class="b mono">${u.username}${u.mustChange ? html` <span class="badge st-Pending" title="must change">🔑</span>` : ''}${u.hashed ? '' : html` <span class="badge st-Rejected" title="${L('មិនទាន់ hash (Login v4 ម្តងនឹង hash)', 'Not hashed yet (hashed at first v4 login)')}">#</span>`}</td>
+      ${r.users.map(u => html`<tr style="cursor:default"><td class="b mono">${u.username}${u.mustChange ? html` <span class="badge st-Pending" title="${L('ត្រូវប្តូរ Password ពេល Login', 'Must change password at sign-in')}">🔑</span>` : ''}${u.weakPwd && !u.mustChange ? html` <span class="badge st-Stopped" title="${L('Password ខ្សោយ — ត្រូវប្តូរពេល Login លើកក្រោយ', 'Weak password — must change at next sign-in')}">⚠️ ${L('ខ្សោយ', 'weak')}</span>` : ''}${u.hashed ? '' : html` <span class="badge st-Rejected" title="${L('មិនទាន់ hash (Login v4 ម្តងនឹង hash)', 'Not hashed yet (hashed at first v4 login)')}">#</span>`}</td>
         <td>${u.staffName}</td><td class="mono">${u.staffId}</td><td>${u.role}</td>
         <td>${u.status === 'Active' ? html`<span class="badge st-InUse">Active</span>` : html`<span class="badge st-Stopped">${u.status}</span>`}${u.failed ? html` <span class="xs muted">✕${u.failed}</span>` : ''}</td>
         <td class="nowrap">${u.telegramLinked ? html`<button class="chip" data-act="tgUnlink" data-u="${u.username}" title="${t('unlink')}">✓ ✕</button>` : '-'}${tgRoles.length && tgRoles.indexOf(u.role) < 0 ? html` <span class="xs muted" title="${L('Role នេះ Approve ក្នុង Group មិនបាន', 'This role cannot approve in the group')}">🚫</span>` : ''}</td><td class="xs mono">${u.lastLogin || '-'}</td>
@@ -1788,9 +2284,15 @@ ACTIONS.userEdit = (b) => {
       <div class="grid2"><div class="field"><label class="req" for="uStaff">${L('ឈ្មោះពេញ', 'Full name')}</label><input class="input" id="uStaff" value="${u ? u.staffName : ''}"></div>
       <div class="field"><label class="req" for="uId">Staff ID</label><input class="input upper mono" id="uId" value="${u ? u.staffId : ''}"></div></div>
       <div class="field"><label class="req" for="uRole">Role</label><select class="input" id="uRole">${roles.map(r => html`<option ${u && u.role === r ? raw('selected') : ''}>${r}</option>`)}</select></div>
-      ${u ? '' : pwdField('uPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', hint: L('អ្នកប្រើត្រូវប្តូរពេល Login លើកដំបូង', 'They must change it at first login') })}
+      ${u ? '' : html`${pwdField('uPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', meter: true, gen: true })}<div class="hint" style="margin:-8px 0 12px">${L('អ្នកប្រើត្រូវប្តូរ Password ខ្លួនឯង ពេល Login លើកដំបូង', 'They must set their own password at first sign-in')}</div>`}
       ${actionPwdField()}`);
+    if (!u) { const nm = $('#uName', m.body), pw = $('#uPass', m.body); nm.addEventListener('input', () => { pw.dataset.user = nm.value.trim(); updateMeter(pw); }); }
     submitFoot(m, t('save'), '', async () => {
+      if (!u) {
+        const name = val('uName', m.body).toUpperCase();
+        if (!/^[A-Z0-9_.-]{3,30}$/.test(name)) throw new Error(L('ឈ្មោះគណនីត្រូវមាន 3–30 តួ (A-Z, 0-9, _ . -)', 'Account login must be 3–30 characters (A-Z, 0-9, _ . -)'));
+        const pp = pwdProblem($('#uPass', m.body).value, name); if (pp) throw new Error(L('Password បណ្តោះអាសន្ន: ', 'Temporary password: ') + pp);
+      }
       const r = await api('saveUser', { username: val('uName', m.body), staffName: val('uStaff', m.body), staffId: val('uId', m.body), role: val('uRole', m.body), password: u ? '' : $('#uPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
       m.close(); toast(msg(r.message), 'ok'); loadUsers();
     });
@@ -1798,8 +2300,9 @@ ACTIONS.userEdit = (b) => {
 };
 ACTIONS.userReset = (b) => openModal({ title: '🔑 Reset • ' + b.dataset.u, render(m) {
   mount(m.body, html`<div class="banner warn">${L('អ្នកប្រើនឹងត្រូវ Logout ហើយត្រូវប្តូរ Password ពេល Login', 'The user will be logged out and must change the password at login')}</div>
-    ${pwdField('rsPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password' })}${actionPwdField()}`);
+    ${pwdField('rsPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', meter: true, gen: true, user: b.dataset.u })}${actionPwdField()}`);
   submitFoot(m, 'Reset', 'warn', async () => {
+    const pp = pwdProblem($('#rsPass', m.body).value, b.dataset.u); if (pp) throw new Error(L('Password បណ្តោះអាសន្ន: ', 'Temporary password: ') + pp);
     const r = await api('resetPassword', { username: b.dataset.u, newPassword: $('#rsPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
     m.close(); toast(msg(r.message), 'ok'); loadUsers();
   });
@@ -1969,7 +2472,9 @@ ACTIONS.payback = (el) => {
   const b0 = bankByRec(el.dataset.rec); if (!b0) return;
   const remain = Math.max(0, (b0.shortFloat || 0) - (b0.pendingPayback || 0));
   bankModal(el.dataset.rec, '💰 ' + t('payback'), (b) => html`<div class="kv" style="margin-bottom:14px">${kvBox(t('shortFloat'), b.shortFloat, vnd)}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(L('រង់ចាំ Approve', 'Pending'), b.pendingPayback ? vnd(b.pendingPayback) : '-')}${kvBox(L('អាចសងបាន', 'Can pay'), vnd(remain))}</div>
-    ${inp('pbAmt', '💵 ' + t('amount'), { req: true, type: 'number', mode: 'numeric', value: remain || '', hint: L('មិនលើស ', 'At most ') + vnd(remain) })}<div id="pbUsd" class="hint" style="margin:-8px 0 12px"></div>${inp('pbRemark', '📝 ' + t('remark'), {})}`,
+    ${inp('pbAmt', '💵 ' + L('ចំនួនទឹកប្រាក់ដែល Agent សងពិតប្រាកដ (VND)', 'Amount the agent actually paid (VND)'), { req: true, type: 'number', mode: 'numeric', value: '', ph: L('វាយចំនួនទឹកប្រាក់…', 'Type the amount…'), hint: L('អាចសងខ្លះ ឬទាំងអស់ — មិនលើស ', 'Part or all of it — at most ') + vnd(remain) })}
+    <div class="row wrap pb-quick" style="gap:6px;margin:-6px 0 10px">${[0.25, 0.5].map(k => Math.round(remain * k)).filter(v => v > 0).map(v => html`<button type="button" class="chip" data-pb="${v}">${vnd(v)}</button>`)}${remain ? html`<button type="button" class="chip" data-pb="${remain}">${L('សងទាំងអស់ ', 'Pay all ')}${vnd(remain)}</button>` : ''}</div>
+    <div id="pbUsd" class="hint" style="margin:-4px 0 12px"></div>${inp('pbRemark', '📝 ' + t('remark'), {})}`,
   '💰 ' + L('ដាក់សំណើ Payback', 'Submit payback'), 'gold', (b, m) => {
     const amt = Math.round(Number(val('pbAmt', m.body) || 0));
     if (amt <= 0) throw new Error(L('សូមបញ្ចូលចំនួនទឹកប្រាក់', 'Please enter an amount'));
@@ -1977,7 +2482,11 @@ ACTIONS.payback = (el) => {
     return api('payback', { recordId: b.recordId, amount: amt, remark: val('pbRemark', m.body), actionPassword: pwdOf(m) });
   });
   const m = modalStack[modalStack.length - 1]; if (!m) return;
-  const a = $('#pbAmt', m.body), u = $('#pbUsd', m.body); const upd = () => { u.textContent = a.value ? vnd(a.value) + ' ≈ ' + usd(a.value) : ''; }; a.addEventListener('input', upd); upd();
+  const a = $('#pbAmt', m.body), u = $('#pbUsd', m.body);
+  const upd = () => { const v = Math.round(Number(a.value || 0)); u.className = 'hint' + (v > remain ? ' bad' : ''); u.textContent = a.value ? vnd(v) + ' ≈ ' + usd(v) + (v > remain ? ' — ' + L('លើសបំណុល!', 'more than the debt!') : remain - v > 0 ? ' • ' + L('នៅសល់ ', 'remaining ') + vnd(remain - v) : ' • ' + L('សងគ្រប់', 'fully paid')) : ''; };
+  a.addEventListener('input', upd); upd();
+  $$('[data-pb]', m.body).forEach(c => c.addEventListener('click', () => { a.value = c.dataset.pb; upd(); a.focus(); }));
+  setTimeout(() => a.focus(), 60);
 };
 
 ACTIONS.reuse = (el) => {
@@ -2142,9 +2651,22 @@ ACTIONS.logout = async () => {
   if (LS.get('pushOn', false)) { try { await disablePush(); } catch (e) {} }
   try { if (S.token) await api('logout', {}, { silentAuth: true }); } catch (e) {}
   S.token = ''; LS.del('token'); S.data = null; S.dataSig = ''; S.photoCache = {}; S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {}, readIds: {} }; LS.del('ntLast');
-  S.ui.rosterCache = {}; S.ui.logCache = {}; S.ui.apHist = null; S.ui.usersHtml = ''; S.ui.users = null; S.ui.my = null; S.ui.apPick = {}; S.ui.permDirty = false; S.ui.permDraft = null;
+  resetUiCaches();
   clearSnap(); idbDel('auth');
   stopPolling(); closeAllModals(); location.hash = ''; render();
+};
+ACTIONS.bootRetry = () => { const a = $('#app'); if (a) { renderBoot(a); loadData(); } };
+ACTIONS.genPwd = (b) => {
+  const i = document.getElementById(b.dataset.for); if (!i) return;
+  const user = i.dataset.user || (document.getElementById('uName') || {}).value || '';
+  i.value = genPassword(user); i.type = 'text';
+  const eye = document.querySelector(`[data-act="togglePwd"][data-for="${b.dataset.for}"]`); if (eye) eye.textContent = '🙈';
+  updateMeter(i); i.focus(); i.select();
+};
+ACTIONS.copyPwd = async (b) => {
+  const i = document.getElementById(b.dataset.for); if (!i || !i.value) return toast(L('មិនទាន់មាន Password', 'No password yet'), 'warn');
+  try { await navigator.clipboard.writeText(i.value); toast(L('បានចម្លង — សូមផ្ញើឱ្យម្ចាស់គណនីដោយផ្ទាល់', 'Copied — give it to the account owner privately'), 'ok'); }
+  catch (e) { i.type = 'text'; i.select(); toast(L('សូមចម្លងដោយដៃ', 'Please copy it manually'), 'warn'); }
 };
 ACTIONS.refresh = async (b) => { b.classList.add('spin'); await Promise.all([loadData(false), pollTick()]); b.classList.remove('spin'); toast(t('synced'), 'ok'); };
 ACTIONS.enablePush = () => enablePush();
