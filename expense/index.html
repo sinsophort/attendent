@@ -422,7 +422,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (document.visibilityState !== 'visible') return;
     wakeApply();
     /* 1.1.42: back on the screen during a call (answered from the lock screen, iPhone): start the other voice again */
-    try { if (CV) { var au = $('cvAudio'); if (au && au.srcObject && au.paused) au.play().catch(function () {}); if (CV.ac && CV.ac.state === 'suspended') CV.ac.resume(); } } catch (e) {}
+    try { if (CV) { var au = $('cvAudio'); if (au && au.srcObject && au.paused) au.play().catch(function () {}); } } catch (e) {}
   });
   var MIC = { src: null, origin: '*', mr: null, stream: null, sr: null, chunks: [], cancel: false, timer: null, levels: false, meter: null, ac: null };
   function micReply(m) { try { if (MIC.src) MIC.src.postMessage(m, MIC.origin); } catch (e) {} }
@@ -1091,7 +1091,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   };
   var CT0 = { video: 'Video', camOn: '{0} turned on the camera', calling: 'Calling…', ringing: 'Ringing…', connecting: 'Connecting…', reconnecting: 'Reconnecting…', inVoice: 'Incoming voice call', inVideo: 'Incoming video call',
     picked: 'Answered on their iPhone — connecting when they open the app…', accept: 'Accept', decline: 'Decline', end: 'End', mute: 'Mute', unmute: 'Unmute', cam: 'Camera', flip: 'Flip', ear: 'Ear', earHint: 'Tap twice to light the screen', ended: 'Call ended', declined: 'Declined', busy: 'Busy',
-    noanswer: 'No answer', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
+    noanswer: 'No answer', weak: 'Weak connection — the voice may break up', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
   function ct(k, a) { var t = (CV && CV.txt && CV.txt[k]) || CT0[k] || k; return a === undefined ? t : String(t).replace('{0}', a); }
   function cvSend(m) {
     try { if (CV && CV.src) { CV.src.postMessage(m, CV.org); return; } } catch (e) {}
@@ -1265,11 +1265,28 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         .then(function () { return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
         .then(function () {
           try { p.dc.send('sdp:' + JSON.stringify({ type: 'answer', sdp: pc.localDescription.sdp })); } catch (e) {}
+          cvPrio(pc);
           if (p.renegLater) { p.renegLater = false; setTimeout(function () { if (CV === c) cvRenego(p); }, 150); }
         }).catch(function () {});
     } else if (d.type === 'answer' && pc.signalingState === 'have-local-offer') {
-      pc.setRemoteDescription({ type: 'answer', sdp: cvOpus(d.sdp) }).then(function () { if (p.renegLater) { p.renegLater = false; cvRenego(p); } }).catch(function () {});
+      pc.setRemoteDescription({ type: 'answer', sdp: cvOpus(d.sdp) }).then(function () { cvPrio(pc); if (p.renegLater) { p.renegLater = false; cvRenego(p); } }).catch(function () {});
     }
+  }
+  /* 2.1.5: the voice goes first on a weak line: the voice is sent with high priority, and the picture with at most
+     900 kbit/s (on a mobile network a video call no longer squeezes the voice into gaps) */
+  function cvPrio(pc) {
+    try {
+      pc.getSenders().forEach(function (s) {
+        if (!s.track || !s.getParameters || !s.setParameters) return;
+        var prm = s.getParameters(); if (!prm || !prm.encodings || !prm.encodings.length) return;
+        var ch = false;
+        prm.encodings.forEach(function (e) {
+          if (s.track.kind === 'audio') { if (e.priority !== 'high') { e.priority = 'high'; e.networkPriority = 'high'; ch = true; } }
+          else if (!e.maxBitrate || e.maxBitrate > 900000) { e.maxBitrate = 900000; ch = true; }
+        });
+        if (ch) { var r = s.setParameters(prm); if (r && r.catch) r.catch(function () {}); }
+      });
+    } catch (e) { /* the call works without it */ }
   }
   function cvTracks(kind, en) { if (CV && CV.local) CV.local.getTracks().forEach(function (t) { if (t.kind === kind) t.enabled = en; }); }
   function cvCtlAll(msg) { cvPeerList().forEach(function (p) { try { if (p.dc && p.dc.readyState === 'open') p.dc.send(msg); } catch (e) {} }); }
@@ -1284,33 +1301,46 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* 2.1.3: not for a video call (it rings on the loudspeaker anyway): the iPhone app changes the call's sound to play it,
        and doing that while the camera runs made the picture stutter until the other person answered */
     if (kind === 'out' && NAT.on && NAT.tone && !(CV.video && NAT.platform === 'ios')) { CV.natTone = true; natSend({ t: 'tone', kind: 'out' }); return; }
+    /* 2.1.5: the tone is a short sound file played in a plain audio player, no longer Web Audio. While a Web Audio player
+       is open, the iPhone runs the WHOLE call's sound in tiny 3 ms pieces instead of 20 ms (WebKit), which gave crackles,
+       gaps and a worse echo cancelling; the old one also stayed open on the iPhone until the call ended */
     try {
-      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      var ac = CV.ac || (CV.ac = new AC());
-      if (ac.state === 'suspended' && ac.resume) ac.resume().catch(function () {});
-      var beep = function () {
-        if (!CV || !CV.tone) return;
-        var t = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
-        var notes = kind === 'in' ? [784, 988, 1175, 988] : [425];
-        notes.forEach(function (hz, i) {
-          var o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = hz; o.connect(g);
-          var s = t + (kind === 'in' ? i * 0.16 : 0); o.start(s); o.stop(s + (kind === 'in' ? 0.15 : 1));
-        });
-        /* 1.1.46: the calling tone fades in and out softly (no click at its start / end) */
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(kind === 'in' ? 0.22 : 0.12, t + (kind === 'in' ? 0.02 : 0.06));
-        g.gain.setValueAtTime(kind === 'in' ? 0.22 : 0.12, t + (kind === 'in' ? 0.62 : 0.9)); g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 'in' ? 0.7 : 1.0));
-      };
-      CV.tone = setInterval(beep, kind === 'in' ? 1600 : 3000); beep();
+      var el = toneEl();
+      el.src = toneWav(kind); el.loop = true; el.volume = 1;
+      CV.tone = 1;
+      var pr = el.play(); if (pr && pr.catch) pr.catch(function () {});
     } catch (e) { /* silent ring */ }
   }
+  var TONE = { el: null, urls: {} };
+  function toneEl() {
+    if (!TONE.el) { TONE.el = document.createElement('audio'); TONE.el.setAttribute('playsinline', ''); TONE.el.preload = 'auto'; TONE.el.style.display = 'none'; document.body.appendChild(TONE.el); }
+    return TONE.el;
+  }
+  /* one round of the tone as a WAV (16 kHz, mono): incoming = four quick notes every 1.6 s; calling = 425 Hz for 1 s every 3 s;
+     soft start and end (no click) */
+  function toneWav(kind) {
+    if (TONE.urls[kind]) return TONE.urls[kind];
+    var rate = 16000, inn = kind === 'in', n = Math.round((inn ? 1.6 : 3) * rate), data = new Float32Array(n);
+    var notes = inn ? [784, 988, 1175, 988].map(function (f, i) { return { f: f, t: i * 0.16, d: 0.15 }; }) : [{ f: 425, t: 0, d: 1 }];
+    var vol = inn ? 0.22 : 0.12, rise = inn ? 0.02 : 0.06, hold = inn ? 0.62 : 0.9, end = inn ? 0.7 : 1.0;
+    notes.forEach(function (x) {
+      var s0 = Math.round(x.t * rate), len = Math.round(x.d * rate);
+      for (var i = 0; i < len && s0 + i < n; i++) data[s0 + i] += Math.sin(2 * Math.PI * x.f * i / rate) * Math.min(1, i / (rate * 0.004), (len - i) / (rate * 0.004));
+    });
+    for (var j = 0; j < n; j++) { var t = j / rate, g = t < rise ? t / rise : t < hold ? 1 : t < end ? (end - t) / (end - hold) : 0; data[j] *= g * vol; }
+    var buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = function (o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var k = 0; k < n; k++) v.setInt16(44 + k * 2, Math.max(-1, Math.min(1, data[k])) * 32000, true);
+    TONE.urls[kind] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    return TONE.urls[kind];
+  }
+  function toneOff() { var el = TONE.el; if (!el) return; try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {} }
   function cvToneStop() {
     if (!CV) return;
-    clearInterval(CV.tone); CV.tone = null; clearInterval(CV.vib); CV.vib = null; try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+    if (CV.tone) toneOff();
+    CV.tone = null; clearInterval(CV.vib); CV.vib = null; try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
     if (CV.natTone) { CV.natTone = false; natSend({ t: 'tone', kind: '' }); }
-    /* inside the Android app: let the ringing sound line go (an open "media" sound line can pull the call to the
-       loudspeaker). 1.1.47: not on iPhone: closing it made the iPhone's call engine set up the sound again right when
-       the call connected (a short burst on the loudspeaker); it is closed when the call ends */
-    if (NAT.on && CV.ac && NAT.platform !== 'ios') { try { CV.ac.close(); } catch (e) {} CV.ac = null; }
   }
   function cvOpen(src, org, d) {
     try { if (VP) $('vpVid').pause(); } catch (e) {}
@@ -1479,7 +1509,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         cvDraw(); cvIdleArm();
       } else {
         var au = c.group ? cvPeerAudio(id) : $('cvAudio');
-        if (au.srcObject !== st) { au.srcObject = st; au.play().catch(function () {}); if (c.group) cvSpeakWatch(id, st); }
+        if (au.srcObject !== st) { au.srcObject = st; au.play().catch(function () {}); if (c.group) cvSpeakWatch(); }
         if (NAT.on && c.natOn) setTimeout(function () { if (CV === c) natSend({ t: 'call', st: 'live', video: !!c.video }); }, 250);
       }
     };
@@ -1505,27 +1535,25 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     p.pc.oniceconnectionstatechange = function () { if (CV === c && c.peers[id] === p && (p.pc.iceConnectionState === 'connected' || p.pc.iceConnectionState === 'completed')) { p.connected = true; cvLive(); cvPeerUi(); } };
     return p;
   }
-  function cvSpeakWatch(id, stream) {
-    var c = CV; if (!c || !c.group) return;
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      var ac = c.mac || (c.mac = new AC());
-      if (ac.state === 'suspended' && ac.resume) ac.resume().catch(function () {});
-      var p = c.peers[id]; if (!p) return;
-      var an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an); p.an = an;
-      if (c.spkT) return;
-      var buf = new Uint8Array(512);
-      c.spkT = setInterval(function () {
-        if (CV !== c) return;
-        cvPeerList().forEach(function (q) {
-          if (!q.an) return;
-          q.an.getByteTimeDomainData(buf);
-          var mx = 0; for (var i = 0; i < buf.length; i += 2) mx = Math.max(mx, Math.abs(buf[i] - 128));
-          q.lvl = Math.max(mx, (q.lvl || 0) * 0.6);
-          var t = $('cvt_' + q.id); if (t) t.classList.toggle('speaking', q.lvl > 9 && !q.muted);
-        });
-      }, 160);
-    } catch (e) { /* no ring: the call still works */ }
+  /* who is talking in a group call (a ring around their picture). 2.1.5: the voice level comes with the call itself (what
+     the other phone measured and sent with its voice), no Web Audio: on an iPhone an open Web Audio player made the whole
+     call's sound run in tiny pieces (crackles, gaps) */
+  function cvSpeakWatch() {
+    var c = CV; if (!c || !c.group || c.spkT) return;
+    c.spkT = setInterval(function () {
+      if (CV !== c) return;
+      cvPeerList().forEach(function (q) {
+        var lv = 0;
+        try {
+          q.pc.getReceivers().forEach(function (r) {
+            if (!r.track || r.track.kind !== 'audio' || !r.getSynchronizationSources) return;
+            r.getSynchronizationSources().forEach(function (x) { lv = Math.max(lv, Number(x.audioLevel) || 0); });
+          });
+        } catch (e) {}
+        q.lvl = Math.max(lv, (q.lvl || 0) * 0.6);
+        var t = $('cvt_' + q.id); if (t) t.classList.toggle('speaking', q.lvl > 0.05 && !q.muted);
+      });
+    }, 160);
   }
   function cvPeerAudio(id) {
     var a = $('cva_' + id);
@@ -1572,17 +1600,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     } catch (e) { return sdp; }
   }
   /* 1.1.47: the voice goes first on a busy Wi-Fi (marked as voice, sent before other data) */
-  function cvVoiceFirst(p) {
-    try {
-      p.pc.getSenders().forEach(function (s) {
-        if (!s.track || s.track.kind !== 'audio' || !s.getParameters || !s.setParameters) return;
-        var prm = s.getParameters();
-        if (!prm.encodings || !prm.encodings.length) return;
-        prm.encodings.forEach(function (en) { en.priority = 'high'; en.networkPriority = 'high'; });
-        s.setParameters(prm).catch(function () {});
-      });
-    } catch (e) {}
-  }
+  function cvVoiceFirst(p) { cvPrio(p.pc); }
   /* no trickle: wait until the phone has found its addresses, then send one description.
      It stops early once the useful addresses are there (a relay, or the public address when there is no relay) */
   function cvGather(pc, ice) {
@@ -1636,7 +1654,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     natSend({ t: 'ringStop' });
     CV.accepted = true; cvToneStop();
     /* this tap also lets the phone play the other person's voice */
-    try { if (CV.ac && CV.ac.resume) CV.ac.resume(); $('cvAudio').play().catch(function () {}); } catch (e) {}
+    try { $('cvAudio').play().catch(function () {}); } catch (e) {}
     natEarly(CV);
     cvStatus(ct('connecting')); cvDraw();
     cvMedia().catch(function () {});
@@ -1659,8 +1677,32 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     cvSend({ type: 'tem-call-state', st: 'live' });
     /* one-to-one: the time starts when the direct line opens on both phones (see cvNewPeer) */
     var p = c.peers.p;
+    cvNetWatch(c);
     if (c.group || !p || !p.dc) cvClock(Date.now());
     else if (!c.timer) { cvStatus(p.dc.readyState === 'open' ? '' : ct('connecting')); setTimeout(function () { if (CV === c && !c.timer) cvClock(Date.now()); }, 6000); }
+  }
+  /* 2.1.5: a weak line is said on the screen (the voice then breaks up because of the network, not the phone): more than 8 %
+     of the other person's voice lost, or a round trip over 0.7 s; checked every 3 s, said at most once in 30 s */
+  function cvNetWatch(c) {
+    if (c.netT || c.group) return;
+    var last = null, said = 0;
+    c.netT = setInterval(function () {
+      var p = CV === c && c.peers.p;
+      if (!p || !p.pc || !p.pc.getStats) { if (CV !== c) clearInterval(c.netT); return; }
+      p.pc.getStats().then(function (r) {
+        var got = 0, lost = 0, rtt = 0;
+        r.forEach(function (x) {
+          if (x.type === 'inbound-rtp' && (x.kind || x.mediaType) === 'audio') { got += Number(x.packetsReceived) || 0; lost += Math.max(0, Number(x.packetsLost) || 0); }
+          if (x.type === 'candidate-pair' && x.state === 'succeeded' && x.nominated && x.currentRoundTripTime) rtt = Math.max(rtt, Number(x.currentRoundTripTime) || 0);
+        });
+        if (last && CV === c && c.st === 'live') {
+          var dg = got - last.got, dl = lost - last.lost, all = dg + dl;
+          c.weak = (all > 20 && dl / all > 0.08) || rtt > 0.7;
+          if (c.weak && Date.now() - said > 30000) { said = Date.now(); cvHint('📶 ' + ct('weak')); }
+        }
+        last = { got: got, lost: lost };
+      }).catch(function () {});
+    }, 3000);
   }
   function cvClock(t0) {
     var c = CV; if (!c) return;
@@ -1707,15 +1749,13 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var c = CV; if (!c) return;
     CV = null;
     natSend({ t: 'call', st: 'end' });
-    clearInterval(c.timer); clearInterval(c.tone); clearInterval(c.vib); clearInterval(c.spkT); clearTimeout(c.idleT);
+    clearInterval(c.timer); if (c.tone) toneOff(); clearInterval(c.vib); clearInterval(c.spkT); clearInterval(c.netT); clearTimeout(c.idleT);
     $('callView').classList.remove('cv-idle'); var hh = $('cvHint'); if (hh) hh.classList.add('hidden');
     if (FAST && FAST.cid === c.cid) FAST = null;
     if (c.natTone) natSend({ t: 'tone', kind: '' });
-    try { if (c.mac) c.mac.close(); } catch (e) {}
     try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
     Object.keys(c.peers).forEach(function (k) { try { c.peers[k].pc.close(); } catch (e) {} });
     try { if (c.local) c.local.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-    try { if (c.ac) c.ac.close(); } catch (e) {}
     ['cvRemote', 'cvLocal', 'cvAudio'].forEach(function (id) { try { $(id).srcObject = null; } catch (e) {} });
     $('cvAudios').innerHTML = ''; $('cvGrid').innerHTML = ''; $('cvDark').classList.add('hidden');
     WAKE.want = !!c.wake0; wakeApply();
