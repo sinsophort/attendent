@@ -1,6 +1,6 @@
 /* GO/7 Bank v4 — design system */
 :root {
-  --font: 'Kantumruy Pro', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', 'Kantumruy Pro', sans-serif;
   --num: 'Inter', 'Kantumruy Pro', system-ui, sans-serif;
   --r-sm: 8px; --r: 12px; --r-lg: 18px;
   --gap: 14px;
@@ -931,3 +931,65 @@ html.modal-open, html.gal-lock { overflow: hidden; }
 .tsw input:disabled { cursor: not-allowed; } .tsw input:disabled + i { opacity: .55; }
 .perm-bar { position: sticky; bottom: 12px; z-index: 6; margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border)); box-shadow: var(--shadow-lg); font-size: 13px; font-weight: 600; }
 @media (max-width: 960px) { .perm-bar { bottom: calc(var(--nav-h) + var(--safe-b) + 8px); } .pr-tab { min-width: 112px; padding: 8px 12px; } }
+
+/* ================= v4.5 ================= */
+/* lively presses: a soft spring on every tappable thing + a ripple from the finger */
+.btn, .icon-btn, .chip, .bn, .nav-a, .ms-it, .seg button, .pr-tab, .kpi, .op, .item, .choice, .ph, .t-x {
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.btn { transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), background .15s, opacity .15s, box-shadow .2s, filter .15s; }
+.btn:active:not([disabled]) { transform: scale(.95); transition-duration: .06s; }
+.btn:not(.ghost):not(.soft):not(.bad-ghost):active:not([disabled]) { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent); }
+.btn.ok:active:not([disabled]) { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 25%, transparent); }
+.btn.bad:active:not([disabled]) { box-shadow: 0 0 0 4px color-mix(in srgb, var(--bad) 25%, transparent); }
+.icon-btn, .ms-it, .seg button, .pr-tab, .nav-a { transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), background .15s, color .15s, box-shadow .15s; }
+.icon-btn:active, .ms-it:active, .pr-tab:active { transform: scale(.9); transition-duration: .06s; }
+.seg button:active { transform: scale(.94); transition-duration: .06s; }
+.nav-a:active { transform: scale(.97); transition-duration: .06s; }
+.chip { transition: background .15s, color .15s, border-color .15s, transform .22s cubic-bezier(.34, 1.56, .64, 1); }
+.chip:active { transform: scale(.93); transition-duration: .06s; }
+.kpi, .op, .item { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s, border-color .15s; }
+.kpi:active, .op:active, .item:active { transform: scale(.975); transition-duration: .08s; }
+.bn .ic { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.bn:active .ic { transform: scale(.82); transition-duration: .06s; }
+.bn.pop .ic { animation: bnPop .42s cubic-bezier(.34, 1.56, .64, 1); }
+.bn.on::after { content: ''; position: absolute; top: 0; left: 50%; width: 26px; height: 3px; margin-left: -13px; border-radius: 0 0 3px 3px; background: var(--primary); }
+.bn.on.pop::after { animation: bnBar .3s ease-out; }
+@keyframes bnPop { 0% { transform: scale(.7) translateY(2px); } 55% { transform: scale(1.22) translateY(-3px); } 100% { transform: none; } }
+@keyframes bnBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.rip-wrap { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
+.rip { position: absolute; border-radius: 50%; transform: scale(0); opacity: .32; background: currentColor; animation: rip .55s cubic-bezier(.2, .7, .3, 1) forwards; pointer-events: none; }
+.btn:not(.ghost):not(.soft):not(.bad-ghost) .rip { background: #fff; opacity: .38; }
+@keyframes rip { to { transform: scale(1); opacity: 0; } }
+.btn > *, .chip > *, .icon-btn > *, .op > *, .kpi > *, .item > *, .ms-it > * { position: relative; z-index: 1; }
+.btn > .rip-wrap, .chip > .rip-wrap, .icon-btn > .rip-wrap, .op > .rip-wrap, .kpi > .rip-wrap, .item > .rip-wrap, .ms-it > .rip-wrap { position: absolute; z-index: 0; }
+.icon-btn > .badge, .bn > .badge, .ms-it > .badge { position: absolute; z-index: 2; }
+.item > .stripe { position: absolute; }
+/* a saved form: the ✓ pops */
+.wo-ring.ok svg { animation: woPop .45s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes woPop { 0% { transform: scale(.5); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rip, .bn.pop .ic, .bn.on.pop::after, .wo-ring.ok svg { animation: none !important; display: none; } .wo-ring.ok svg { display: block; } }
+/* iPhone: the status bar sits on top of the app (old Home Screen icon) → keep a solid strip under it */
+html.ios-under .topbar { background: var(--bg); }
+html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; top: 0; height: var(--safe-t); background: var(--bg); z-index: 25; pointer-events: none; }
+
+/* Files on this phone */
+.sto-grid { display: grid; grid-template-columns: 1fr; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); margin-bottom: 12px; overflow: hidden; }
+.sto-it { display: flex; gap: 10px; align-items: center; padding: 10px 12px; min-width: 0; }
+.sto-it + .sto-it { border-top: 1px solid var(--border); }
+.sto-it .ic { font-size: 18px; flex: none; width: 24px; text-align: center; }
+.sto-it > div { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 10px; flex: 1; min-width: 0; }
+.sto-it .b { font-family: var(--num); font-size: 13.5px; text-align: right; overflow-wrap: anywhere; }
+.sto-it .xs { font-size: 13px; color: var(--text-2); }
+.sto-keep { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.btn, .chip, .op, .seg button, .nav-a, .pr-tab { position: relative; }
+
+/* Add old bank */
+.ob-sec { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px 4px; margin-bottom: 12px; background: var(--surface); }
+.ob-h { font-weight: 800; font-size: 13.5px; margin-bottom: 10px; color: var(--text-2); }
+.money-in { position: relative; }
+.money-in .input { padding-right: 34px; font-size: 16px; font-weight: 700; }
+.money-in .cur { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 700; pointer-events: none; }
+/* keep the busy bar and tall sheets below the status bar (iPhone Home Screen app) */
+#netbar { top: var(--safe-t); }
+@media (max-width: 640px) { .modal, .modal.wide, .modal.full { max-height: min(94dvh, calc(100dvh - var(--safe-t) - 8px)); } }

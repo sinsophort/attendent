@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.4.0';
+const APP_VERSION = '4.5.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -41,9 +41,10 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
 // ---------------------------------------------------------------------------
-// i18n (ខ្មែរ ជាចម្បង)
+// Text (v4.5: the app is English only; the Khmer strings stay in the table but are no longer shown)
 // ---------------------------------------------------------------------------
-let LANG = LS.get('lang', 'km');
+const LANG = 'en';
+LS.del('lang');
 const T = {
   appName: ['GO/7 Bank', 'GO/7 Bank'],
   dashboard: ['ផ្ទាំងសង្ខេប', 'Dashboard'], banks: ['ធនាគារ', 'Banks'], approvals: ['សំណើ Approve', 'Approvals'],
@@ -245,7 +246,8 @@ function netBusy(d) {
   document.documentElement.classList.toggle('net-busy', NET_N > 0);
 }
 function onSessionLost(text) {
-  S.token = ''; LS.del('token'); S.data = null; clearSnap(); idbDel('auth'); phClear();
+  S.token = ''; LS.del('token'); S.data = null; idbDel('auth');
+  if (keepFiles()) phMemClear(); else { clearSnap(); phClear(); }
   resetUiCaches();
   stopPolling();
   closeAllModals();
@@ -343,7 +345,7 @@ document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; co
 
 function busy(btn, on) {
   if (!btn) return;
-  if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span>'; }
+  if (on) { $$('.rip-wrap', btn).forEach(x => x.remove()); btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span>'; }
   else { btn.disabled = false; if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
 }
 
@@ -522,11 +524,23 @@ function loadSnap() {
   try {
     const o = JSON.parse(localStorage.getItem('go7v4.snap') || 'null');
     if (!o || o.v !== APP_VERSION || !S.profile || o.u !== S.profile.username) return null;
-    if (Date.now() - o.at > 3 * 86400000) return null;
+    if (Date.now() - o.at > 7 * 86400000) return null;
     return o;
   } catch (e) { return null; }
 }
 function clearSnap() { try { localStorage.removeItem('go7v4.snap'); } catch (e) {} }
+function snapInfo() { try { const s = localStorage.getItem('go7v4.snap'); if (!s) return null; const o = JSON.parse(s); return { bytes: s.length * 2, at: o.at || 0, u: o.u || '' }; } catch (e) { return null; } }
+// v4.5: photos + the data copy stay on this phone after Log out (Settings → Files on this phone)
+function keepFiles() { return LS.get('keepFiles', true) !== false; }
+// a request with a given session (used after Log out, when S.token is already empty)
+function apiWith(token, action, data) {
+  if (!S.api || !token) return Promise.resolve(null);
+  const body = JSON.stringify({ action, token, data: data || {}, meta: { ua: navigator.userAgent.slice(0, 160), v: APP_VERSION } });
+  const go = (keep) => fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow', credentials: 'omit', cache: 'no-store', keepalive: keep });
+  let p;
+  try { p = go(body.length < 60000); } catch (e) { p = go(false); }
+  return p.then(r => r.json()).catch(() => null);
+}
 
 // ---------------------------------------------------------------------------
 // Tiny IndexedDB key/value (shared with the service worker for Web Push)
@@ -611,7 +625,7 @@ let phPuts = 0;
 function phIdbPut(url, rec) {
   phTx('readwrite', st => st.put(rec, url)).then(() => { if (++phPuts % 25 === 0) phTrim(); });
 }
-// keep at most ~400 photos on the device (oldest first out)
+// keep at most ~600 photos on the device (oldest first out)
 function phTrim() {
   phTx('readwrite', st => {
     const all = [];
@@ -622,15 +636,37 @@ function phTrim() {
       const me = phOwner();
       all.filter(x => x[2] !== me).forEach(x => st.delete(x[0]));
       const mine = all.filter(x => x[2] === me).sort((a, b) => a[1] - b[1]);
-      mine.slice(0, Math.max(0, mine.length - 400)).forEach(x => st.delete(x[0]));
+      mine.slice(0, Math.max(0, mine.length - 600)).forEach(x => st.delete(x[0]));
     };
     return null;
   });
 }
-function phClear() {
-  PH_MEM.forEach(v => { try { URL.revokeObjectURL(v.thumb); if (v.full) URL.revokeObjectURL(v.full); } catch (e) {} });
+// memory only (the copies on the phone stay)
+function phMemClear() {
+  PH_MEM.forEach(v => { try { URL.revokeObjectURL(v.thumb); if (v.full && v.full !== v.thumb) URL.revokeObjectURL(v.full); } catch (e) {} });
   PH_MEM.clear(); PH_WAIT.clear(); phFullOrder = [];
-  phTx('readwrite', st => st.clear());
+}
+function phClear() {
+  phMemClear();
+  return phTx('readwrite', st => st.clear());
+}
+// how many photos of this person are saved on the phone, and their size
+function phStats() {
+  return new Promise((resolve) => {
+    let n = 0, bytes = 0, other = 0;
+    phTx('readonly', st => {
+      const me = phOwner();
+      const cur = st.openCursor();
+      cur.onsuccess = () => {
+        const c = cur.result;
+        if (!c) return;
+        const v = c.value || {};
+        if (v.u === me) { n++; bytes += ((v.thumb && v.thumb.size) || 0) + ((v.full && v.full !== v.thumb && v.full.size) || 0); } else other++;
+        c.continue();
+      };
+      return null;
+    }).then(() => resolve({ n, bytes, other }), () => resolve({ n, bytes, other }));
+  });
 }
 function b64ToBlob(dataUri) {
   const m = String(dataUri || '').match(/^data:([^;,]+)?(;base64)?,(.*)$/);
@@ -1309,9 +1345,8 @@ function bootError(text) {
 }
 
 function langThemeTools() {
-  // type="button": inside the login form, Enter must submit the form, not switch the language
-  return html`<button type="button" class="chip" data-act="toggleLang">${LANG === 'en' ? 'ខ្មែរ' : 'EN'}</button>
-    <button type="button" class="chip" data-act="toggleTheme" aria-label="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>`;
+  // type="button": inside the login form, Enter must submit the form, not switch the theme
+  return html`<button type="button" class="chip" data-act="toggleTheme" aria-label="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️ Light' : '🌙 Dark'}</button>`;
 }
 
 function renderApiSetup(app) {
@@ -1409,15 +1444,15 @@ function renderShell(app, opts) {
         <button class="icon-btn" data-act="refresh" title="${t('refresh')}">⟳</button>
         <button class="icon-btn" data-bell data-go="#/notifications" title="${t('notifications')}">🔔<span class="badge n hidden" data-badge="notif"></span></button>
         <button class="icon-btn hide-m" data-act="toggleTheme" title="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
-        <button class="chip hide-m" data-act="toggleLang">${LANG === 'en' ? 'ខ្មែរ' : 'EN'}</button>
       </header>
       <main class="content" id="view"></main>
     </div>
     <nav class="bottomnav">
-      ${mobileMain.map(i => html`<button class="bn ${name === i.id || (name === 'bank' && i.id === 'banks') ? 'on' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span>${i.label.split(' ')[0]}${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
+      ${mobileMain.map(i => html`<button class="bn ${name === i.id || (name === 'bank' && i.id === 'banks') ? 'on' : ''} ${NAV_POP === '#/' + i.id ? 'pop' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span>${i.label.split(' ')[0]}${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
       <button class="bn ${mobileMain.some(i => i.id === name) || name === 'bank' ? '' : 'on'} ${$('#moreSheet') ? 'open' : ''}" data-act="moreMenu" aria-expanded="${$('#moreSheet') ? 'true' : 'false'}"><span class="ic">${$('#moreSheet') ? '✕' : '☰'}</span>${t('more')}<span class="badge n hidden" data-badge="notif"></span></button>
     </nav>
   </div>`);
+  NAV_POP = '';
   const view = $('#view');
   const routeKey = name + '/' + (r.arg || '');
   if (routeKey !== lastRouteKey && !(opts && opts.soft)) {
@@ -1434,6 +1469,7 @@ function renderShell(app, opts) {
   setSyncState();
 }
 
+let NAV_POP = '';
 function mobileMainItems(items) { return items.filter(i => ['dashboard', 'banks', 'approvals', 'counter', 'stock'].indexOf(i.id) >= 0).slice(0, 4); }
 // "More" on phones: a sheet that sits ABOVE the bottom bar (the bar stays visible);
 // tapping More again, the dark area, ✕, Esc or any page closes it.
@@ -1748,7 +1784,7 @@ function viewDashboard(el) {
   if (d.phones.length) kpis.push(html`<button class="kpi tone-ok" data-go="#/stock"><div class="k"><span class="ic">📱</span>${L('ទូរស័ព្ទនៅដៃ Staff', 'Phones at staff')}</div><div class="v">${d.stock.staff}</div><div class="s">${L('កំពុងប្រើ', 'In use')} ${d.stock.inUse} • ${L('ខូច', 'Damaged')} ${d.stock.damaged}</div></button>`);
 
   mount(el, html`<div class="page-head"><div><h1>${greet}, ${p.staffName || p.username} 👋</h1><p>${L('សង្ខេបការងារថ្ងៃនេះ', "Here's today's overview")} • ${p.role}</p></div>
-    <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${can('phoneInvAdd') ? html`<button class="btn ghost" data-act="addPhone">📱 ${t('addPhone')}</button>` : ''}</div></div>
+    <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${can('phoneInvAdd') ? html`<button class="btn ghost" data-act="addPhone">📱 ${t('addPhone')}</button>` : ''}${canOldBank() ? html`<button class="btn ghost" data-act="addOldBank">📜 Add old bank</button>` : ''}</div></div>
     <div class="kpis">${kpis.slice(0, 4)}</div>
     ${ops.length ? html`<div class="section-title"><h3>⚡ ${L('ប្រតិបត្តិការ', 'Operating')}</h3><span class="xs muted">${L('ចុចដើម្បីមើលបញ្ជី', 'Tap to open the list')}</span></div>
       <div class="ops">${ops.map(o => html`<button class="op ${o.tone}" data-act="opFilter" data-op="${o.key}"><span class="ic">${o.ic}</span><div><div class="t">${L(o.km, o.en)}</div><div class="xs muted">${o.key.replace(/_/g, ' ')}</div></div><span class="c">${o.n}</span></button>`)}</div>` : ''}
@@ -1798,7 +1834,7 @@ function viewBanks(el) {
   if (!filters.some(f => f.id === S.ui.bankFilter)) S.ui.bankFilter = 'all';
   const all = S.data.banks;
   mount(el, html`<div class="page-head"><div><h1>🏦 ${t('banks')}</h1><p>${all.filter(b => !b.isRejected).length} ${L('ធនាគារ', 'banks')}</p></div>
-    <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('export')}</button>` : ''}</div></div>
+    <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${canOldBank() ? html`<button class="btn ghost" data-act="addOldBank">📜 Add old bank</button>` : ''}${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('export')}</button>` : ''}</div></div>
     <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" placeholder="${t('search')}" value="${S.ui.bankQuery}"></div></div>
     <div class="chips" style="margin-bottom:12px">${filters.map(f => html`<button class="chip ${S.ui.bankFilter === f.id ? 'on' : ''}" data-act="bankFilter" data-f="${f.id}">${f.label} <span class="n">${filterBanks(all, f.id).length}</span></button>`)}</div>
     <div id="bankList"></div>`);
@@ -2968,7 +3004,7 @@ function viewSettings(el) {
   sections.push(html`<div class="card"><div class="card-h"><h3>👤 ${t('profile')}</h3></div><div class="card-b">
     <div class="row" style="margin-bottom:14px"><div class="avatar" style="width:52px;height:52px;font-size:18px">${initials(p.username)}</div><div><div class="b" style="font-size:17px">${p.username}</div><div class="small muted">${p.staffName || '-'} • ${p.staffId || '-'} • ${p.role}</div></div></div>
     <div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
-      <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button><button class="btn ghost" data-act="toggleLang">🌐 ${LANG === 'en' ? 'ខ្មែរ' : 'English'}</button>
+      <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button>
       <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div>
     <div style="margin-top:14px">${pushCard(true)}</div>
     ${securityBox()}</div></div>`);
@@ -2984,6 +3020,7 @@ function viewSettings(el) {
   if (d.settings.agents && d.settings.agents.length) sections.push(html`<div class="card"><div class="card-h"><h3>🕵️ ${t('agents')}</h3></div><div class="card-b">
     <div class="row wrap" style="margin-bottom:12px">${d.settings.agents.map(a => html`<span class="chip" style="cursor:default">${a}</span>`)}</div>
     ${p.isPrimaryAdmin ? html`<div class="row"><input class="input" id="newAgent" placeholder="Agent A"><button class="btn" data-act="addAgent">➕</button></div>` : html`<div class="xs muted">${L('មានតែ ADMIN ទេដែលបង្កើត Agent ថ្មីបាន', 'Only ADMIN can create new agents')}</div>`}</div></div>`);
+  sections.push(storageCard());
   const admin = can('roleSettings');
   mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${d.version && verLt(d.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${d.version}">⚠️ ${d.version}</span>` : ''}</p></div></div>
     <div class="two"><div class="col" style="gap:var(--gap)">${sections.slice(0, 2)}</div><div class="col" style="gap:var(--gap)">${sections.slice(2)}</div></div>
@@ -2994,7 +3031,69 @@ function viewSettings(el) {
         <details class="perm-more"><summary>${L('ព័ត៌មានបន្ថែម', 'More info')}</summary>✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app.')}<br>⚠️ ${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4)។', 'While the old system and v4 run side by side, edit permissions in one place only (v4).')}</details></div>
       <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>` : ''}`);
   if (admin) loadUsers();
+  fillStorage();
 }
+
+// ---- v4.5: Files on this phone (photos + a copy of the data) ----
+function fmtBytes(b) { b = Number(b || 0); if (b < 1024) return b + ' B'; if (b < 1048576) return (b / 1024).toFixed(0) + ' KB'; if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB'; return (b / 1073741824).toFixed(2) + ' GB'; }
+function storageCard() {
+  const on = keepFiles();
+  return html`<div class="card" id="stoCard"><div class="card-h"><h3>📦 ${L('ឯកសារលើទូរស័ព្ទនេះ', 'Files on this phone')}</h3><span class="badge st-InUse" id="stoBadge">${L('កំពុងគណនា…', 'Checking…')}</span></div><div class="card-b">
+    <p class="small muted" style="margin-top:0">${L('រូបថត និងទិន្នន័យដែលបានបើកម្តង ត្រូវរក្សាទុកក្នុងទូរស័ព្ទ ដូច្នេះបើកលើកក្រោយលឿន មិនបាច់ទាញពី Server ម្តងទៀត។', 'Photos and data you have opened are kept on this phone, so they open instantly next time instead of downloading from the server again.')}</p>
+    <div class="sto-grid" id="stoBox">
+      <div class="sto-it"><span class="ic">🖼️</span><div><div class="b" id="stoPh">…</div><div class="xs muted">${L('រូបថត', 'Photos')}</div></div></div>
+      <div class="sto-it"><span class="ic">🗂️</span><div><div class="b" id="stoData">…</div><div class="xs muted">${L('ទិន្នន័យ (Banks, Stock…)', 'Data copy (banks, stock…)')}</div></div></div>
+      <div class="sto-it"><span class="ic">💾</span><div><div class="b" id="stoUse">…</div><div class="xs muted">${L('ប្រើសរុប', 'Total used by the app')}</div></div></div>
+    </div>
+    <label class="pr sto-keep ${on ? 'is-on' : ''}"><span class="pr-l">${L('រក្សាទុកពេល Log out', 'Keep files after Log out')}<span class="xs muted" style="display:block;font-weight:500">${L('បិទ = លុបចោលរាល់ពេល Log out (ទូរស័ព្ទប្រើរួមគ្នា)', 'Off = remove them at every Log out (shared phone)')}</span></span><span class="tsw"><input type="checkbox" id="stoKeep" ${on ? raw('checked') : ''} aria-label="${L('រក្សាទុកពេល Log out', 'Keep files after Log out')}"><i aria-hidden="true"></i></span></label>
+    <div class="actions" style="margin-top:12px"><button class="btn bad-ghost" data-act="clearFiles">🧹 ${L('លុបឯកសារលើទូរស័ព្ទ', 'Clear files on this phone')}</button><button class="btn ghost" data-act="reloadApp">⟳ ${L('ផ្ទុក App ថ្មី', 'Reload the app')}</button></div>
+    <div class="xs muted" style="margin-top:8px">${L('ការលុបនេះមិនប៉ះពាល់ទិន្នន័យលើ Server ទេ។', 'Clearing never touches anything on the server.')}</div></div></div>`;
+}
+async function fillStorage() {
+  const box = $('#stoBox'); if (!box) return;
+  const [ph, est] = await Promise.all([phStats(), (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(() => null) : Promise.resolve(null))]);
+  let persisted = false;
+  try { if (navigator.storage && navigator.storage.persisted) persisted = await navigator.storage.persisted(); } catch (e) {}
+  const sn = snapInfo();
+  const set = (id, v) => { const n = $('#' + id); if (n) n.textContent = v; };
+  set('stoPh', ph.n + ' • ' + fmtBytes(ph.bytes));
+  set('stoData', sn ? fmtBytes(sn.bytes) + ' • ' + timeAgo(sn.at) : L('គ្មាន', 'None'));
+  set('stoUse', est && est.usage ? fmtBytes(est.usage) + (est.quota ? ' / ' + fmtBytes(est.quota) : '') : fmtBytes(ph.bytes + (sn ? sn.bytes : 0)));
+  const b = $('#stoBadge'); if (b) { b.textContent = persisted ? '🔒 ' + L('រក្សាទុកជាប់', 'Kept') : '✓ ' + L('ដំណើរការ', 'On'); b.title = persisted ? L('ទូរស័ព្ទមិនលុបដោយខ្លួនឯង', 'The phone will not remove them by itself') : ''; }
+}
+document.addEventListener('change', (e) => {
+  if (!e.target || e.target.id !== 'stoKeep') return;
+  LS.set('keepFiles', !!e.target.checked);
+  const row = e.target.closest('.sto-keep'); if (row) row.classList.toggle('is-on', !!e.target.checked);
+  toast(e.target.checked ? L('ឯកសារនឹងនៅលើទូរស័ព្ទ ពេល Log out', 'Files will stay on this phone after Log out') : L('ឯកសារនឹងត្រូវលុប ពេល Log out', 'Files will be removed at Log out'), 'ok');
+});
+ACTIONS.clearFiles = () => {
+  phStats().then(ph => {
+    const sn = snapInfo();
+    openModal({ title: '🧹 ' + L('លុបឯកសារលើទូរស័ព្ទ', 'Clear files on this phone'), size: 'sm', render(m) {
+      mount(m.body, html`<p style="margin-top:0">${L('លុប', 'This removes')} <b>${ph.n} ${L('រូបថត', 'photos')}</b> (${fmtBytes(ph.bytes)})${sn ? html` ${L('និងទិន្នន័យ', 'and the data copy')} (${fmtBytes(sn.bytes)})` : ''} ${L('ចេញពីទូរស័ព្ទនេះ។', 'from this phone.')}</p>
+        <div class="banner info">ℹ️ ${L('គ្មានអ្វីត្រូវបានលុបលើ Server ទេ។ រូបនឹងទាញម្តងទៀតពេលបើកមើល។', 'Nothing is deleted on the server. Photos download again when you open them.')}</div>`);
+      mount(m.foot, html`<button class="btn ghost" data-close>${t('cancel')}</button><button class="btn bad" data-ok>🧹 ${L('លុប', 'Clear')}</button>`);
+      $('[data-ok]', m.foot).addEventListener('click', async () => {
+        await phClear();
+        if (!S.data) clearSnap(); else saveSnap();   // signed in: start a fresh copy of the current data
+        m.close();
+        toast(L('បានលុបឯកសារលើទូរស័ព្ទ ✓', 'Files on this phone cleared ✓'), 'ok');
+        render({ soft: true }); fillStorage();
+      });
+    } });
+  });
+};
+ACTIONS.reloadApp = async (b) => {
+  busy(b, true);
+  try {
+    if ('serviceWorker' in navigator) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update().catch(() => {}); }
+    if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.filter(k => k.indexOf('go7-v4-') === 0).map(k => caches.delete(k))); }
+  } catch (e) {}
+  location.reload();
+};
+// ask the phone not to clean our saved files by itself (no prompt on iPhone / Android)
+function askPersist() { try { if (navigator.storage && navigator.storage.persist && keepFiles() && !/Firefox\//.test(navigator.userAgent)) navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist().catch(() => {}); }).catch(() => {}); } catch (e) {} }
 
 // ---- Role permissions: one role at a time, grouped switches, sticky save bar ----
 const PERM_SECTIONS = [{ t: '👁️ ' + 'Visible columns', km: '👁️ ជួរឈរដែលអាចមើល', kind: 'cols', keys: Object.keys(PERM_COL_LABELS) }]
@@ -3558,15 +3657,117 @@ ACTIONS.offsetPhone = (el) => {
 };
 
 // ---------------------------------------------------------------------------
+// v4.5 — Add old bank: a bank used before the system, with the agent's debt.
+// Admin & Manager only (the server checks the role again). Phone details are
+// optional; usually the phone is already back with the agent.
+// ---------------------------------------------------------------------------
+function canOldBank() { const r = String((S.profile || {}).role || '').toLowerCase(); return !!(S.data && S.data.features && S.data.features.addOldBank) && (r === 'admin' || r === 'manager'); }
+function moneyIn(id, label, o) {
+  const x = o || {};
+  return html`<div class="field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
+    <div class="money-in"><input class="input mono" id="${id}" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${x.value || ''}"><span class="cur">₫</span></div>
+    <div class="hint" data-money-of="${id}">${x.hint || ''}</div></div>`;
+}
+function moneyVal(id, root) { return Number(String(val(id, root) || '').replace(/[^0-9]/g, '')) || 0; }
+function bindMoney(root) {
+  $$('.money-in input', root).forEach(i => {
+    const hint = $(`[data-money-of="${i.id}"]`, root), base = hint ? hint.textContent : '';
+    const show = () => {
+      const d = i.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+      const pos = i.value.length - i.selectionStart;
+      i.value = d ? Number(d).toLocaleString('en-US') : '';
+      try { const p = Math.max(0, i.value.length - pos); i.setSelectionRange(p, p); } catch (e) {}
+      if (hint) hint.textContent = d ? vnd(d) + ' • ' + usd(d) : base;
+    };
+    i.addEventListener('input', show);
+  });
+}
+ACTIONS.addOldBank = () => {
+  if (!canOldBank()) return toast('Only Admin and Manager can add old banks', 'warn');
+  const agents = (S.data.settings.agents || []);
+  const today = todayYmd();
+  const st = { phone: 'RETURNED' };
+  openModal({ title: '📜 Add old bank', size: 'wide', sticky: true, render(m) {
+    mount(m.body, html`<div class="banner info" style="margin-top:0">📜 For a bank that was used <b>before the system</b> and still has money owed by the agent. It is saved straight away as <b>Stopped</b> (no approval). Payback, Counter and Reuse work on it as usual. <span class="muted">Admin & Manager only.</span></div>
+      <div class="ob-sec"><div class="ob-h">🏦 Bank</div>
+        <div class="grid3">${inp('obType', t('bankType'), { req: true, upper: true, ph: 'MTB, SEAB, VCB…', list: 'obTypesDl' })}${inp('obName', t('bankName'), { req: true, upper: true })}${inp('obNum', t('bankNumber'), { req: true, mono: true, mode: 'numeric', ph: '0-9' })}</div>
+        <datalist id="obTypesDl">${Array.from(new Set(S.data.banks.map(b => b.bankType))).sort().map(x => html`<option value="${x}"></option>`)}</datalist>
+        <div id="obDup" class="hidden"></div></div>
+      <div class="ob-sec"><div class="ob-h">🕵️ Agent & dates</div>
+        <div class="grid3">${sel('obAgent', t('agent'), [['', '— Choose the agent —']].concat(agents.map(a => [a, a])), '', { req: true })}${inp('obStart', t('startDate'), { type: 'date', max: today, hint: 'Optional — leave blank if unknown' })}${inp('obStop', t('stopDate'), { type: 'date', max: today, value: today, req: true })}</div>
+        <div id="obRoster" class="hint hidden"></div></div>
+      <div class="ob-sec"><div class="ob-h">💸 Agent's debt</div>
+        <div class="grid2">${moneyIn('obDebt', 'Debt still owed (Short Float)', { req: true, hint: 'What the agent still has to pay back' })}${moneyIn('obPaid', 'Already paid back (optional)', { hint: 'Money the agent paid before the system' })}</div>
+        <div class="grid2">${inp('obPayCnt', 'Number of paybacks (optional)', { type: 'number', mode: 'numeric', ph: '0' })}${inp('obFirstPay', t('firstPay') + ' (optional)', { type: 'date', max: today })}</div></div>
+      <div class="ob-sec"><div class="ob-h">📱 Phone</div>
+        ${choiceList('obPhone', [{ v: 'RETURNED', t: '✅ Already returned to the agent', s: 'No counter step is needed' }, { v: 'COUNTER', t: '📥 Not back yet — still with staff', s: 'It will show in Counter → waiting, like a normal stopped bank' }], st.phone)}
+        <div class="grid3" style="margin-top:10px">${inp('obModel', t('model'), { upper: true, ph: 'Optional' })}${inp('obColor', t('color'), { upper: true, ph: 'Optional' })}${inp('obImei', t('imei'), { mono: true, ph: 'Optional' })}</div>
+        <div id="obImeiBar" class="hidden"></div>
+        <div class="hint">Don't remember the phone? Leave these blank — they can stay unknown.</div></div>
+      <div class="ob-sec"><div class="ob-h">📝 More (optional)</div>
+        <div class="grid2">${inp('obStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...' })}${sel('obBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill (Default)'], ['Small Bill', '🪙 Small Bill']], 'Big Bill')}</div>${staffDatalist()}
+        ${txt('obNote', t('remark'), '', { ph: 'e.g. from the old notebook, page 12' })}</div>`);
+    upperOnInput(m.body); digitsOnly($('#obNum', m.body)); digitsOnly($('#obPayCnt', m.body)); bindMoney(m.body);
+    bindChoices(m.body, 'obPhone', (v) => { st.phone = v; });
+    imeiWatch(m.body, 'obImei', 'obModel', 'obColor', 'obImeiBar');
+    $('#obNum', m.body).addEventListener('input', () => {
+      const v = val('obNum', m.body), bar = $('#obDup', m.body);
+      const hit = v.length >= 4 && S.data.banks.find(b => b.bankNumber === v && !b.isRejected);
+      if (hit) { bar.className = 'banner warn'; mount(bar, html`⚠️ This number is already in the system (${hit.recordId} • ${stLabel(hit.status)}) — open it instead <button type="button" class="chip" data-go="#/bank/${encodeURIComponent(hit.recordId)}">${t('details')}</button>`); }
+      else bar.className = 'hidden';
+    });
+    const rosterNote = () => {
+      const a = val('obStart', m.body), b = val('obStop', m.body) || today, box = $('#obRoster', m.body);
+      if (!a || a > b) { box.classList.add('hidden'); return; }
+      const n = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
+      box.classList.remove('hidden');
+      box.textContent = `📅 The roster will count this bank in ${n} month${n > 1 ? 's' : ''} (${MONTH_EN[Number(a.slice(5, 7)) - 1]} ${a.slice(0, 4)} → ${MONTH_EN[Number(b.slice(5, 7)) - 1]} ${b.slice(0, 4)}).`;
+    };
+    $('#obStart', m.body).addEventListener('change', rosterNote); $('#obStop', m.body).addEventListener('change', rosterNote);
+    mount(m.foot, html`<button class="btn ghost" data-close>${t('cancel')}</button><button class="btn" id="obGo">📜 Save old bank</button>`);
+    $('#obGo', m.foot).addEventListener('click', () => {
+      clearFormErr(m);
+      const data = {
+        bankType: val('obType', m.body).toUpperCase(), bankName: val('obName', m.body).toUpperCase(), bankNumber: val('obNum', m.body), agent: val('obAgent', m.body),
+        startDate: val('obStart', m.body), stopDate: val('obStop', m.body), shortFloat: moneyVal('obDebt', m.body), amtPaid: moneyVal('obPaid', m.body),
+        payCount: Number(val('obPayCnt', m.body) || 0), firstPay: val('obFirstPay', m.body), phoneState: st.phone,
+        phoneModel: val('obModel', m.body).toUpperCase(), phoneColor: val('obColor', m.body).toUpperCase(), phoneImei: val('obImei', m.body),
+        staffInUse: val('obStaff', m.body), billType: val('obBill', m.body), remark: val('obNote', m.body)
+      };
+      try {
+        requireFields(m.body, [['obType', t('bankType')], ['obName', t('bankName')], ['obNum', t('bankNumber')], ['obAgent', t('agent')], ['obStop', t('stopDate')], ['obDebt', 'Debt still owed']]);
+        if (!/^[0-9]+$/.test(data.bankNumber)) throw new Error('Bank number must be digits (0-9)');
+        if (data.stopDate > today || (data.startDate && data.startDate > today)) throw new Error('Dates cannot be in the future');
+        if (data.startDate && data.startDate > data.stopDate) throw new Error('Start date must be before the stop date');
+        const dup = S.data.banks.find(b => b.bankNumber === data.bankNumber && !b.isRejected);
+        if (dup) throw new Error(`This bank number is already in the system (${dup.recordId}) — open that bank instead`);
+      } catch (e) { return showFormErr(m, e.message); }
+      const cnt = data.amtPaid > 0 ? Math.max(1, data.payCount) : 0;
+      confirmPwd('🔐 Confirm the old bank', (pwd) => api('addOldBank', Object.assign({}, data, { actionPassword: pwd })), {
+        parent: m, label: '📜 Save old bank', kind: 'ok',
+        summary: confirmSummary([['🏦 ' + t('bankType'), data.bankType], [t('bankName'), data.bankName], [t('bankNumber'), data.bankNumber, true], ['🕵️ ' + t('agent'), data.agent],
+          ['📅 Start → Stop', (data.startDate || 'unknown') + ' → ' + data.stopDate], ['💸 Debt still owed', vnd(data.shortFloat) + ' • ' + usd(data.shortFloat)],
+          ['💵 Already paid', data.amtPaid ? vnd(data.amtPaid) + ' (' + cnt + 'x)' : '—'],
+          ['📱 ' + t('phone'), (data.phoneModel || data.phoneImei) ? [data.phoneModel, data.phoneColor].filter(Boolean).join(' ') + (data.phoneImei ? ' • IMEI ' + data.phoneImei : '') : 'Details unknown'],
+          ['📦 Phone status', data.phoneState === 'RETURNED' ? '✅ Already returned to the agent' : '📥 Waiting at the counter'],
+          ['👤 ' + t('staffInUse'), data.staffInUse ? data.staffInUse.toUpperCase() : '—'], ['💵 ' + t('billType'), data.billType]]),
+        note: 'Saved straight away as a Stopped bank (no approval step).'
+      });
+    });
+    setTimeout(() => { const f = $('#obType', m.body); if (f) f.focus(); }, 60);
+  } });
+};
+
+// ---------------------------------------------------------------------------
 // Built-in actions, delegated events, theme / language, service worker, boot
 // ---------------------------------------------------------------------------
 const API_RE = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}\/exec$/;
 function applyTheme(th) {
   document.documentElement.dataset.theme = th;
-  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', th === 'dark' ? '#0a0f1c' : '#0b1220');
+  // the status bar / browser bar takes the page colour (v4.5: the status bar no longer covers the app)
+  $$('meta[name="theme-color"]').forEach(m => m.setAttribute('content', th === 'dark' ? '#0a0f1c' : '#f3f5fa'));
 }
 ACTIONS.togglePwd = (b) => { const i = document.getElementById(b.dataset.for); if (i) { i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? '👁️' : '🙈'; } };
-ACTIONS.toggleLang = () => { LANG = LANG === 'en' ? 'km' : 'en'; LS.set('lang', LANG); document.documentElement.lang = LANG; closeAllModals(); render(); };
 ACTIONS.toggleTheme = () => { const th = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; LS.set('theme', th); applyTheme(th); closeAllModals(); render(); };
 ACTIONS.saveApi = () => {
   const v = val('apiUrl');
@@ -3577,13 +3778,26 @@ ACTIONS.resetApi = () => {
   if (window.GO7_V4_API) return toast(L('Link Server ត្រូវបានកំណត់ក្នុង config.js', 'The server link is fixed in config.js'), 'warn');
   S.api = ''; LS.del('api'); render();
 };
-ACTIONS.logout = async () => {
-  if (LS.get('pushOn', false)) { try { await disablePush(); } catch (e) {} }
-  try { if (S.token) await api('logout', {}, { silentAuth: true }); } catch (e) {}
-  S.token = ''; LS.del('token'); S.data = null; S.dataSig = ''; phClear(); S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {}, readIds: {} }; LS.del('ntLast');
-  resetUiCaches();
-  clearSnap(); idbDel('auth');
-  stopPolling(); closeAllModals(); location.hash = ''; render();
+// v4.5: Log out is instant — the screen changes at once; the server and Push are told in the background
+ACTIONS.logout = () => {
+  const tok = S.token, pushOn = LS.get('pushOn', false);
+  S.token = ''; LS.del('token'); S.data = null; S.dataSig = ''; S.notif = { items: [], unread: 0, lastMs: 0, pendingApprovals: 0, seen: {}, readIds: {} }; LS.del('ntLast');
+  if (keepFiles()) phMemClear(); else { phClear(); clearSnap(); }
+  resetUiCaches(); idbDel('auth');
+  stopPolling(); closeAllModals(); closeMore();
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  render();
+  toast(L('បានចាកចេញ', 'Logged out'), 'ok');
+  (async () => {
+    if (pushOn) {
+      try {
+        const sub = 'serviceWorker' in navigator ? await pushSubscription(false) : null;
+        if (sub) { await apiWith(tok, 'pushUnsubscribe', { endpoint: sub.endpoint }); await sub.unsubscribe().catch(() => {}); }
+      } catch (e) {}
+      LS.set('pushOn', false); LS.del('pushReg');
+    }
+    await apiWith(tok, 'logout', {});
+  })();
 };
 ACTIONS.bootRetry = () => { const a = $('#app'); if (a) { renderBoot(a); loadData(); } };
 ACTIONS.genPwd = (b) => {
@@ -3619,6 +3833,28 @@ document.addEventListener('click', (e) => {
   const to = el.getAttribute('data-go');
   if (to && to.charAt(0) === '#') { e.preventDefault(); closeAllModals(); closeMore(); go(to); }
 });
+// ---- lively presses (v4.5): a ripple from the finger; the spring itself is CSS ----
+const RIPPLE_SEL = '.btn, .chip, .icon-btn, .op, .kpi, .item, .ms-it, .bn, .nav-a, .seg button, .pr-tab';
+const REDUCE_MOTION = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+document.addEventListener('pointerdown', (e) => {
+  if (e.button > 0 || REDUCE_MOTION.matches) return;
+  const el = e.target.closest && e.target.closest(RIPPLE_SEL);
+  if (!el || el.disabled || el.classList.contains('chip-static') || el.closest('.gal, .toast')) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  let w = null;
+  for (const c of el.children) if (c.classList.contains('rip-wrap')) { w = c; break; }
+  if (!w) { w = document.createElement('span'); w.className = 'rip-wrap'; w.setAttribute('aria-hidden', 'true'); el.insertBefore(w, el.firstChild); }
+  const d = Math.max(r.width, r.height) * 2.2;
+  const s = document.createElement('span');
+  s.className = 'rip';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  w.appendChild(s);
+  setTimeout(() => { s.remove(); if (w.isConnected && !w.children.length) w.remove(); }, 620);
+}, { passive: true });
+document.addEventListener('touchstart', () => {}, { passive: true });   // lets iPhone show the pressed state
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.bottomnav .bn[data-go]'); if (b) NAV_POP = b.getAttribute('data-go'); }, true);
+
 // keyboard access for non-button rows (e.g. table rows)
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
@@ -3627,8 +3863,43 @@ document.addEventListener('keydown', (e) => {
   if (el.hasAttribute('data-act')) el.click(); else go(el.getAttribute('data-go'));
 });
 
+// ---------------------------------------------------------------------------
+// iPhone Home Screen app (v4.5): newer iOS versions can draw the status bar (and its
+// frosted blur) on top of the page while reporting a 0 safe-area, so the top bar is
+// cut off and cannot be tapped. index.html now asks for a normal (non-overlapping)
+// status bar; when iOS still lays the page under it (e.g. an icon added before
+// v4.5), push the top of the app down ourselves.
+// ---------------------------------------------------------------------------
+function isIosDevice() { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function isStandalone() { try { return navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
+function safeTopEnv() {
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;padding-top:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+  document.body.appendChild(p);
+  const v = parseFloat(getComputedStyle(p).paddingTop) || 0;
+  p.remove();
+  return v;
+}
+function fixIosTop() {
+  const root = document.documentElement;
+  if (!isIosDevice() || !isStandalone()) { root.classList.remove('ios-under'); root.style.removeProperty('--safe-t'); return; }
+  const portrait = window.innerHeight >= window.innerWidth;
+  const screenH = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+  const under = window.innerHeight >= screenH - 2;          // the page starts at the very top of the screen
+  if (!under || !portrait) { root.classList.remove('ios-under'); root.style.removeProperty('--safe-t'); return; }
+  const env = safeTopEnv();
+  const notch = Math.max(screen.height, screen.width) >= 812;  // Face ID iPhones (notch / Dynamic Island)
+  const need = Math.max(env, notch ? 50 : 20) + 8;              // + room for the frosted edge under the status bar
+  root.classList.add('ios-under');
+  root.style.setProperty('--safe-t', need + 'px');
+}
+window.addEventListener('resize', () => { clearTimeout(fixIosTop.t); fixIosTop.t = setTimeout(fixIosTop, 120); });
+window.addEventListener('orientationchange', () => setTimeout(fixIosTop, 300));
+
 // ---- boot ----
 (function boot() {
+  fixIosTop();
+  askPersist();
   let th = LS.get('theme', '');
   if (!th) th = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   applyTheme(th);

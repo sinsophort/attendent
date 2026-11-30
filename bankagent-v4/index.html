@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="km" data-theme="light">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1220" />
+  <meta name="theme-color" content="#f3f5fa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0a0f1c" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="GO/7 Bank" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'self'; form-action 'none'" />
@@ -20,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="app.css?v=4.4.0" />
+  <link rel="stylesheet" href="app.css?v=4.5.0" />
 </head>
 <body>
   <div id="netbar" aria-hidden="true"></div>
@@ -28,14 +29,14 @@
     <div class="boot"><div class="boot-card">
       <div class="boot-logo"><span class="boot-ring"></span><img src="icons/logo.svg" alt="" width="64" height="64" /></div>
       <div class="boot-title">GO/7 Bank</div>
-      <div class="boot-sub">កំពុងបើក… សូមរង់ចាំបន្តិច</div>
+      <div class="boot-sub">Opening… please wait</div>
       <div class="boot-bar"><span></span></div>
     </div></div>
   </div>
   <div id="modal-root"></div>
   <div id="toast-root" role="status" aria-live="polite"></div>
-  <noscript>សូមបើក JavaScript ដើម្បីប្រើប្រព័ន្ធ / Please enable JavaScript.</noscript>
-  <script src="config.js?v=4.4.0"></script>
-  <script src="app.js?v=4.4.0"></script>
+  <noscript>Please enable JavaScript to use GO/7 Bank.</noscript>
+  <script src="config.js?v=4.5.0"></script>
+  <script src="app.js?v=4.5.0"></script>
 </body>
 </html>
