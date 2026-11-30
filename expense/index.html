@@ -642,7 +642,15 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* 2.1.4: the call the iPhone app runs itself */
     else if (d.t === 'ncall') ncallShow(d);
     /* 2.1.7: Speaker on / off on the iPhone's own call screen (or Control Center): the 🔊 button shows it */
-    else if (d.t === 'spk') { if (CV && !!CV.spk !== !!d.on) { CV.spk = !!d.on; cvDraw(); } }
+    /* 2.1.8: only while the app is not on the screen (the iPhone's call screen is in use). With the app open the 🔊
+       button here is the choice: the 2.1.7 iPhone app also reported WebKit's own route changes this way, and the
+       loudspeaker then stayed on — the choice is sent back to the app instead */
+    else if (d.t === 'spk') {
+      if (CV && !!CV.spk !== !!d.on) {
+        if (document.visibilityState === 'visible') natSend({ t: 'speaker', on: !!CV.spk });
+        else { CV.spk = !!d.on; cvDraw(); }
+      }
+    }
     else if (d.t === 'mute') { if (CV && !!CV.muted !== !!d.on) { CV.muted = !!d.on; cvTracks('audio', !CV.muted); cvCtlAll('mute:' + (CV.muted ? 1 : 0)); cvDraw(); } }
     else if (d.t === 'liveNat') { if (APPWIN) try { APPWIN.postMessage({ type: 'tem-live-nat', st: String(d.st || '').slice(0, 10) }, APPORIGIN); } catch (er) {} }
     else if (d.t === 'loc' && NAT.geo) NAT.geo({ type: 'tem-geo-pos', id: 'w', lat: Number(d.lat), lng: Number(d.lng), acc: Number(d.acc) || 50, heading: d.heading == null ? null : Number(d.heading), speed: d.speed == null ? null : Number(d.speed), t: Date.now() });
@@ -1159,7 +1167,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var v = $('callView'), live = CV.st === 'live';
     v.classList.toggle('video', !!CV.video); v.classList.toggle('live', live); v.classList.toggle('incoming', CV.role === 'in' && !CV.accepted);
     v.classList.toggle('group', !!CV.group);
-    v.classList.toggle('has-remote', !CV.group && !!(CV.peers.p && CV.peers.p.hasVideo));
+    /* 2.1.8: the other person's camera off: their photo instead of their picture (since 2.1.7 the camera really stops,
+       and the last picture stayed on the screen, frozen) */
+    v.classList.toggle('has-remote', !CV.group && !!(CV.peers.p && CV.peers.p.hasVideo && !CV.peers.p.camOff));
     var b = $('cvBtns');
     if (CV.role === 'in' && !CV.accepted) b.innerHTML = cvBtn('cvNo', CI.end, ct('decline'), 'red') + cvBtn('cvYes', CV.video ? CI.cam : CI.phone, ct(CV.group ? 'join' : 'accept'), 'green');
     else b.innerHTML = cvBtn('cvMute', CV.muted ? CI.micOff : CI.mic, ct(CV.muted ? 'unmute' : 'mute'), CV.muted ? 'on' : '') +
@@ -1637,7 +1647,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var k = m.split(':');
     if (k[0] === 'clk' && !c.group && c.role === 'in') { var ms = Number(k[1]); if (ms >= 0 && ms < 600000) cvClock(Date.now() - ms); return; }
     if (k[0] === 'mute') p.muted = k[1] === '1';
-    if (k[0] === 'cam') p.camOff = k[1] === '0';
+    if (k[0] === 'cam') { p.camOff = k[1] === '0'; if (!c.group) { cvDraw(); return; } }
     cvPeerUi();
   }
   function cvPeerGone(id, quiet) {
