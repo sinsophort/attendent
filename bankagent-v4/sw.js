@@ -4,14 +4,15 @@
  *   the user's own notifications with the saved session and shows them
  * - Shows notifications and opens the right screen on click
  */
-const V = '4.10.0';
+const V = '4.11.0';
 const VERSION = 'go7-v4-' + V;
 const ICON = './icons/icon-192.png';
 const SHELL = ['./', './index.html', './app.css?v=' + V, './app.js?v=' + V, './config.js?v=' + V, './manifest.json',
   './icons/logo.svg', './icons/favicon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' = take the files from the site, never from an older browser copy (v4.11)
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -21,6 +22,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return; // API & fonts: network only
+  if (url.pathname.endsWith('/sw.js')) return;   // v4.11: the app reads sw.js to see if a new version is out
   // config.js: network first (so a new API link is picked up), cache fallback
   if (url.pathname.endsWith('/config.js')) {
     e.respondWith(fetch(e.request).then((r) => { const cp = r.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
@@ -34,6 +36,7 @@ self.addEventListener('fetch', (e) => {
 
 self.addEventListener('message', (e) => {
   const d = e.data || {};
+  if (d.type === 'skipWaiting') { self.skipWaiting(); return; }
   if (d.type === 'notify') {
     self.registration.showNotification(d.title || 'GO/7 Bank', {
       body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag,
