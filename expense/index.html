@@ -90,6 +90,16 @@
      call it stays still: the shadow pulse over the full-screen camera made the picture stutter until the answer */
   #callView:not(.live) .cv-av { animation: cvPulse 1.8s ease-in-out infinite; will-change: transform; }
   #callView.video .cv-av, #callView.video .cv-avw::before, #callView.video .cv-avw::after { animation: none !important; will-change: auto; }
+  /* 2.2.0: but while no picture shows yet (the waiting screen of a video call) the photo breathes and rings as in a voice
+     call (phones without :has keep it still) */
+  #callView.video:not(.has-remote):not(.ended):not(:has(#cvLocal.vready)) .cv-av { animation: cvBreath 2.6s ease-in-out infinite !important; }
+  #callView.video:not(.has-remote):not(.live):not(.ended):not(.group):not(:has(#cvLocal.vready)) .cv-avw::before,
+  #callView.video:not(.has-remote):not(.live):not(.ended):not(.group):not(:has(#cvLocal.vready)) .cv-avw::after { animation: cvRipple 2.6s cubic-bezier(.2, .6, .35, 1) infinite !important; }
+  #callView.video:not(.has-remote):not(.live):not(.ended):not(.group):not(:has(#cvLocal.vready)) .cv-avw::after { animation-delay: 1.3s !important; }
+  /* 2.2.0: a video shows only once it has a picture (it was a black screen, then white, while the camera / the other
+     picture started): until then the call's own screen (photo, colours, "Connecting…"), then the picture fades in */
+  #cvRemote, #cvLocal { transition: opacity .4s ease; }
+  #cvRemote:not(.vready), #cvLocal:not(.vready) { opacity: 0 !important; }
   @keyframes cvPulse { 50% { transform: scale(1.06); } }
   .cv-av img { width: 100%; height: 100%; object-fit: cover; }
   #cvName { font-size: 26px; margin: 0 0 6px; font-weight: 700; }
@@ -319,6 +329,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
 (function () {
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
+  /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
+  var LAUNCHER_V = 44, LUPD = false;
+  function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
   /* 1.1.52: the app's own server on Cloudflare (https://….workers.dev/exec or your own domain), or the old Google one */
@@ -719,7 +732,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   window.addEventListener('message', function (e) {
     if (!okOrigin(e.origin) || !e.data || typeof e.data !== 'object') return;
     if (e.source && e.data.type !== 'tem-go') { APPWIN = e.source; APPORIGIN = e.origin; if (PENDING_GO && e.data.type === 'tem-ready') sendGo(PENDING_GO, PENDING_MSG); }
-    if (e.data.type === 'tem-ready') { hideSplash(); natToApp(); barSync(); insetTell(true); }
+    if (e.data.type === 'tem-ready') { hideSplash(); natToApp(); barSync(); insetTell(true); try { APPWIN.postMessage({ type: 'tem-lv', v: LAUNCHER_V }, APPORIGIN); } catch (er) {} }
     /* 1.1.52: the old server says the app moved: open the new address from now on */
     if (e.data.type === 'tem-moved') { window.__temMoved(String(e.data.url || '')); return; }
     /* 1.1.42: the app's colours (for the strip under the clock), and asks for the phone app */
@@ -1176,7 +1189,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     v.classList.toggle('group', !!CV.group);
     /* 2.1.8: the other person's camera off: their photo instead of their picture (since 2.1.7 the camera really stops,
        and the last picture stayed on the screen, frozen) */
-    v.classList.toggle('has-remote', !CV.group && !!(CV.peers.p && CV.peers.p.hasVideo && !CV.peers.p.camOff));
+    v.classList.toggle('has-remote', !CV.group && !!(CV.peers.p && CV.peers.p.hasVideo && !CV.peers.p.camOff) && $('cvRemote').classList.contains('vready'));
     var b = $('cvBtns');
     if (CV.role === 'in' && !CV.accepted) b.innerHTML = cvBtn('cvNo', CI.end, ct('decline'), 'red') + cvBtn('cvYes', CV.video ? CI.cam : CI.phone, ct(CV.group ? 'join' : 'accept'), 'green');
     else b.innerHTML = cvBtn('cvMute', CV.muted ? CI.micOff : CI.mic, ct(CV.muted ? 'unmute' : 'mute'), CV.muted ? 'on' : '') +
@@ -1253,6 +1266,13 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var now = Date.now(); CVLOG = CVLOG.filter(function (t) { return now - t < 3000; }); CVLOG.push(now);
     if (CVLOG.length >= 5 && NAT.on && NAT.platform === 'ios') { CVLOG = []; natSend({ t: 'routeLog' }); }
   });
+  /* 2.2.0: a video gets "vready" once it really shows a picture (see the CSS): no black / white screen meanwhile */
+  ['cvRemote', 'cvLocal'].forEach(function (id) {
+    var v = $(id);
+    var on = function () { if (v.srcObject && v.videoWidth > 0 && !v.classList.contains('vready')) { v.classList.add('vready'); if (CV) cvDraw(); } };
+    ['playing', 'resize', 'loadeddata', 'timeupdate'].forEach(function (e) { v.addEventListener(e, on); });
+    v.addEventListener('emptied', function () { v.classList.remove('vready'); });
+  });
   function cvLogShow(d) {
     var v = $('callView'), b = $('cvLog');
     if (!b) { b = document.createElement('div'); b.id = 'cvLog'; b.onclick = function () { b.remove(); }; v.appendChild(b); }
@@ -1296,6 +1316,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         p.pc.getTransceivers().filter(function (x) { return x.receiver && x.receiver.track && x.receiver.track.kind === 'video' && x.sender && !x.sender.track; }).map(function (x) { return x.sender; })[0];
     };
     var tellApp = function (video) { if (NAT.on && c.natOn) { natSend({ t: 'call', st: 'live', video: video, spk: !!c.spk }); natSend({ t: 'speaker', on: !!c.spk }); } };
+    /* 2.2.0: camera off = a voice call: the sound goes to the earpiece (asked for: it stayed on the loudspeaker); camera on
+       again = the loudspeaker, as a video call starts. 🔊 still changes it any time */
+    c.spk = !off; c.spkAt = Date.now(); audSwitch(c, c.spk);
     c.camOff = !!off;
     $('cvLocal').classList.toggle('off', c.camOff); cvCtlAll('cam:' + (c.camOff ? 0 : 1)); cvDraw();
     if (c.camOff) {
@@ -1910,7 +1933,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
     Object.keys(c.peers).forEach(function (k) { try { c.peers[k].pc.close(); } catch (e) {} });
     try { if (c.local) c.local.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-    ['cvRemote', 'cvLocal', 'cvAudio'].forEach(function (id) { try { $(id).srcObject = null; } catch (e) {} });
+    ['cvRemote', 'cvLocal', 'cvAudio'].forEach(function (id) { try { $(id).srcObject = null; $(id).classList.remove('vready'); } catch (e) {} });
     $('cvAudios').innerHTML = ''; $('cvGrid').innerHTML = ''; $('cvDark').classList.add('hidden');
     WAKE.want = !!c.wake0; wakeApply();
     var v = $('callView');
@@ -2172,8 +2195,18 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', function () { y0 = null; v.style.transform = ''; el.style.background = ''; });
   })();
   /* service worker (needed for "Install app" on Android) */
+  /* 2.2.0: a new website version is taken by itself. The phone apps keep this page open for days, so after an update a
+     phone could keep the old page (the Android "shadow" of 2.1.8 after 2.1.9 was uploaded). Now the worker is checked when
+     the app comes to the front and every 30 min; once a new one is in charge the page loads again the next time the app
+     leaves the screen (never during a call) */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      setInterval(function () { reg.update().catch(function () {}); }, 30 * 60000);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); });
+    }).catch(function () {});
+    var swHad = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (!swHad) { swHad = true; return; } LUPD = true; });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') lupdGo(); });
   }
   open();
 })();

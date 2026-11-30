@@ -1,6 +1,6 @@
 /* Trip Expense Manager — PWA Launcher service worker: caches only the launcher shell.
    The app itself (Google Apps Script) is always loaded live from Google. */
-var CACHE = 'trip-launcher-v43';
+var CACHE = 'trip-launcher-v44';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png', 'badge-96.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -111,8 +111,11 @@ self.addEventListener('fetch', function (e) {
   var req = e.request, u0 = new URL(req.url);
   if (req.method === 'GET' && u0.origin === self.location.origin && u0.pathname.indexOf('/__vs/') !== -1) { e.respondWith(vsServe(e, u0)); return; }
   if (req.method !== 'GET' || u0.origin !== self.location.origin) return;
-  /* network first (so updates show), cache as offline fallback */
-  e.respondWith(fetch(req).then(function (res) {
+  /* network first (so updates show), cache as offline fallback. 2.2.0: always asked again of the website (the phone's
+     own web cache could keep an old page for a day or more when the website allows it) */
+  var fresh = req;
+  try { fresh = req.mode === 'navigate' ? new Request(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }) : new Request(req, { cache: 'no-cache' }); } catch (er) { fresh = req; }
+  e.respondWith(fetch(fresh).catch(function () { return fetch(req); }).then(function (res) {
     var copy = res.clone();
     caches.open(CACHE).then(function (c) { c.put(req, copy); });
     return res;
