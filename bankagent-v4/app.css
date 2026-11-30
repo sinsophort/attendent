@@ -1024,3 +1024,28 @@ html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; t
 .miss-alert .ma-ic { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: var(--warn-soft); }
 .miss-alert .ma-list { list-style: none; margin: 4px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); text-align: left; font-size: 14px; display: grid; gap: 4px; width: 100%; max-width: 320px; }
 .miss-alert .ma-list b { color: var(--warn); }
+
+/* ---- v4.9: bank icons (Vietnamese bank logo on the brand color; text when the logo cannot load) ---- */
+.bk-ic { position: relative; overflow: hidden; display: inline-grid; place-items: center; flex: none; color: #fff; font-weight: 800; font-family: var(--num); letter-spacing: .02em; line-height: 1; }
+.bk-ic .bk-logo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 3px; box-sizing: border-box; opacity: 0; transition: opacity .2s; }
+.bk-ic.lg-ok .bk-logo { opacity: 1; }
+.bk-ic.lg-ok { box-shadow: inset 0 0 0 1px var(--border); }
+.bk-ic.lg-bad .bk-logo { display: none; }
+.bk-ic.bk-mini { width: 32px; height: 32px; border-radius: 9px; font-size: 9.5px; }
+.bk-ic.bk-chip { width: 20px; height: 20px; border-radius: 6px; font-size: 7px; margin-left: -6px; }
+.bk-ic.bk-chip .bk-logo { padding: 1px; }
+.bt-pick-row { display: flex; flex-direction: column; gap: 8px; margin: -4px 0 12px; }
+.bt-prev { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.bt-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-pick { padding: 4px 10px 4px 10px; }
+.bt-pick.on .bk-chip { box-shadow: 0 0 0 2px var(--surface); }
+.na-row { display: flex; gap: 8px; align-items: stretch; }
+.na-row .input { flex: 1 1 auto; min-width: 0; }
+.na-row .na-btn { flex: none; border-radius: 10px; padding: 0 14px; font-weight: 800; }
+.na-row .input[readonly] { background: var(--surface-2); }
+.bi-list { display: grid; gap: 8px; margin: 8px 0 12px; }
+.bi-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.bi-row .grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.bi-row .bi-sel { width: 100%; max-width: 360px; }
+.bi-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bi-add .input { flex: 1 1 140px; max-width: 220px; }
