@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.10.0';
+const APP_VERSION = '4.11.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -111,8 +111,45 @@ function stLabel(s) { const v = STATUS_KM[s]; return v ? (LANG === 'en' ? v[1] :
 function stBadge(s) { if (s === null || s === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return html`<span class="badge st-${String(s).replace(/\s+/g, '')}">${stLabel(s)}</span>`; }
 function billBadge(b) { if (b === null) return html`<span class="lock">${t('hiddenCol')}</span>`; return b === 'Small Bill' ? html`<span class="badge bill-small">🪙 Small</span>` : html`<span class="badge bill-big">💎 Big</span>`; }
 function hv(v, fmt) { if (v === null || v === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return fmt ? fmt(v) : (v === '' ? '-' : v); }
-function vnd(n) { return Number(n || 0).toLocaleString('en-US') + ' ₫'; }
-function usd(n) { const r = (S.data && S.data.settings.exchangeRate) || 25400; return '$' + (Number(n || 0) / r).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+// v4.11: VND amounts for everyone (Admin sets it in Settings → Banks & rate) — 'full' (1,500,000 ₫)
+// or 'k' = cut the last 000 (1,500K ₫). Only how amounts are shown and typed changes: the app always
+// sends full VND, so the sheet, Excel and Telegram keep full numbers. An older server has no choice → Full.
+function vndMode() { const m = S.data && S.data.settings && S.data.settings.vndMode; return m === 'k' ? 'k' : 'full'; }
+function vndFull(n) { return Math.round(Number(n || 0)).toLocaleString('en-US') + ' ₫'; }
+function vndKNum(n) { return (Number(n || 0) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+function vnd(n) { const v = Number(n || 0); return vndMode() === 'k' && v ? vndKNum(v) + 'K ₫' : vndFull(v); }
+// a money box: the typed text in its unit → full VND ('k': 1,500 = 1,500,000 • 1.5 = 1,500)
+function moneyParse(s, u) {
+  s = String(s === null || s === undefined ? '' : s);
+  if (u === 'k') { const n = parseFloat(s.replace(/[^0-9.]/g, '')); return isFinite(n) && n > 0 ? Math.round(n * 1000) : 0; }
+  return Number(s.replace(/[^0-9]/g, '')) || 0;
+}
+// full VND → the text for a money box in its unit
+function moneyTxt(v, u) { const n = Math.round(Number(v || 0)); return u === 'k' ? vndKNum(n) : n.toLocaleString('en-US'); }
+// keep what is being typed tidy: commas for thousands; 'k' also allows up to 3 decimals
+function moneyTidy(s, u) {
+  s = String(s || '');
+  if (u === 'k') {
+    const t = s.replace(/[^0-9.]/g, ''), i = t.indexOf('.');
+    let a = (i < 0 ? t : t.slice(0, i)).replace(/^0+(?=\d)/, '');
+    const b = i < 0 ? null : t.slice(i + 1).replace(/\./g, '').slice(0, 3);
+    if (b !== null && !a) a = '0';
+    return (a ? Number(a).toLocaleString('en-US') : '') + (b !== null ? '.' + b : '');
+  }
+  const d = s.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+  return d ? Number(d).toLocaleString('en-US') : '';
+}
+// v4.11: the rate may be typed in thousands — 25 / 25.4 = 25,000 / 25,400; "25.400" (dots as thousands) = 25,400
+function rateNorm(v) {
+  let s = String(v === null || v === undefined ? '' : v).replace(/[\s,]/g, '');
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  let n = parseFloat(s);
+  if (!isFinite(n) || n <= 0) return 0;
+  if (n < 1000) n = n * 1000;
+  return Math.round(n);
+}
+function rateOf() { return rateNorm(S.data && S.data.settings && S.data.settings.exchangeRate) || 25400; }
+function usd(n) { const r = rateOf(); return '$' + (Number(n || 0) / r).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
 function initials(s) { return String(s || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'; }
 const BANK_COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#dc2626', '#4f46e5', '#0d9488', '#ca8a04'];
 function bankColor(type) { let h = 0; String(type || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return BANK_COLORS[h % BANK_COLORS.length]; }
@@ -472,27 +509,38 @@ function workOverlay(m, o) {
   if (nPh) steps.push(['📷', L('បញ្ជូនរូបថត ' + nPh + ' សន្លឹក', 'Uploading ' + nPh + ' photo' + (nPh > 1 ? 's' : ''))]);
   steps.push(['💾', L('រក្សាទុកក្នុងប្រព័ន្ធ', 'Saving to the system')], ['🔔', L('ជូនដំណឹង & Telegram', 'Notifying & Telegram')]);
   const at = [0, 650]; if (nPh) at.push(650 + nPh * 1100); at.push(at[at.length - 1] + 1400);
-  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0;
+  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0, lastCur = -1;
   const build = () => {
     if (el) return el;
     el = document.createElement('div');
     el.className = 'work-ov' + (host ? '' : ' full');
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = rv(html`<div class="wo-card"><div class="wo-ring"><span class="wo-spin"></span><span class="wo-ic">⏳</span></div>
-      <div class="wo-t">${L('កំពុងដំណើរការ…', 'Working on it…')}</div><div class="wo-s">${opt.title || ''}</div>
-      <ul class="wo-steps">${steps.map((x, i) => html`<li class="${i === 0 ? 'on' : ''}"><span class="wo-si">${x[0]}</span><span>${x[1]}</span><span class="wo-st"></span></li>`)}</ul>
+    el.innerHTML = rv(html`<div class="wo-card"><div class="wo-ring">${ringSvg('wo-arc', 40)}<span class="wo-spin" aria-hidden="true"></span><span class="wo-ic">${steps[0][0]}</span></div>
+      <div class="wo-t">${L('កំពុងដំណើរការ…', 'Working on it…')}</div>${opt.title ? html`<div class="wo-s">${opt.title}</div>` : ''}
+      <ol class="wo-steps">${steps.map((x, i) => html`<li class="${i === 0 ? 'on' : ''}"><span class="wo-st"></span><span class="wo-si">${x[0]}</span><span class="wo-l">${x[1]}</span></li>`)}</ol>
       <div class="wo-hint">${L('សូមកុំបិទ App — ជាធម្មតា 2–6 វិនាទី', 'Please keep the app open — usually 2–6 seconds')}</div></div>`);
     (host || document.body).appendChild(el);
+    // v4.11: a short window (e.g. the password box) grows so the panel is never cut off
+    if (host) { const need = el.firstElementChild.offsetHeight + 48; if (host.offsetHeight < need) { host.dataset.mh = host.style.minHeight || ''; host.style.minHeight = Math.min(need, window.innerHeight - 24) + 'px'; } }
     return el;
   };
+  const unGrow = () => { if (host && host.dataset.mh !== undefined) { host.style.minHeight = host.dataset.mh; delete host.dataset.mh; } };
   const paint = () => {
     if (!el || done) return;
     const ms = Date.now() - t0;
     let cur = 0; at.forEach((v, i) => { if (ms >= v) cur = i; });
-    $$('.wo-steps li', el).forEach((li, i) => { li.classList.toggle('done', i < cur); li.classList.toggle('on', i === cur); });
-    if (ms > 9000) { const h = $('.wo-hint', el); if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច (អ៊ីនធឺណិតយឺត?) — កុំចុចម្តងទៀត', '⏳ Taking longer than usual (slow internet?) — no need to press again'); } }
+    if (cur !== lastCur) {
+      lastCur = cur;
+      $$('.wo-steps li', el).forEach((li, i) => { li.classList.toggle('done', i < cur); li.classList.toggle('on', i === cur); });
+      const ic = $('.wo-ic', el); if (ic) { ic.textContent = steps[cur][0]; ic.classList.remove('pop'); void ic.offsetWidth; ic.classList.add('pop'); }
+    }
+    // ring: each step fills its share; inside the last step it keeps creeping (never 100% before the answer)
+    const span = cur < at.length - 1 ? at[cur + 1] - at[cur] : 4000;
+    const part = Math.min(0.9, (ms - at[cur]) / span);
+    setRing($('.wo-arc', el), Math.min(96, Math.round((cur + part) / steps.length * 100)));
+    if (ms > 9000) { const h = $('.wo-hint', el); if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច (អ៊ីនធឺណិតយឺត?) — កុំចុចម្តងទៀត', '⏳ Taking longer than usual (slow internet?) — no need to press again'); } }
   };
-  const show = () => { if (shown || done) return; shown = true; build(); paint(); tick = setInterval(paint, 200); };
+  const show = () => { if (shown || done) return; shown = true; build(); paint(); tick = setInterval(paint, 120); };
   const later = setTimeout(show, 160);   // quick checks that fail at once never flash the panel
   const stop = () => { clearTimeout(later); clearInterval(tick); };
   return {
@@ -500,10 +548,11 @@ function workOverlay(m, o) {
       stop(); done = true; build();
       el.classList.add('ok');
       mount(el, html`<div class="wo-card"><div class="wo-ring ok"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"></circle><path d="M15 27l7 7 15-16"></path></svg></div>
-        <div class="wo-t">${text}</div><div class="wo-s">${sub || ('🕒 ' + clockParts(nowMs()).hm + ' • ' + L('បានរក្សាទុក', 'Saved'))}</div></div>`);
+        <div class="wo-t">${text}</div><div class="wo-s">${sub || ('🕒 ' + clockParts(nowMs()).hm + ' • ' + L('បានរក្សាទុក', 'Saved'))}</div>
+        <div class="wo-close" aria-hidden="true"><i></i></div></div>`);
     },
-    fail() { stop(); done = true; if (el) el.remove(); },
-    finish() { if (!done) { stop(); done = true; if (el) el.remove(); } }
+    fail() { stop(); done = true; if (el) el.remove(); unGrow(); },
+    finish() { if (!done) { stop(); done = true; if (el) el.remove(); unGrow(); } }
   };
 }
 // success: ✓ panel for a moment, then the form (and its parents) close by themselves
@@ -1071,6 +1120,7 @@ async function pollTick() {
     // first poll since the app opened: fetch the whole recent list (the page was empty after a reload before)
     const boot = !S.notif.loaded;
     const r = await api('notifications', { sinceMs: boot ? 0 : (S.notif.lastMs || 0) }, { bg: true });
+    if (Array.isArray(r.items) && !isAdminMgr()) r.items = r.items.filter(n => n.type !== 'DIGEST');   // v4.11: daily summary = Admin & Manager only
     const first = !S.notif.lastMs;   // never polled on this device: nothing to announce
     const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
     if (boot) { S.notif.items = r.items || []; S.notif.loaded = true; }
@@ -1362,18 +1412,27 @@ const BOOT_TIPS = [
   ['🔑 ប្រើ Password យ៉ាងហោច 8 តួ មានអក្សរ និងលេខ', '🔑 Use a password of 8+ characters with letters and numbers']
 ];
 let bootTimer = null;
+// v4.11: glass card, progress ring around the logo, steps joined by a line
+const BOOT_PCT = [14, 42, 68, 88];
+function ringSvg(cls, r) {
+  const c = (2 * Math.PI * r).toFixed(1);
+  return html`<svg class="${cls}" viewBox="0 0 ${2 * r + 12} ${2 * r + 12}" aria-hidden="true" style="--c:${c}"><circle class="rg-t" cx="${r + 6}" cy="${r + 6}" r="${r}"></circle><circle class="rg-f" cx="${r + 6}" cy="${r + 6}" r="${r}"></circle></svg>`;
+}
+function setRing(el, pct) { const f = el && el.querySelector('.rg-f'); if (!f) return; const c = parseFloat(el.style.getPropertyValue('--c')) || 0; f.style.strokeDashoffset = String(c * (1 - pct / 100)); }
 function renderBoot(app) {
   const p = S.profile || {};
-  mount(app, html`<div class="boot" role="status" aria-live="polite"><div class="boot-card">
-    <div class="boot-logo"><span class="boot-ring"></span><img src="icons/logo.svg" alt="" width="64" height="64"></div>
-    <div class="boot-title">GO/7 Bank</div>
+  mount(app, html`<div class="boot" role="status" aria-live="polite"><div class="boot-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="boot-card">
+    <div class="boot-logo">${ringSvg('boot-arc', 58)}<span class="boot-halo"></span><img src="icons/logo.svg" alt="" width="64" height="64"></div>
+    <div class="boot-title">GO/7 Bank <span class="boot-ver">v${APP_VERSION}</span></div>
     <div class="boot-sub">${p.username ? L('សួស្តី ', 'Hello ') + (p.staffName || p.username) + ' 👋' : L('សូមរង់ចាំបន្តិច…', 'One moment…')}</div>
-    <div class="boot-bar"><span></span></div>
-    <ul class="boot-steps">${BOOT_STEPS.map((s, i) => html`<li data-step="${i}" class="${i === 0 ? 'on' : ''}"><span class="bs-ic">${s[0]}</span><span>${L(s[1], s[2])}</span><span class="bs-st"></span></li>`)}</ul>
-    <div class="boot-tip" id="bootTip">💡 ${L(BOOT_TIPS[0][0], BOOT_TIPS[0][1])}</div>
+    <div class="boot-now"><b id="bootPct">${BOOT_PCT[0]}%</b><span id="bootNow">${L('ជំហាន 1 / ' + BOOT_STEPS.length, 'Step 1 of ' + BOOT_STEPS.length)}</span></div>
+    <ol class="boot-steps">${BOOT_STEPS.map((s, i) => html`<li data-step="${i}" class="${i === 0 ? 'on' : ''}"><span class="bs-st"></span><span class="bs-ic">${s[0]}</span><span class="bs-l">${L(s[1], s[2])}</span></li>`)}</ol>
+    <div class="boot-tip" id="bootTip"><span class="bt-ic">💡</span><span id="bootTipT">${L(BOOT_TIPS[0][0], BOOT_TIPS[0][1])}</span></div>
     <div class="boot-err hidden" id="bootErr"></div></div></div>`);
   const t0 = Date.now();
-  let tip = 0;
+  let tip = 0, last = -1;
+  const arc = $('.boot-arc', app);
+  requestAnimationFrame(() => setRing(arc, BOOT_PCT[0]));
   clearInterval(bootTimer);
   bootTimer = setInterval(() => {
     const root = $('.boot');
@@ -1381,11 +1440,19 @@ function renderBoot(app) {
     if (root.classList.contains('failed')) return;
     const sec = (Date.now() - t0) / 1000;
     const step = sec < 0.8 ? 0 : sec < 2 ? 1 : sec < 3.6 ? 2 : 3;
-    $$('.boot-steps li', root).forEach((li, i) => { li.classList.toggle('done', i < step); li.classList.toggle('on', i === step); });
+    // creep inside the last step so the ring never looks stuck
+    const pct = step < 3 ? BOOT_PCT[step] : Math.min(97, BOOT_PCT[3] + Math.floor((sec - 3.6) * 0.9));
+    if (step !== last) {
+      last = step;
+      $$('.boot-steps li', root).forEach((li, i) => { li.classList.toggle('done', i < step); li.classList.toggle('on', i === step); });
+      const now = $('#bootNow'); if (now) now.textContent = L('ជំហាន ' + (step + 1) + ' / ' + BOOT_STEPS.length, 'Step ' + (step + 1) + ' of ' + BOOT_STEPS.length);
+    }
+    setRing(arc, pct);
+    const pc = $('#bootPct'); if (pc) pc.textContent = pct + '%';
     if (Math.floor(sec / 3.5) !== tip) {
       tip = Math.floor(sec / 3.5);
-      const tp = $('#bootTip'); const x = BOOT_TIPS[tip % BOOT_TIPS.length];
-      if (tp) { tp.classList.remove('swap'); void tp.offsetWidth; tp.classList.add('swap'); tp.textContent = '💡 ' + L(x[0], x[1]); }
+      const tp = $('#bootTip'), tt = $('#bootTipT'); const x = BOOT_TIPS[tip % BOOT_TIPS.length];
+      if (tp && tt) { tp.classList.remove('swap'); void tp.offsetWidth; tp.classList.add('swap'); tt.textContent = L(x[0], x[1]); }
     }
     if (sec > 14) { const sub = $('.boot-sub', root); if (sub && !sub.dataset.slow) { sub.dataset.slow = '1'; sub.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច… សូមរង់ចាំ', '⏳ Taking a little longer than usual… please wait'); } }
   }, 250);
@@ -1495,6 +1562,7 @@ function renderShell(app, opts) {
         <img class="hide-d" src="icons/logo.svg" alt="" width="30" height="30">
         <h2 class="grow ellipsis">${cur.label}</h2>
         <span class="sync" id="syncState"></span>
+        <button type="button" class="upd-pill ${UPD.v ? '' : 'hidden'}" data-act="doUpdate" title="${L('មាន Version ថ្មី', 'New version ready')}"><span class="up-dot" aria-hidden="true"></span>⬆️<span class="up-t"> Update</span></button>
         <button class="icon-btn" data-act="refresh" title="${t('refresh')}">⟳</button>
         <button class="icon-btn" data-bell data-go="#/notifications" title="${t('notifications')}">🔔<span class="badge n hidden" data-badge="notif"></span></button>
         <button class="icon-btn hide-m" data-act="toggleTheme" title="${t('theme')}">${document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'}</button>
@@ -1568,6 +1636,7 @@ function resetZoom() {
 // Shared view helpers
 // ---------------------------------------------------------------------------
 const ACTIONS = {}; // data-act handlers: ACTIONS[name](el, event)
+function isAdminMgr() { const r = String((S.profile || {}).role || '').toLowerCase(); return r === 'admin' || r === 'manager'; }
 function isCounterRole() { return /counter/i.test((S.profile || {}).role || ''); }
 function bankLogo(b) { return bankIcon(b.bankType, 'logo'); }
 function emptyBox(ic, text) { return html`<div class="empty"><div class="ic">${ic}</div><div>${text || t('noData')}</div></div>`; }
@@ -1875,12 +1944,32 @@ ACTIONS.opFilter = (b) => { S.ui.bankFilter = 'op:' + b.dataset.op; S.ui.bankQue
 // ---------------------------------------------------------------------------
 // Banks list
 // ---------------------------------------------------------------------------
-function bankFilters() {
-  const f = [{ id: 'all', label: t('all') }, { id: 'active', label: L('កំពុងប្រើ', 'In use') }, { id: 'waiting', label: L('រង់ចាំ', 'Waiting') },
-    { id: 'stopped', label: L('បានឈប់', 'Stopped') }, { id: 'rejected', label: L('បដិសេធ', 'Rejected') }];
-  OP_DEFS.filter(o => opVisible(o.key)).forEach(o => f.push({ id: 'op:' + o.key, label: o.ic + ' ' + L(o.km, o.en) }));
-  if (missingBanks().length || S.ui.bankFilter === 'missing') f.splice(1, 0, { id: 'missing', label: '⚠️ ' + L('ខ្វះព័ត៌មាន', 'Missing info') });   // 2nd: visible on phones
-  return f;
+// v4.11: fewer chips. Status chips first; then only the "to do" chips that have something in them and
+// do not list the very same banks as a status chip (e.g. "In use (can stop)" = "In use").
+// A chip opened from the dashboard always shows.
+function sameIds(a, b) { if (a.length !== b.length) return false; const s = {}; a.forEach(x => { s[x.recordId] = 1; }); return b.every(x => s[x.recordId]); }
+function bankFilters(all) {
+  const list = all || (S.data && S.data.banks) || [], sel = S.ui.bankFilter;
+  const st = [{ id: 'all', label: t('all') }, { id: 'active', label: L('កំពុងប្រើ', 'In use') }, { id: 'waiting', label: L('រង់ចាំ', 'Waiting') },
+    { id: 'stopped', label: L('បានឈប់', 'Stopped') }, { id: 'rejected', label: L('បដិសេធ', 'Rejected') }].map(f => Object.assign(f, { n: filterBanks(list, f.id).length, grp: 'st' }));
+  const out = st.filter(f => f.n || f.id === 'all' || f.id === sel || f.id === 'active' || f.id === 'waiting' || f.id === 'stopped');
+  const todo = [];
+  const miss = filterBanks(list, 'missing').length;
+  if (miss || sel === 'missing') todo.push({ id: 'missing', label: '⚠️ ' + L('ខ្វះព័ត៌មាន', 'Missing info'), n: miss, grp: 'todo', tone: 'warn' });
+  OP_DEFS.filter(o => opVisible(o.key)).forEach(o => {
+    const id = 'op:' + o.key, rows = filterBanks(list, id);
+    if (id !== sel) {
+      if (!rows.length) return;
+      if (st.some(f => f.id !== 'all' && f.n === rows.length && sameIds(rows, filterBanks(list, f.id)))) return;
+    }
+    todo.push({ id, label: o.ic + ' ' + L(o.km, o.en), n: rows.length, grp: 'todo', tone: o.tone });
+  });
+  return out.concat(todo);
+}
+function bankChips(filters) {
+  const st = filters.filter(f => f.grp === 'st'), todo = filters.filter(f => f.grp === 'todo');
+  const chip = f => html`<button class="chip ${S.ui.bankFilter === f.id ? 'on' : ''} ${f.grp === 'todo' ? 'chip-todo ' + (f.tone || '') : ''}" data-act="bankFilter" data-f="${f.id}">${f.label} <span class="n">${f.n}</span></button>`;
+  return html`<div class="chips bank-chips" style="margin-bottom:12px">${st.map(chip)}${todo.length ? html`<span class="chips-sep" aria-hidden="true"></span><span class="chips-lb">⚡ ${L('ត្រូវធ្វើ', 'To do')}</span>${todo.map(chip)}` : ''}</div>`;
 }
 function filterBanks(list, f) {
   switch (f) {
@@ -1895,13 +1984,13 @@ function filterBanks(list, f) {
   return list;
 }
 function viewBanks(el) {
-  const filters = bankFilters();
-  if (!filters.some(f => f.id === S.ui.bankFilter)) S.ui.bankFilter = 'all';
   const all = S.data.banks;
+  let filters = bankFilters(all);
+  if (!filters.some(f => f.id === S.ui.bankFilter)) { S.ui.bankFilter = 'all'; filters = bankFilters(all); }
   mount(el, html`<div class="page-head"><div><h1>🏦 ${t('banks')}</h1><p>${all.filter(b => !b.isRejected).length} ${L('ធនាគារ', 'banks')}</p></div>
     <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${canOldBank() ? html`<button class="btn ghost" data-act="addOldBank">📜 Add old bank</button>` : ''}${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('export')}</button>` : ''}</div></div>
     <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" placeholder="${t('search')}" value="${S.ui.bankQuery}"></div></div>
-    <div class="chips" style="margin-bottom:12px">${filters.map(f => html`<button class="chip ${S.ui.bankFilter === f.id ? 'on' : ''}" data-act="bankFilter" data-f="${f.id}">${f.label} <span class="n">${filterBanks(all, f.id).length}</span></button>`)}</div>
+    ${bankChips(filters)}
     <div id="bankList"></div>`);
   const draw = () => {
     const q = S.ui.bankQuery;
@@ -2277,13 +2366,10 @@ function viewStock(el) {
   const f = S.ui.stockFilter;
   mount(el, html`<div class="page-head"><div><h1>📱 ${t('stock')}</h1><p>${ph.length} ${L('គ្រឿង', 'phones')}</p></div>
     <div class="actions">${can('phoneInvAdd') ? html`<button class="btn" data-act="addPhone">➕ ${t('addPhone')}</button>` : ''}${can('exportPhone') ? html`<button class="btn ghost" data-act="exportPhones">⬇️ ${t('export')}</button>` : ''}</div></div>
-    <div class="kpis" style="margin-bottom:14px">
-      <button class="kpi tone-info" data-act="stockFilter" data-f="Available"><div class="k"><span class="ic">🔵</span>${stLabel('Available')}</div><div class="v">${st.staff}</div></button>
-      <button class="kpi tone-violet" data-act="stockFilter" data-f="Returned to Agent"><div class="k"><span class="ic">🟣</span>${stLabel('Returned to Agent')}</div><div class="v">${st.agent}</div></button>
-      <button class="kpi tone-ok" data-act="stockFilter" data-f="In Use"><div class="k"><span class="ic">🟢</span>${stLabel('In Use')}</div><div class="v">${st.inUse}</div></button>
-      <button class="kpi tone-bad" data-act="stockFilter" data-f="Damaged"><div class="k"><span class="ic">🔴</span>${stLabel('Damaged')}</div><div class="v">${st.damaged}</div><div class="s">Offset ${st.offset} • Rejected ${st.rejected}</div></button></div>
+    <div class="kpis kpi-filter" style="margin-bottom:14px">
+      ${[['Available', 'tone-info', '🔵', st.staff], ['Returned to Agent', 'tone-violet', '🟣', st.agent], ['In Use', 'tone-ok', '🟢', st.inUse], ['Damaged', 'tone-bad', '🔴', st.damaged]].map(([id, tone, ic, n]) => html`<button class="kpi ${tone} ${f === id ? 'on' : ''}" data-act="stockFilter" data-f="${f === id ? 'all' : id}" aria-pressed="${f === id ? 'true' : 'false'}"><div class="k"><span class="ic">${ic}</span>${stLabel(id)}</div><div class="v">${n}</div>${f === id ? html`<div class="s">✓ ${L('កំពុងបង្ហាញ • ចុចម្តងទៀតដើម្បីមើលទាំងអស់', 'Showing • tap again for all')}</div>` : id === 'Damaged' && (st.offset || st.rejected) ? html`<div class="s">Offset ${st.offset} • Rejected ${st.rejected}</div>` : ''}</button>`)}</div>
     <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="stQ" type="search" placeholder="${t('search')}" value="${S.ui.stockQuery}"></div></div>
-    <div class="chips" style="margin-bottom:12px">${STOCK_FILTERS.map(([id]) => html`<button class="chip ${f === id ? 'on' : ''}" data-act="stockFilter" data-f="${id}">${id === 'all' ? t('all') : stLabel(id)} <span class="n">${id === 'all' ? ph.length : ph.filter(p => p.stockStatus === id).length}</span></button>`)}</div>
+    ${f === 'all' && !ph.some(p => p.stockStatus === 'Offset' || p.stockStatus === 'Rejected') ? '' : html`<div class="chips" style="margin-bottom:12px">${STOCK_FILTERS.filter(([id]) => id === 'all' || ((id === 'Offset' || id === 'Rejected') && (id === f || ph.some(p => p.stockStatus === id)))).map(([id]) => html`<button class="chip ${f === id ? 'on' : ''}" data-act="stockFilter" data-f="${id}">${id === 'all' ? t('all') : stLabel(id)} <span class="n">${id === 'all' ? ph.length : ph.filter(p => p.stockStatus === id).length}</span></button>`)}</div>`}
     <div id="stList"></div>`);
   const draw = () => {
     const list = ph.filter(p => f === 'all' || p.stockStatus === f).filter(p => matchQ(S.ui.stockQuery, [p.phoneId, p.model, p.color, p.imei || '', p.owner || '', p.bankNumber, p.bankName, p.recordId])).slice().reverse();
@@ -3073,12 +3159,12 @@ const LINKED_PAIRS = {
 };
 
 // ---- v4.10: Settings sub-pages — #/settings/<tab>; each tab shows only to the roles that may use it ----
-function rateLooksWrong() { const r = Number(((S.data || {}).settings || {}).exchangeRate); return !(r >= 1000 && r <= 100000); }
+function rateLooksWrong() { const r = rateNorm(((S.data || {}).settings || {}).exchangeRate); return !(r >= 1000 && r <= 100000); }
 function settingsTabs() {
   const p = S.profile || {}, d = S.data || {}, f = d.features || {}, st = d.settings || {};
   const tabs = [{ id: 'account', ic: '👤', label: L('គណនីខ្ញុំ', 'My account'), sub: L('Profile • Password • ដំណឹង', 'Profile • password • alerts') }];
   if (can('tgApprove') || p.telegramLinked || f.tgHealth) tabs.push({ id: 'telegram', ic: '✈️', label: 'Telegram', sub: f.tgHealth ? L('ភ្ជាប់ • ពិនិត្យ Bot', 'Link • bot check') : L('ភ្ជាប់ដើម្បី Approve', 'Link to approve in the group') });
-  if (can('saveExchangeRate') || (st.agents && st.agents.length) || (f.bankIcons && can('roleSettings'))) tabs.push({ id: 'banks', ic: '🏦', label: L('ធនាគារ & អត្រា', 'Banks & rate'), sub: L('អត្រា • Agent • Icon', 'Rate • agents • icons'), warn: can('saveExchangeRate') && rateLooksWrong() });
+  if (can('saveExchangeRate') || isAdminRole() || (st.agents && st.agents.length) || (f.bankIcons && can('roleSettings'))) tabs.push({ id: 'banks', ic: '🏦', label: L('ធនាគារ & អត្រា', 'Banks & rate'), sub: L('អត្រា • VND • Agent • Icon', 'Rate • VND • agents • icons'), warn: can('saveExchangeRate') && rateLooksWrong() });
   if (can('roleSettings')) tabs.push({ id: 'users', ic: '👥', label: L('អ្នកប្រើ', 'Users'), sub: L('គណនី • Password', 'Accounts • passwords'), n: S.ui.users ? S.ui.users.length : null });
   if (f.kickUser) tabs.push({ id: 'online', ic: '🟢', label: L('កំពុង Online', 'Online now'), sub: L('អ្នក Login • Kick out', 'Logged in • kick out'), n: S.ui.olCount });
   if (can('roleSettings') && st.rolePermissions) tabs.push({ id: 'roles', ic: '🛡️', label: L('សិទ្ធិ Role', 'Role permissions'), sub: L('Role នីមួយៗធ្វើអ្វីបាន', 'What each role can do'), warn: !!S.ui.permDirty });
@@ -3122,6 +3208,24 @@ function setAccount() {
       ${securityBox()}</div></div>
     ${pushCard(false)}`;
 }
+// v4.11: VND amounts — Full or Cut 000, one choice for everyone, set by Admin (saved amounts are always full)
+function isAdminRole() { return String((S.profile || {}).role || '').toLowerCase() === 'admin'; }
+function vndCard() {
+  const m = vndMode(), srv = S.data.settings.vndMode !== undefined;
+  const opts = [
+    { v: 'full', t: L('ពេញ', 'Full'), ex: '1,500,000 ₫', s: L('វាយ 1500000', 'Type 1500000') },
+    { v: 'k', t: L('កាត់ 000', 'Cut 000'), ex: '1,500K ₫', s: L('វាយ 1500 = 1,500,000 ₫ • 1.5 = 1,500 ₫', 'Type 1500 = 1,500,000 ₫ • 1.5 = 1,500 ₫') }];
+  return html`<div class="card" id="vndCard"><div class="card-h"><h3>💵 ${L('លុយដុង (VND)', 'VND amounts')}</h3><span class="badge mono">${vnd(1500000)}</span></div><div class="card-b">
+    <p class="small muted" style="margin-top:0">${L('សម្រាប់អ្នកប្រើទាំងអស់: របៀបបង្ហាញ និងវាយលុយដុងក្នុង App។ App តែងរក្សាទុកលេខពេញ ដូច្នេះ Sheet, Excel និង Telegram មិនប្រែប្រួលទេ។ មានតែ Admin ទេដែលប្តូរបាន។', 'For everyone: how VND shows and how it is typed in the app. The app always saves the full number, so the sheet, Excel and Telegram do not change. Only Admin can change this.')}</p>
+    ${srv ? '' : html`<div class="banner warn">⚠️ ${L('ត្រូវបិទភ្ជាប់ Server v4.11 សិន ទើបប្រើជម្រើសនេះបាន', 'Paste server v4.11 first to use this choice')}</div>`}
+    <div class="choice-list vnd-modes">${opts.map(o => html`<button type="button" class="choice ${o.v === m ? 'on' : ''}" data-act="setVndMode" data-v="${o.v}" aria-pressed="${o.v === m ? 'true' : 'false'}" ${srv ? '' : raw('disabled')}><span class="dot"></span><div class="grow"><div class="b">${o.t} <span class="vm-ex mono">${o.ex}</span></div><div class="small muted">${o.s}</div></div></button>`)}</div></div></div>`;
+}
+ACTIONS.setVndMode = (el) => {
+  if (!isAdminRole()) return toast(L('មានតែ Admin ទេដែលប្តូរបាន', 'Only Admin can change this'), 'warn');
+  const v = el.dataset.v === 'k' ? 'k' : 'full'; if (v === vndMode()) return;
+  confirmPwd('💵 ' + (v === 'k' ? L('លុយដុង: កាត់ 000 (1,500K ₫)', 'VND amounts: Cut 000 (1,500K ₫)') : L('លុយដុង: ពេញ (1,500,000 ₫)', 'VND amounts: Full (1,500,000 ₫)')),
+    (pwd) => api('saveSettings', { vndMode: v, actionPassword: pwd }));
+};
 
 // ✈️ Telegram
 function setTelegram() {
@@ -3141,21 +3245,29 @@ function setTelegram() {
 
 // 🏦 Banks & rate
 function rateCard() {
-  const d = S.data, rate = Number(d.settings.exchangeRate) || 0, bad = rateLooksWrong();
+  const d = S.data, rate = rateNorm(d.settings.exchangeRate), bad = rateLooksWrong();
   return html`<div class="card" id="rateCard"><div class="card-h"><h3>💱 ${t('rate')}</h3>${bad ? html`<span class="badge st-Rejected">⚠️ ${L('ត្រូវកែ', 'Needs fixing')}</span>` : html`<span class="badge st-InUse mono">1 USD = ${rate.toLocaleString('en-US')} ₫</span>`}</div><div class="card-b">
-    ${bad ? html`<div class="banner warn" id="rateWarn" style="margin-top:0">⚠️ ${L('អត្រាដែលបានរក្សាទុកគឺ ' + rate + '។ 1 USD ប្រហែល 25,000 VND ដូច្នេះចំនួន USD ក្នុង Report ខុស រហូតដល់កែវា។ សូមវាយអត្រាពិត (ឧ. 25400) ហើយ Save។', 'The saved rate is ' + rate + '. 1 USD is about 25,000 VND, so the USD amounts in reports are wrong until this is fixed. Type the real rate (e.g. 25400) and save.')}</div>` : ''}
-    <div class="field"><label for="setRate">1 USD = ? VND</label><input class="input mono" id="setRate" type="number" inputmode="numeric" min="1000" max="100000" step="1" value="${rate || ''}" placeholder="25400"></div>
+    ${bad ? html`<div class="banner warn" id="rateWarn" style="margin-top:0">⚠️ ${L('អត្រាដែលបានរក្សាទុកមិនត្រឹមត្រូវ។ សូមវាយអត្រាពិត (ឧ. 25.4 ឬ 25,400) ហើយ Save។', 'The saved rate is not valid. Type the real rate (e.g. 25.4 or 25,400) and save.')}</div>` : ''}
+    <div class="field"><label for="setRate">1 USD = ? VND</label><div class="rate-in"><input class="input mono" id="setRate" type="text" inputmode="decimal" autocomplete="off" value="${rate ? rate.toLocaleString('en-US') : ''}" placeholder="25,400"><span class="ri-u">₫</span></div>
+      <div class="hint">${L('វាយពេញ (25,400) ឬកាត់ 3 ខ្ទង់ (25.4 = 25,400 • 25 = 25,000)', 'Type it in full (25,400) or in thousands (25.4 = 25,400 • 25 = 25,000)')}</div></div>
     <div class="rate-prev ${bad ? 'bad-t' : ''}" id="ratePrev">${ratePrev(rate)}</div>
     <div class="actions" style="margin-top:12px"><button class="btn" data-act="saveRate">💾 ${t('save')}</button></div></div></div>`;
 }
-function ratePrev(rate) {
-  const r = Number(rate) || 0;
-  if (!(r >= 1000 && r <= 100000)) return L('អត្រាត្រូវនៅចន្លោះ 1,000 និង 100,000', 'The rate must be between 1,000 and 100,000');
-  return '1,000,000 ₫ = $' + (1000000 / r).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' • $100 = ' + Math.round(100 * r).toLocaleString('en-US') + ' ₫';
+function rateOk(r) { return r >= 1000 && r <= 100000; }
+function ratePrev(typed) {
+  const r = rateNorm(typed);
+  if (!String(typed === undefined || typed === null ? '' : typed).trim()) return L('វាយអត្រា ឧ. 25.4 ឬ 25,400', 'Type the rate, e.g. 25.4 or 25,400');
+  if (!rateOk(r)) return L('អត្រាត្រូវនៅចន្លោះ 1,000 និង 100,000 (ឬ 1 – 100 បើកាត់ 3 ខ្ទង់)', 'The rate must be 1,000 – 100,000 (or 1 – 100 in thousands)');
+  return '= ' + r.toLocaleString('en-US') + ' ₫ • 1,000,000 ₫ = $' + (1000000 / r).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' • $100 = ' + Math.round(100 * r).toLocaleString('en-US') + ' ₫';
 }
 document.addEventListener('input', (e) => {
   if (!e.target || e.target.id !== 'setRate') return;
-  const p = $('#ratePrev'); if (p) { p.textContent = ratePrev(e.target.value); p.classList.toggle('bad-t', !(Number(e.target.value) >= 1000 && Number(e.target.value) <= 100000)); }
+  const p = $('#ratePrev'); if (p) { p.textContent = ratePrev(e.target.value); p.classList.toggle('bad-t', !rateOk(rateNorm(e.target.value))); }
+});
+// leaving the box shows the full number (25.4 → 25,400)
+document.addEventListener('focusout', (e) => {
+  if (!e.target || e.target.id !== 'setRate') return;
+  const r = rateNorm(e.target.value); if (rateOk(r)) e.target.value = r.toLocaleString('en-US');
 });
 function agentsCard() {
   const p = S.profile || {}, d = S.data;
@@ -3166,7 +3278,7 @@ function agentsCard() {
 function setBanks() {
   const d = S.data;
   const left = [], right = [];
-  if (can('saveExchangeRate')) left.push(rateCard());
+  if (can('saveExchangeRate') || isAdminRole()) left.push(html`${can('saveExchangeRate') ? rateCard() : ''}${isAdminRole() ? vndCard() : ''}`);
   if (d.settings.agents && d.settings.agents.length) left.push(agentsCard());
   if (d.features && d.features.bankIcons && can('roleSettings')) right.push(bankIconsCard());
   return html`${setHead('🏦', L('ធនាគារ & អត្រា', 'Banks & rate'), L('អត្រាប្តូរប្រាក់ Agent និង Icon ធនាគារ ដែលគ្រប់គ្នាឃើញ', 'Exchange rate, agents and the bank icons everyone sees'))}
@@ -3270,7 +3382,8 @@ function setDevice() {
       <dl class="about-list"><dt>App</dt><dd class="mono">v${APP_VERSION}</dd><dt>Server</dt><dd class="mono">${d.version ? 'v' + d.version : '-'}</dd>
         <dt>${L('ឧបករណ៍', 'Device')}</dt><dd>${devIc(devName())} ${devName()}</dd><dt>${L('ដំឡើង', 'Installed')}</dt><dd>${standalone ? '✓ ' + L('ពី Home Screen', 'Home Screen app') : L('ក្នុង Browser', 'In the browser')}</dd>
         <dt>${L('ពណ៌', 'Theme')}</dt><dd><button class="btn sm ghost" data-act="toggleTheme">🌓 ${t('theme')}</button></dd></dl>
-      <div class="actions" style="margin-top:14px"><button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div></div></div></div></div>`;
+      ${UPD.v ? html`<div class="banner info" style="margin:12px 0 0">✨ ${updText()}</div>` : ''}
+      <div class="actions" style="margin-top:14px">${UPD.v ? html`<button class="btn" data-act="doUpdate">⬆️ Update</button>` : html`<button class="btn ghost" data-act="checkUpdate">🔄 ${L('ពិនិត្យ Version ថ្មី', 'Check for updates')}</button>`}<button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div></div></div></div></div>`;
 }
 
 // ---- v4.9: Bank icons — which Vietnamese bank each bank type shows (v4.10: remove + unsaved marks) ----
@@ -3441,7 +3554,7 @@ function permMatrix(rp) {
       const keys = g.keys.filter(k => !q || permLabel(g.kind, k).toLowerCase().indexOf(q) >= 0 || k.toLowerCase().indexOf(q) >= 0);
       if (!keys.length) return '';
       const on = g.keys.filter(k => permVal(draft, role, g.kind, k)).length;
-      return html`<section class="pg" data-g="${gi}"><div class="pg-h"><h4>${gi === 0 ? L(g.km, g.t) : g.t}</h4><span class="pg-c" data-gc="${gi}">${on}/${g.keys.length}</span></div><div class="pg-b">
+      return html`<section class="pg" data-g="${gi}"><div class="pg-h"><span class="pg-no">${gi + 1}</span><h4>${gi === 0 ? L(g.km, g.t) : g.t}</h4><span class="pg-c" data-gc="${gi}">${on}/${g.keys.length}</span><span class="pg-m" aria-hidden="true"><i data-gm="${gi}" style="width:${Math.round(on / g.keys.length * 100)}%"></i></span></div><div class="pg-b">
         ${keys.map(k => { const v = permVal(draft, role, g.kind, k), chg = v !== permVal(S.ui.permOrig, role, g.kind, k);
           return html`<label class="pr ${chg ? 'chg' : ''} ${v ? 'is-on' : ''}" data-row="${g.kind}|${k}"><span class="pr-l">${permLabel(g.kind, k)}</span><span class="pr-st">${chg ? '●' : ''}</span><span class="tsw"><input type="checkbox" data-perm="${role}|${g.kind}|${k}" ${v ? raw('checked') : ''} ${lock ? raw('disabled') : ''} aria-label="${role}: ${permLabel(g.kind, k)}"><i aria-hidden="true"></i></span></label>`; })}</div></section>`;
     })}</div>
@@ -3465,7 +3578,7 @@ function permRedraw(keepFocus) {
 function permMeta() {
   const role = S.ui.permRole, draft = S.ui.permDraft;
   ROLES_CFG.forEach(r => { const tab = document.querySelector(`.pr-tab[data-r="${r}"]`); if (tab) tab.classList.toggle('dirty', permDiff(r).length > 0); const c = document.querySelector(`[data-pc="${r}"]`); if (c) c.textContent = permOnCount(r) + '/' + PERM_TOTAL; });
-  PERM_SECTIONS.forEach((g, gi) => { const c = document.querySelector(`[data-gc="${gi}"]`); if (c) c.textContent = g.keys.filter(k => permVal(draft, role, g.kind, k)).length + '/' + g.keys.length; });
+  PERM_SECTIONS.forEach((g, gi) => { const on = g.keys.filter(k => permVal(draft, role, g.kind, k)).length; const c = document.querySelector(`[data-gc="${gi}"]`); if (c) c.textContent = on + '/' + g.keys.length; const m = document.querySelector(`[data-gm="${gi}"]`); if (m) m.style.width = Math.round(on / g.keys.length * 100) + '%'; });
   $$('.perm-ed .pr').forEach(row => {
     const [kind, key] = row.dataset.row.split('|');
     const v = permVal(draft, role, kind, key), chg = v !== permVal(S.ui.permOrig, role, kind, key);
@@ -3511,8 +3624,9 @@ ACTIONS.saveRoles = () => {
       <ul>${list.slice(0, 12).map(x => html`<li class="${x.on ? 'on' : 'off'}">${x.on ? '✅' : '⛔'} ${permLabel(x.kind, x.key)}</li>`)}${list.length > 12 ? html`<li class="muted">… +${list.length - 12}</li>` : ''}</ul></div>`)}</div>` });
 };
 ACTIONS.saveRate = () => {
-  const rate = Number(val('setRate'));
-  if (!(rate >= 1000 && rate <= 100000)) return toast(L('សូមវាយអត្រាចន្លោះ 1,000 និង 100,000 (ឧ. 25400)', 'Type a rate between 1,000 and 100,000 (e.g. 25400)'), 'bad');
+  const rate = rateNorm(val('setRate'));   // v4.11: 25.4 → 25,400 (sent in full)
+  if (!rateOk(rate)) return toast(L('សូមវាយអត្រា ឧ. 25.4 ឬ 25,400', 'Type a rate such as 25.4 or 25,400'), 'bad');
+  const inp = $('#setRate'); if (inp) inp.value = rate.toLocaleString('en-US');
   confirmPwd(t('rate') + ': ' + rate.toLocaleString('en-US'), (pwd) => api('saveSettings', { exchangeRate: rate, actionPassword: pwd }));
 };
 ACTIONS.addAgent = () => {
@@ -3530,7 +3644,7 @@ function confirmPwd(title, fn, opts) {
     submitFoot(m, o.label || t('confirm'), o.kind || '', async () => {
       const r = await fn($('#f_actionPwd', m.body).value, m);
       if (r && typeof r === 'object' && 'ok' in r) afterWrite(m, r); else if (!m.doneLock) m.close();
-    });
+    }, { title: title });
     setTimeout(() => { const i = $('#f_actionPwd', m.body); if (i) i.focus(); }, 60);
   } });
 }
@@ -4091,35 +4205,36 @@ ACTIONS.startUse = (el) => bankModal(el.dataset.rec, '▶️ ' + t('startUse'), 
   '▶️ ' + L('ស្នើ Start Use', 'Request Start Use'), 'ok', (b, m) => api('requestStart', { recordId: b.recordId, actionPassword: pwdOf(m) }));
 
 ACTIONS.stopUse = (el) => {
-  bankModal(el.dataset.rec, '🛑 ' + t('stopUse'), (b) => html`<div class="grid2">${inp('suShort', '💸 ' + t('shortFloat'), { type: 'number', mode: 'numeric', value: b.shortFloat || 0, hint: L('0 បើគ្មានបំណុល', '0 if there is no debt') })}${inp('suRet', '📆 ' + t('dateReturn'), { type: 'date', max: todayYmd() })}</div>
+  bankModal(el.dataset.rec, '🛑 ' + t('stopUse'), (b) => html`<div class="grid2">${moneyIn('suShort', '💸 ' + t('shortFloat'), { value: b.shortFloat || 0, hint: L('0 បើគ្មានបំណុល', '0 if there is no debt') })}${inp('suRet', '📆 ' + t('dateReturn'), { type: 'date', max: todayYmd() })}</div>
     <div class="field"><label class="lbl">📱 ${t('condition')}</label>${choiceList('suCond', [{ v: 'Good', t: '✅ ' + t('good'), s: L('ទូរស័ព្ទចូលស្តុកដៃ Staff (Available)', 'Phone goes back to staff stock (Available)') }, { v: 'Damaged', t: '🔴 ' + t('damaged'), s: L('ទូរស័ព្ទចូលបញ្ជីខូច', 'Phone is marked damaged') }], 'Good')}</div>
     <div id="suDmgBox" class="hidden">${inp('suDmg', '⚠️ ' + t('damageDetail'), { req: true, ph: L('ឧ. អេក្រង់បែក', 'e.g. cracked screen') })}</div>
     ${txt('suRemark', '📝 ' + t('remark'), '')}`, '🛑 ' + t('stopUse'), 'bad', (b, m) => api('stopUse', {
-    recordId: b.recordId, shortFloat: Number(val('suShort', m.body) || 0), dateReturn: val('suRet', m.body), phoneCondition: m.body.dataset.cond || 'Good',
+    recordId: b.recordId, shortFloat: moneyVal('suShort', m.body), dateReturn: val('suRet', m.body), phoneCondition: m.body.dataset.cond || 'Good',
     damageDetail: val('suDmg', m.body), remark: val('suRemark', m.body), actionPassword: pwdOf(m)
   }));
   const m = modalStack[modalStack.length - 1]; if (!m) return;
   bindChoices(m.body, 'suCond', v => { m.body.dataset.cond = v; $('#suDmgBox', m.body).classList.toggle('hidden', v !== 'Damaged'); });
+  bindMoney(m.body);
 };
 
 ACTIONS.payback = (el) => {
   const b0 = bankByRec(el.dataset.rec); if (!b0) return;
   const remain = Math.max(0, (b0.shortFloat || 0) - (b0.pendingPayback || 0));
   bankModal(el.dataset.rec, '💰 ' + t('payback'), (b) => html`<div class="kv" style="margin-bottom:14px">${kvBox(t('shortFloat'), b.shortFloat, vnd)}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(L('រង់ចាំ Approve', 'Pending'), b.pendingPayback ? vnd(b.pendingPayback) : '-')}${kvBox(L('អាចសងបាន', 'Can pay'), vnd(remain))}</div>
-    ${inp('pbAmt', '💵 ' + L('ចំនួនទឹកប្រាក់ដែល Agent សងពិតប្រាកដ (VND)', 'Amount the agent actually paid (VND)'), { req: true, type: 'number', mode: 'numeric', value: '', ph: L('វាយចំនួនទឹកប្រាក់…', 'Type the amount…'), hint: L('អាចសងខ្លះ ឬទាំងអស់ — មិនលើស ', 'Part or all of it — at most ') + vnd(remain) })}
+    ${moneyIn('pbAmt', '💵 ' + L('ចំនួនទឹកប្រាក់ដែល Agent សងពិតប្រាកដ (VND)', 'Amount the agent actually paid (VND)'), { req: true, own: true, hint: L('អាចសងខ្លះ ឬទាំងអស់ — មិនលើស ', 'Part or all of it — at most ') + vnd(remain) })}
     <div class="row wrap pb-quick" style="gap:6px;margin:-6px 0 10px">${[0.25, 0.5].map(k => Math.round(remain * k)).filter(v => v > 0).map(v => html`<button type="button" class="chip" data-pb="${v}">${vnd(v)}</button>`)}${remain ? html`<button type="button" class="chip" data-pb="${remain}">${L('សងទាំងអស់ ', 'Pay all ')}${vnd(remain)}</button>` : ''}</div>
     <div id="pbUsd" class="hint" style="margin:-4px 0 12px"></div>${inp('pbRemark', '📝 ' + t('remark'), {})}`,
   '💰 ' + L('ដាក់សំណើ Payback', 'Submit payback'), 'gold', (b, m) => {
-    const amt = Math.round(Number(val('pbAmt', m.body) || 0));
+    const amt = moneyVal('pbAmt', m.body);
     if (amt <= 0) throw new Error(L('សូមបញ្ចូលចំនួនទឹកប្រាក់', 'Please enter an amount'));
     if (amt > remain) throw new Error(L('លើសបំណុលនៅសល់ ', 'More than the remaining debt ') + vnd(remain));
     return api('payback', { recordId: b.recordId, amount: amt, remark: val('pbRemark', m.body), actionPassword: pwdOf(m) });
   });
   const m = modalStack[modalStack.length - 1]; if (!m) return;
   const a = $('#pbAmt', m.body), u = $('#pbUsd', m.body);
-  const upd = () => { const v = Math.round(Number(a.value || 0)); u.className = 'hint' + (v > remain ? ' bad' : ''); u.textContent = a.value ? vnd(v) + ' ≈ ' + usd(v) + (v > remain ? ' — ' + L('លើសបំណុល!', 'more than the debt!') : remain - v > 0 ? ' • ' + L('នៅសល់ ', 'remaining ') + vnd(remain - v) : ' • ' + L('សងគ្រប់', 'fully paid')) : ''; };
-  a.addEventListener('input', upd); upd();
-  $$('[data-pb]', m.body).forEach(c => c.addEventListener('click', () => { a.value = c.dataset.pb; upd(); a.focus(); }));
+  const upd = () => { const v = moneyVal('pbAmt', m.body); u.className = 'hint' + (v > remain ? ' bad' : ''); u.textContent = a.value ? '= ' + vndFull(v) + ' ≈ ' + usd(v) + (v > remain ? ' — ' + L('លើសបំណុល!', 'more than the debt!') : remain - v > 0 ? ' • ' + L('នៅសល់ ', 'remaining ') + vnd(remain - v) : ' • ' + L('សងគ្រប់', 'fully paid')) : ''; };
+  bindMoney(m.body, upd); upd();
+  $$('[data-pb]', m.body).forEach(c => c.addEventListener('click', () => { a.value = moneyTxt(c.dataset.pb, moneyUnit(a)); upd(); a.focus(); }));
   setTimeout(() => a.focus(), 60);
 };
 
@@ -4286,24 +4401,35 @@ ACTIONS.offsetPhone = (el) => {
 // optional; usually the phone is already back with the agent.
 // ---------------------------------------------------------------------------
 function canOldBank() { const r = String((S.profile || {}).role || '').toLowerCase(); return !!(S.data && S.data.features && S.data.features.addOldBank) && (r === 'admin' || r === 'manager'); }
+// v4.11: VND boxes follow the one choice Admin sets for everyone — Full (type 1,500,000) or
+// Cut 000 (type 1,500 = 1,500,000, with a faded ",000 ₫" after it). The app always sends the full number.
+function moneyCur(u) { return u === 'k' ? raw('<i>,000</i> ₫') : '₫'; }
 function moneyIn(id, label, o) {
-  const x = o || {};
-  return html`<div class="field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
-    <div class="money-in"><input class="input mono" id="${id}" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${x.value || ''}"><span class="cur">₫</span></div>
-    <div class="hint" data-money-of="${id}">${x.hint || ''}</div></div>`;
+  const x = o || {}, u = vndMode();
+  const v = x.value === undefined || x.value === null || x.value === '' ? '' : moneyTxt(x.value, u);
+  return html`<div class="field mi-field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
+    <div class="money-in" data-unit="${u}"><input class="input mono" id="${id}" type="text" inputmode="${u === 'k' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="0" value="${v}"><span class="cur">${moneyCur(u)}</span></div>
+    <div class="hint" data-money-of="${id}" ${x.own ? raw('data-own="1"') : ''}>${x.hint || ''}</div></div>`;
 }
-function moneyVal(id, root) { return Number(String(val(id, root) || '').replace(/[^0-9]/g, '')) || 0; }
-function bindMoney(root) {
+function moneyUnit(i) { const box = i && i.closest('.money-in'); return box && box.dataset.unit === 'k' ? 'k' : 'full'; }
+function moneyVal(id, root) { const i = $('#' + id, root); return i ? moneyParse(i.value, moneyUnit(i)) : 0; }
+function bindMoney(root, onChange) {
   $$('.money-in input', root).forEach(i => {
+    if (i.dataset.mb) return; i.dataset.mb = '1';
+    const box = i.closest('.money-in'), cur = $('.cur', box);
     const hint = $(`[data-money-of="${i.id}"]`, root), base = hint ? hint.textContent : '';
+    const pad = () => { if (cur && cur.offsetWidth) i.style.paddingRight = (cur.offsetWidth + 13) + 'px'; };
     const show = () => {
-      const d = i.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
-      const pos = i.value.length - i.selectionStart;
-      i.value = d ? Number(d).toLocaleString('en-US') : '';
-      try { const p = Math.max(0, i.value.length - pos); i.setSelectionRange(p, p); } catch (e) {}
-      if (hint) hint.textContent = d ? vnd(d) + ' • ' + usd(d) : base;
+      const u = moneyUnit(i), focused = document.activeElement === i;
+      const pos = i.value.length - (i.selectionStart || 0);
+      i.value = moneyTidy(i.value, u);
+      if (focused) { try { const p = Math.max(0, i.value.length - pos); i.setSelectionRange(p, p); } catch (e) {} }
+      const v = moneyParse(i.value, u);
+      if (hint && !hint.dataset.own) hint.textContent = i.value ? '= ' + vndFull(v) + ' • ' + usd(v) : base;
+      if (onChange) onChange(i, v);
     };
     i.addEventListener('input', show);
+    pad(); if (i.value) show();
   });
 }
 ACTIONS.addOldBank = () => {
@@ -4370,8 +4496,8 @@ ACTIONS.addOldBank = () => {
       confirmPwd('🔐 Confirm the old bank', (pwd) => api('addOldBank', Object.assign({}, data, { actionPassword: pwd })), {
         parent: m, label: '📜 Save old bank', kind: 'ok',
         summary: confirmSummary([['🏦 ' + t('bankType'), data.bankType], [t('bankName'), data.bankName], [t('bankNumber'), data.bankNumber, true], ['🕵️ ' + t('agent'), data.agent],
-          ['📅 Start → Stop', (data.startDate || 'unknown') + ' → ' + data.stopDate], ['💸 Debt still owed', vnd(data.shortFloat) + ' • ' + usd(data.shortFloat)],
-          ['💵 Already paid', data.amtPaid ? vnd(data.amtPaid) + ' (' + cnt + 'x)' : '—'],
+          ['📅 Start → Stop', (data.startDate || 'unknown') + ' → ' + data.stopDate], ['💸 Debt still owed', vndFull(data.shortFloat) + ' • ' + usd(data.shortFloat)],
+          ['💵 Already paid', data.amtPaid ? vndFull(data.amtPaid) + ' (' + cnt + 'x)' : '—'],
           ['📱 ' + t('phone'), (data.phoneModel || data.phoneImei) ? [data.phoneModel, data.phoneColor].filter(Boolean).join(' ') + (data.phoneImei ? ' • IMEI ' + data.phoneImei : '') : 'Details unknown'],
           ['📦 Phone status', data.phoneState === 'RETURNED' ? '✅ Already returned to the agent' : '📥 Waiting at the counter'],
           ['👤 ' + t('staffInUse'), data.staffInUse ? data.staffInUse.toUpperCase() : '—'], ['💵 ' + t('billType'), data.billType]]),
@@ -4535,6 +4661,94 @@ function fixIosTop() {
 window.addEventListener('resize', () => { clearTimeout(fixIosTop.t); fixIosTop.t = setTimeout(fixIosTop, 120); });
 window.addEventListener('orientationchange', () => setTimeout(fixIosTop, 300));
 
+// ---------------------------------------------------------------------------
+// v4.11: "New version" pop-up with an ⟳ Update button.
+// Looks at sw.js on the site (it carries the version) 8 s after opening, every 10 min
+// while the app is open, and each time the app comes back to the screen.
+// ---------------------------------------------------------------------------
+const UPD = { v: '', last: 0, snooze: 0, busy: false, timer: null };
+function verParts(v) { return String(v || '').split('.').map(x => parseInt(x, 10) || 0); }
+async function checkUpdate(manual) {
+  if (!manual && (Date.now() - UPD.last < 60000 || document.visibilityState !== 'visible')) return '';
+  UPD.last = Date.now();
+  let v = '';
+  try {
+    const r = await fetch('sw.js?check=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return 'error';
+    const m = (await r.text()).match(/const V = '([\d.]+)'/);
+    v = m ? m[1] : '';
+  } catch (e) { return 'offline'; }
+  if (!v) return 'error';
+  if (v === APP_VERSION) { UPD.v = ''; showUpdate(); return 'same'; }
+  UPD.v = v;
+  showUpdate(manual);
+  return 'new';
+}
+function updText() {
+  const a = verParts(UPD.v), b = verParts(APP_VERSION);
+  let newer = false; for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) { newer = a[i] > b[i]; break; } }
+  return newer ? L('មាន Version ថ្មី v' + UPD.v, 'New version v' + UPD.v + ' is ready') : L('App បានប្តូរទៅ v' + UPD.v, 'The app changed to v' + UPD.v);
+}
+// the pop-up + a small ⟳ Update button in the top bar (stays after "Later")
+function showUpdate(force) {
+  $$('.upd-pill').forEach(x => x.classList.toggle('hidden', !UPD.v));
+  const bar = $('#updBar');
+  if (!UPD.v) { if (bar) bar.remove(); return; }
+  if (!force && Date.now() < UPD.snooze) return;
+  const el = bar || document.createElement('div');
+  el.id = 'updBar'; el.className = 'upd-bar'; el.setAttribute('role', 'status');
+  el.innerHTML = rv(html`<div class="ub-ic" aria-hidden="true">✨</div>
+    <div class="ub-t"><b>${updText()}</b><span>${L('ចុច Update — ប្រហែល 3 វិនាទី • មិនចាំបាច់ Login ម្តងទៀត', 'Tap Update — about 3 seconds • you stay logged in')}</span></div>
+    <div class="ub-a"><button type="button" class="btn sm ub-go" data-act="doUpdate">⬆️ Update</button><button type="button" class="btn sm ghost" data-act="updLater">${L('ពេលក្រោយ', 'Later')}</button></div>`);
+  if (!bar) document.body.appendChild(el);
+}
+ACTIONS.updLater = () => { UPD.snooze = Date.now() + 30 * 60000; const b = $('#updBar'); if (b) { b.classList.add('out'); setTimeout(() => b.remove(), 250); } };
+ACTIONS.doUpdate = async (b) => {
+  if (UPD.busy) return;
+  if (modalStack.length) return toast(L('សូមបញ្ចប់ ឬបិទទម្រង់ដែលកំពុងបើកសិន រួចចុច Update', 'Finish or close the open form first, then tap Update'), 'warn');
+  UPD.busy = true;
+  $$('[data-act="doUpdate"]').forEach(x => { x.disabled = true; x.textContent = '⏳ ' + L('កំពុង Update…', 'Updating…'); });
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await Promise.race([reg.update().catch(() => {}), new Promise(r => setTimeout(r, 6000))]);
+        const w = reg.installing || reg.waiting;
+        if (w) await new Promise(res => {
+          const tm = setTimeout(res, 8000), done = () => { clearTimeout(tm); res(); };
+          navigator.serviceWorker.addEventListener('controllerchange', done, { once: true });
+          w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') done(); });
+          try { w.postMessage({ type: 'skipWaiting' }); } catch (e) {}
+        });
+      }
+    }
+    // keep only the files of the new version, so the reload cannot show the old app again
+    if (window.caches && UPD.v) {
+      const keep = 'go7-v4-' + UPD.v, ks = await caches.keys();
+      const hasNew = ks.indexOf(keep) >= 0;
+      await Promise.all(ks.filter(k => k.indexOf('go7-v4-') === 0 && (!hasNew || k !== keep)).map(k => caches.delete(k)));
+    }
+  } catch (e) {}
+  location.reload();
+};
+ACTIONS.checkUpdate = async (b) => {
+  busy(b, true);
+  let r = '';
+  try { r = await checkUpdate(true); } finally { busy(b, false); }
+  if (r === 'same') toast(L('អ្នកមាន Version ចុងក្រោយហើយ ✓ (v' + APP_VERSION + ')', 'You have the latest version ✓ (v' + APP_VERSION + ')'), 'ok');
+  else if (r === 'offline' || r === 'error') toast(L('មិនអាចពិនិត្យបានទេ — សូមពិនិត្យអ៊ីនធឺណិត', 'Could not check — please check the internet'), 'bad');
+};
+function startUpdateChecks() {
+  setTimeout(() => checkUpdate(false), 8000);
+  clearInterval(UPD.timer); UPD.timer = setInterval(() => checkUpdate(false), 10 * 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
+  // a new service worker took over (new files are ready): offer the reload at once
+  if ('serviceWorker' in navigator) {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !UPD.busy) { UPD.last = 0; checkUpdate(false); } });
+  }
+}
+
 // ---- boot ----
 (function boot() {
   fixIosTop();
@@ -4549,6 +4763,7 @@ window.addEventListener('orientationchange', () => setTimeout(fixIosTop, 300));
   }
   render();
   if (S.token && !(S.profile && S.profile.mustChange)) startPolling();
+  startUpdateChecks();
 })();
 
 })();
