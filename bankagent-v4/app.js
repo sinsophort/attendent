@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.5.0';
+const APP_VERSION = '4.6.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -3013,7 +3013,9 @@ function viewSettings(el) {
     ${tgOk ? html`<p class="small muted" style="margin-top:0">${L('ភ្ជាប់ Telegram របស់អ្នក ដើម្បីចុច Approve / Reject ក្នុង Group បាន។ អ្នកដែលមិនបានភ្ជាប់ ឬ Role មិនមានសិទ្ធិ នឹងមិនអាចចុចប៊ូតុងក្នុង Group បានទេ។', 'Link your Telegram to approve or reject in the group. People who are not linked, or whose role is not allowed, cannot use the group buttons.')}</p>`
       : html`<div class="banner warn" style="margin-top:0">${L('Role របស់អ្នក (' + p.role + ') មិនមានសិទ្ធិ Approve ក្នុង Telegram ទេ — ប៊ូតុងក្នុង Group នឹងមិនដំណើរការសម្រាប់អ្នកឡើយ។', 'Your role (' + p.role + ') cannot approve in Telegram — the group buttons will not work for you.')}</div>`}
     ${tgRoles.length ? html`<div class="small" style="margin-bottom:12px"><span class="muted">🔐 ${L('Role ដែល Approve ក្នុង Group បាន:', 'Roles that can approve in the group:')}</span> ${tgRoles.map(r => html`<span class="chip chip-static ${r === p.role ? 'on' : ''}">${r}</span> `)}</div>` : ''}
-    <div id="tgBox" class="actions">${p.telegramLinked ? html`<button class="btn bad-ghost" data-act="tgUnlink" data-u="">${t('unlink')}</button>` : html`<button class="btn" data-act="tgLink">🔗 ${t('link')} Telegram</button>`}</div></div></div>`);
+    ${p.telegramLinked && p.telegramName ? html`<div class="tg-who">✈️ <span class="muted">Linked to</span> <b>${p.telegramName}</b></div>` : ''}
+    <div id="tgBox">${p.telegramLinked ? html`<div class="actions"><button class="btn bad-ghost" data-act="tgUnlink" data-u="">${t('unlink')}</button></div>` : TGL ? tgLinkBox() : html`<div class="actions"><button class="btn" data-act="tgLink">🔗 ${t('link')} Telegram</button></div>`}</div></div></div>`);
+  if (d.features && d.features.tgHealth) sections.push(tgHealthCard());
   if (can('saveExchangeRate')) sections.push(html`<div class="card"><div class="card-h"><h3>💱 ${t('rate')}</h3></div><div class="card-b">
     <div class="field"><label for="setRate">1 USD = ? VND</label><input class="input mono" id="setRate" type="number" inputmode="numeric" min="1000" max="100000" value="${d.settings.exchangeRate}"></div>
     <button class="btn" data-act="saveRate">💾 ${t('save')}</button></div></div>`);
@@ -3032,6 +3034,8 @@ function viewSettings(el) {
       <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>` : ''}`);
   if (admin) loadUsers();
   fillStorage();
+  if (d.features && d.features.tgHealth) fillTgHealth(false);
+  if (TGL) tgTick();
 }
 
 // ---- v4.5: Files on this phone (photos + a copy of the data) ----
@@ -3242,16 +3246,141 @@ function securityBox() {
     ${sec.weakPwd && can('changeOwnPwd') ? html`<button class="btn sm warn" data-act="changePwd">🔑 ${t('changePwd')}</button>` : can('myLogs') ? html`<button class="btn sm ghost" data-go="#/mylogs">📜 ${t('myLogs')}</button>` : ''}</div>`;
 }
 
+// ---- v4.6: link Telegram — tap Open Telegram, tap Start, come back: the app sees the link by itself ----
+let TGL = null;   // { code, until, deepLink, bot, started, iv, poll, busy, helped }
 ACTIONS.tgLink = async (b) => {
   busy(b, true);
   try {
     const r = await api('telegramLinkCode', {});
+    stopTgWatch();
+    TGL = { code: r.code, until: Date.now() + (r.expiresIn || 600) * 1000, deepLink: r.deepLink || '', bot: r.botUsername || '', started: Date.now() };
     const box = $('#tgBox');
-    mount(box, html`<div class="col" style="width:100%"><div class="banner info">${L('ផ្ញើពាក្យខាងក្រោមទៅ Bot (មានសុពលភាព 10 នាទី)៖', 'Send this to the bot (valid for 10 minutes):')}<div class="mono b" style="font-size:20px;margin-top:6px">/start ${r.code}</div></div>
-      <div class="actions">${r.deepLink ? html`<a class="btn" href="${r.deepLink}" target="_blank" rel="noopener noreferrer">✈️ ${L('បើក Telegram', 'Open Telegram')}${r.botUsername ? ' @' + r.botUsername : ''}</a>` : ''}<button class="btn ghost" data-act="tgCheck">✓ ${L('ខ្ញុំបានផ្ញើរួច', 'I have sent it')}</button></div></div>`);
+    if (box) mount(box, tgLinkBox());
+    TGL.iv = setInterval(tgTick, 1000);
+    TGL.poll = setInterval(() => tgPollLink(false), 4000);
+    tgTick();
   } catch (e) { toast(e.message, 'bad'); busy(b, false); }
 };
-ACTIONS.tgCheck = async () => { await loadData(true); toast(S.profile.telegramLinked ? L('បានភ្ជាប់ Telegram ✅', 'Telegram linked ✅') : L('មិនទាន់ឃើញការភ្ជាប់ សូមព្យាយាមម្តងទៀត', 'Not linked yet, please try again'), S.profile.telegramLinked ? 'ok' : 'warn'); };
+function tgLinkBox() {
+  if (!TGL) return '';
+  const left = Math.max(0, Math.round((TGL.until - Date.now()) / 1000));
+  if (!left) return html`<div class="tgl"><div class="banner warn">⌛ This code has expired.</div><div class="actions"><button class="btn" data-act="tgLink">🔗 Get a new code</button></div></div>`;
+  return html`<div class="tgl">
+    <ol class="tgl-steps"><li>Tap <b>Open Telegram</b>.</li><li>In Telegram tap <b>Start</b> — or send the code below to the bot.</li><li>Come back here. It links by itself.</li></ol>
+    <div class="tgl-code"><div><div class="xs muted">Code • <span id="tglLeft">${fmtLeft(left)}</span></div><div class="mono tgl-num">${TGL.code}</div></div><button class="btn sm ghost" data-act="tgCopy">📋 Copy</button></div>
+    <div class="actions">${TGL.deepLink ? html`<a class="btn" href="${TGL.deepLink}" target="_blank" rel="noopener noreferrer">✈️ Open Telegram${TGL.bot ? ' @' + TGL.bot : ''}</a>` : ''}<button class="btn ghost" data-act="tgCheck">↻ Check now</button></div>
+    <div class="tgl-state small" id="tglState"><span class="spin"></span> Waiting for Telegram…</div>
+    <div id="tglHelp">${TGL.helped ? tgLinkHelp() : ''}</div></div>`;
+}
+function fmtLeft(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left'; }
+function tgLinkHelp() {
+  const admin = S.data && S.data.features && S.data.features.tgHealth;
+  return html`<div class="banner warn">🤔 No answer from the bot yet? ${admin ? html`Look at <b>Telegram check</b> below and tap <b>Repair</b>, then send the code again.` : html`Ask an Admin to open <b>Settings → Telegram check → Repair</b>, then send the code again.`}</div>`;
+}
+function stopTgWatch() { if (TGL) { clearInterval(TGL.iv); clearInterval(TGL.poll); } }
+function tgTick() {
+  if (!TGL) return;
+  if (!$('#tgBox')) { stopTgWatch(); TGL = null; return; }      // left the Settings page
+  const left = Math.max(0, Math.round((TGL.until - Date.now()) / 1000));
+  if (!left) { stopTgWatch(); const box = $('#tgBox'); mount(box, tgLinkBox()); TGL = null; return; }
+  const el = $('#tglLeft'); if (el) el.textContent = fmtLeft(left);
+  if (!TGL.helped && Date.now() - TGL.started > 75000) { TGL.helped = true; const h = $('#tglHelp'); if (h) mount(h, tgLinkHelp()); }
+}
+async function tgPollLink(manual) {
+  if (!TGL || TGL.busy) return;
+  if (!manual && document.visibilityState === 'hidden') return;
+  TGL.busy = true;
+  try {
+    let linked = false, name = '';
+    if (S.data && S.data.features && S.data.features.tgLinkStatus) {
+      const r = await api('telegramLinkStatus', {}, { bg: !manual });
+      linked = !!r.linked; name = r.name || '';
+    } else {   // server older than v4.6
+      await loadData(true); linked = !!(S.profile && S.profile.telegramLinked);
+    }
+    if (linked) { stopTgWatch(); TGL = null; toast('Telegram linked ✅' + (name ? ' • ' + name : ''), 'ok'); loadData(true); return; }
+    if (manual) toast('Not linked yet. Tap Start in Telegram (or send the code), then come back.', 'warn');
+  } catch (e) { if (manual) toast(e.message, 'bad'); }
+  finally { if (TGL) TGL.busy = false; }
+}
+ACTIONS.tgCheck = () => tgPollLink(true);
+ACTIONS.tgCopy = async () => {
+  if (!TGL) return;
+  try { await navigator.clipboard.writeText(TGL.code); toast('Code copied — paste it in the bot chat', 'ok'); }
+  catch (e) { toast('Code: ' + TGL.code, 'info'); }
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && TGL) tgPollLink(false); });
+
+// ---- v4.6: Telegram check (Admin) — is the bot receiving messages? Repair if not ----
+const TG_PROBLEMS = {
+  NO_TOKEN: 'The bot token is missing (Script Property TELEGRAM_BOT_TOKEN).',
+  API: 'Telegram did not answer the server.',
+  NO_WEBHOOK: 'The bot is not connected to this server.',
+  WRONG_KEY: 'The bot is not connected to this server (old key).',
+  OLD_URL: 'The bot is connected to an old server address.',
+  ERRORS: 'Telegram could not deliver messages to the server in the last hour.',
+  BACKLOG: 'Messages are stuck and waiting.',
+  WEBHOOK_STILL_SET: 'Reliable mode is not running (the old connection is still on).',
+  NO_TRIGGER: 'Reliable mode is not running (no 1-minute check).',
+  POLL_ERROR: 'Fetching messages from Telegram failed.',
+  POLL_LATE: 'The 1-minute check has not run for over 5 minutes.'
+};
+function tgHealthCard() {
+  return html`<div class="card" id="tgHealthCard"><div class="card-h"><h3>🩺 Telegram check</h3><span id="tghBadge">${S.ui.tgHealth ? tgHealthBadge(S.ui.tgHealth) : ''}</span></div><div class="card-b">
+    <div id="tghBody">${S.ui.tgHealth ? tgHealthBody(S.ui.tgHealth) : html`<div class="small muted"><span class="spin"></span> Checking the bot…</div>`}</div>
+    <div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="tgHealth">↻ Check again</button><button class="btn" data-act="tgRepair">🛠️ Repair</button></div></div></div>`;
+}
+function tgHealthBadge(h) { return h.ok ? html`<span class="badge st-InUse">✓ Working</span>` : html`<span class="badge st-Rejected">Needs repair</span>`; }
+function agoText(ms) { if (!ms) return ''; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
+function tgHealthBody(h) {
+  const rows = [
+    ['Mode', h.mode === 'poll' ? '🛡️ Reliable — the server checks Telegram every minute' : '⚡ Instant — Telegram sends each message to the server'],
+    ['Bot', h.bot ? '@' + h.bot : '-'],
+    ['Waiting messages', String(h.pending || 0)],
+    h.mode === 'poll' ? ['Last check', h.lastPollAt ? agoText(h.lastPollAt) : 'not yet'] : null,
+    h.lastError ? ['Last error', h.lastError + (h.lastErrorAt ? ' • ' + agoText(h.lastErrorAt) : '')] : null,
+    ['Groups set', String(h.groups || 0)],
+    h.repairedAt ? ['Last repair', agoText(h.repairedAt)] : null
+  ].filter(Boolean);
+  const probs = (h.problems || []).map(p => (TG_PROBLEMS[p] || p) + (p === 'BACKLOG' ? ' (' + h.pending + ')' : p === 'POLL_ERROR' && h.pollError ? ' ' + h.pollError : ''));
+  const failedAgain = h.mode === 'webhook' && h.repairedAt && (h.problems || []).indexOf('ERRORS') >= 0;
+  return html`<div class="tgh-kv">${rows.map(r => html`<div class="k">${r[0]}</div><div class="v">${r[1]}</div>`)}</div>
+    ${probs.length ? html`<div class="banner warn" style="margin-top:10px"><b>Problem:</b> ${probs.map((p, i) => html`${i ? html`<br>` : ''}• ${p}`)}<br>Tap <b>Repair</b>: it connects the bot to this server again and clears stuck messages (people may need to send the code or tap the button again).${failedAgain ? html`<br><b>Still failing after a repair?</b> Choose <b>Reliable</b> in Repair.` : ''}</div>` : html`<div class="small muted" style="margin-top:8px">✓ The bot receives messages. Checked ${agoText(h.checkedAt)}.</div>`}`;
+}
+async function fillTgHealth(force) {
+  const h0 = S.ui.tgHealth;
+  if (!force && h0 && Date.now() - h0.checkedAt < 60000) return;
+  try {
+    const r = await api('telegramHealth', {}, { bg: true });
+    S.ui.tgHealth = r.health;
+  } catch (e) {
+    S.ui.tgHealth = { ok: false, problems: ['API'], lastError: e.message, checkedAt: Date.now(), mode: '', pending: 0 };
+  }
+  const b = $('#tghBody'), g = $('#tghBadge');
+  if (b) mount(b, tgHealthBody(S.ui.tgHealth));
+  if (g) mount(g, tgHealthBadge(S.ui.tgHealth));
+}
+ACTIONS.tgHealth = async (b) => { busy(b, true); try { await fillTgHealth(true); } finally { busy(b, false); } };
+ACTIONS.tgRepair = () => {
+  const h = S.ui.tgHealth || {};
+  let mode = h.mode === 'poll' ? 'poll' : 'webhook';
+  openModal({ title: '🛠️ Repair the Telegram bot', render(m) {
+    mount(m.body, html`<p class="small muted" style="margin-top:0">This connects the bot to this server again and clears messages that are stuck. Nothing in the sheet changes.</p>
+      ${choiceList('tgMode', [
+        { v: 'webhook', t: '⚡ Instant (recommended)', s: 'Telegram sends each message straight to the server. Group buttons answer at once.' },
+        { v: 'poll', t: '🛡️ Reliable', s: 'The server fetches new messages every minute. Use it if Instant keeps failing. Linking is still instant; group buttons can take up to 1 minute.' }
+      ], mode)}${actionPwdField()}`);
+    bindChoices(m.body, 'tgMode', v => { mode = v; });
+    submitFoot(m, '🛠️ Repair', '', async () => {
+      const r = await api('telegramRepair', { mode: mode, apiUrl: S.api, actionPassword: pwdOf(m) });
+      S.ui.tgHealth = r.health;
+      doneMsg(m, r);
+      const b = $('#tghBody'), g = $('#tghBadge');
+      if (b) mount(b, tgHealthBody(r.health));
+      if (g) mount(g, tgHealthBadge(r.health));
+    });
+  } });
+};
 ACTIONS.tgUnlink = async (b) => {
   const u = b.dataset.u || '';
   try { const r = await api('telegramUnlink', { username: u }); toast(msg(r.message), 'ok'); if (u) loadUsers(); else await loadData(true); } catch (e) { toast(e.message, 'bad'); }
@@ -3880,18 +4009,33 @@ function safeTopEnv() {
   p.remove();
   return v;
 }
+// v4.6: status bar height of each iPhone (portrait screen width x height in points → height).
+// Used only when iOS lays the page under the status bar but reports 0 for the safe area.
+const IOS_STATUS_BAR = {
+  '320x568': 20, '375x667': 20, '414x736': 20,            // Home button iPhones (SE, 6–8, 8 Plus)
+  '375x812': 50, '414x896': 48,                            // X / XS / 11 Pro / 12–13 mini • XR / 11 / XS Max / 11 Pro Max
+  '390x844': 47, '428x926': 47,                            // 12–14, 16e • 12–13 Pro Max, 14 Plus
+  '393x852': 59, '430x932': 59,                            // 14 Pro – 16 • 14 Pro Max – 16 Plus (Dynamic Island)
+  '402x874': 62, '440x956': 62, '420x912': 68              // 16 Pro / 17 / 17 Pro • 16–17 Pro Max • Air
+};
 function fixIosTop() {
   const root = document.documentElement;
-  if (!isIosDevice() || !isStandalone()) { root.classList.remove('ios-under'); root.style.removeProperty('--safe-t'); return; }
-  const portrait = window.innerHeight >= window.innerWidth;
-  const screenH = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
-  const under = window.innerHeight >= screenH - 2;          // the page starts at the very top of the screen
-  if (!under || !portrait) { root.classList.remove('ios-under'); root.style.removeProperty('--safe-t'); return; }
+  const off = () => { root.classList.remove('ios-under'); root.style.removeProperty('--safe-t'); };
+  if (!isIosDevice() || !isStandalone()) return off();
+  const iw = window.innerWidth, ih = window.innerHeight;
+  const sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
+  if (!iw || !ih || !sw || ih < iw) return off();           // landscape: iPhone hides the status bar
+  // Is the page drawn from the very top of the screen (under the status bar)? Compare shapes, not
+  // sizes: with Safari "Page Zoom" (e.g. 75 %) the page reports bigger sizes than the screen, and
+  // v4.5 mistook that for "under the status bar" and pushed the top bar down too far.
+  const under = ih / iw >= (sh - 2) / sw;
+  if (!under) return off();                                 // iOS already starts the page below the status bar
   const env = safeTopEnv();
-  const notch = Math.max(screen.height, screen.width) >= 812;  // Face ID iPhones (notch / Dynamic Island)
-  const need = Math.max(env, notch ? 50 : 20) + 8;              // + room for the frosted edge under the status bar
+  if (env > 0) return off();                                // iOS reports the safe area → plain CSS handles it
+  const zoom = iw / sw;                                     // page pixels per screen point (1 normally)
+  const bar = IOS_STATUS_BAR[sw + 'x' + sh] || (sh >= 812 ? 59 : 20);
   root.classList.add('ios-under');
-  root.style.setProperty('--safe-t', need + 'px');
+  root.style.setProperty('--safe-t', Math.round((bar + 4) * zoom) + 'px');   // just below the clock and battery
 }
 window.addEventListener('resize', () => { clearTimeout(fixIosTop.t); fixIosTop.t = setTimeout(fixIosTop, 120); });
 window.addEventListener('orientationchange', () => setTimeout(fixIosTop, 300));
