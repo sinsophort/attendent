@@ -4,7 +4,7 @@
  *   the user's own notifications with the saved session and shows them
  * - Shows notifications and opens the right screen on click
  */
-const V = '4.4.0';
+const V = '4.5.0';
 const VERSION = 'go7-v4-' + V;
 const ICON = './icons/icon-192.png';
 const SHELL = ['./', './index.html', './app.css?v=' + V, './app.js?v=' + V, './config.js?v=' + V, './manifest.json',
@@ -79,7 +79,6 @@ self.addEventListener('push', (e) => {
     const silentOk = /Chrome|Edg\//.test(ua) && !/iPhone|iPad|Firefox/.test(ua);
     if (silentOk && wins.some((c) => c.visibilityState === 'visible' && c.focused)) return; // user is looking at the app
     const auth = await kvGet('auth');
-    const en = auth && auth.lang === 'en';
     let shown = 0;
     if (auth && auth.api && auth.token) {
       try {
@@ -98,7 +97,7 @@ self.addEventListener('push', (e) => {
     }
     if (!shown) {
       await self.registration.showNotification('GO/7 Bank', {
-        body: en ? 'New update — tap to open' : 'មានដំណឹងថ្មី — ចុចដើម្បីមើល', tag: 'go7-update', icon: ICON, badge: ICON, data: { link: '#/notifications' }
+        body: 'New update — tap to open', tag: 'go7-update', icon: ICON, badge: ICON, data: { link: '#/notifications' }
       });
     }
   })());
