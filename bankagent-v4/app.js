@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.8.0';
+const APP_VERSION = '4.9.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -116,6 +116,56 @@ function usd(n) { const r = (S.data && S.data.settings.exchangeRate) || 25400; r
 function initials(s) { return String(s || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?'; }
 const BANK_COLORS = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#dc2626', '#4f46e5', '#0d9488', '#ca8a04'];
 function bankColor(type) { let h = 0; String(type || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return BANK_COLORS[h % BANK_COLORS.length]; }
+
+// ---- v4.9: bank icons — each bank type shows its Vietnamese bank (brand color + logo) ----
+// k = VietQR code (logo: cdn.vietqr.io/img/<k>.png), n = name, c = brand color, a = other names people type
+const VN_BANKS = [
+  ['VCB', 'Vietcombank', '#0b7a3e', 'VIETCOMBANK VCBANK'], ['ICB', 'VietinBank', '#0e4b8f', 'VTB CTG VIETINBANK VIETIN'],
+  ['BIDV', 'BIDV', '#006b68', ''], ['VBA', 'Agribank', '#a6192e', 'AGRIBANK AGR AGB'],
+  ['MB', 'MB Bank', '#1c3f94', 'MBB MBBANK MILITARYBANK'], ['TCB', 'Techcombank', '#e2231a', 'TECHCOMBANK TECHCOM'],
+  ['ACB', 'ACB', '#1e4b9b', 'ASIACOMMERCIALBANK'], ['VPB', 'VPBank', '#00994f', 'VPBANK'],
+  ['TPB', 'TPBank', '#5d2a8e', 'TPBANK TIENPHONG'], ['STB', 'Sacombank', '#0d6ab3', 'SACOMBANK SACOM'],
+  ['HDB', 'HDBank', '#e4251b', 'HDBANK'], ['VIB', 'VIB', '#f58220', ''],
+  ['SHB', 'SHB', '#f37021', 'SAIGONHANOIBANK'], ['EIB', 'Eximbank', '#0050a5', 'EXIMBANK EXIM'],
+  ['MSB', 'MSB', '#e8442e', 'MARITIMEBANK MARITIME'], ['SEAB', 'SeABank', '#d71920', 'SEABANK'],
+  ['OCB', 'OCB', '#00a651', 'ORIENTBANK'], ['LPB', 'LPBank', '#f47920', 'LPBANK LIENVIET LIENVIETPOSTBANK LVB LVPB'],
+  ['NAB', 'Nam A Bank', '#0072bc', 'NAMABANK NAMA'], ['BAB', 'Bac A Bank', '#cc1f2f', 'BACABANK BACA'],
+  ['ABB', 'ABBANK', '#00a0e3', 'ABBANK ANBINH'], ['VCCB', 'BVBank (Ban Viet)', '#e1251b', 'BVBANK BANVIET VIETCAPITAL'],
+  ['SCB', 'SCB', '#1d3f8f', 'SAIGONCOMMERCIALBANK'], ['NCB', 'NCB', '#1f3c88', 'QUOCDAN'],
+  ['PGB', 'PGBank', '#0a4ea2', 'PGBANK'], ['KLB', 'KienlongBank', '#0b5aa6', 'KIENLONG KIENLONGBANK'],
+  ['BVB', 'BaoViet Bank', '#005aab', 'BAOVIET BAOVIETBANK'], ['VIETBANK', 'Vietbank', '#1b3f94', 'VBB'],
+  ['SGICB', 'Saigonbank', '#0054a6', 'SAIGONBANK SGB'], ['PVCB', 'PVcomBank', '#e30613', 'PVCOMBANK PVCOM'],
+  ['Oceanbank', 'OceanBank', '#0072bc', 'OCEANBANK OJB'], ['GPB', 'GPBank', '#f39200', 'GPBANK'],
+  ['VAB', 'VietABank', '#0d4c92', 'VIETABANK VIETA'], ['COOPBANK', 'Co-opBank', '#00843d', 'COOP'],
+  ['CAKE', 'Cake by VPBank', '#ff4b7d', ''], ['Ubank', 'Ubank by VPBank', '#1a1a5e', 'UBANK'],
+  ['TIMO', 'Timo', '#6b3fa0', ''], ['VTLMONEY', 'Viettel Money', '#ee0033', 'VIETTELMONEY VIETTEL'],
+  ['KBank', 'KBank', '#138f2d', 'KBANK KASIKORN'], ['SHBVN', 'Shinhan Bank', '#0046ff', 'SHINHAN'],
+  ['WVN', 'Woori Bank', '#0067ac', 'WOORI'], ['HSBC', 'HSBC', '#db0011', ''],
+  ['SCVN', 'Standard Chartered', '#0473ea', 'STANDARDCHARTERED'], ['UOB', 'UOB', '#005eb8', ''],
+  ['PBVN', 'Public Bank', '#e4002b', 'PUBLICBANK'], ['CIMB', 'CIMB', '#ec1c24', ''],
+  ['IVB', 'Indovina Bank', '#e30613', 'INDOVINA'], ['HLBVN', 'Hong Leong Bank', '#003a70', 'HONGLEONG'],
+  ['VRB', 'VRB', '#0060a9', ''], ['MOMO', 'MoMo', '#a50064', 'MOMOWALLET', false], ['ZALOPAY', 'ZaloPay', '#0068ff', 'ZALO', false]
+].map(x => ({ k: x[0], n: x[1], c: x[2], a: (x[0].toUpperCase() + ' ' + x[3]).split(' ').filter(Boolean), logo: x[4] !== false }));
+const VN_BANK_BY_KEY = {}; VN_BANKS.forEach(b => { VN_BANK_BY_KEY[b.k.toUpperCase()] = b; });
+const BANK_LOGO = { ok: {}, bad: {} };   // per session: which logo files loaded / failed
+function bankNorm(type) { return String(type || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function autoBank(type) { const n = bankNorm(type); return n ? VN_BANKS.find(b => b.a.indexOf(n) >= 0) || null : null; }
+// pick: '' = automatic, 'NONE' = color only, or a VN_BANKS key (Settings → Bank icons)
+function bankIconInfo(type, pick) {
+  const T = String(type || '').trim().toUpperCase();
+  const map = (S.data && S.data.settings && S.data.settings.bankIcons) || {};
+  const p = pick === undefined ? (map[T] || '') : pick;
+  if (p === 'NONE') return null;
+  return (p && VN_BANK_BY_KEY[String(p).toUpperCase()]) || autoBank(T);
+}
+function bankLogoUrl(b) { return b && b.logo ? 'https://cdn.vietqr.io/img/' + b.k + '.png' : ''; }
+function bankIcon(type, cls, style, pick) {
+  const b = bankIconInfo(type, pick), url = bankLogoUrl(b);
+  const useImg = url && !BANK_LOGO.bad[url];
+  return html`<span class="bk-ic ${cls || ''} ${useImg && BANK_LOGO.ok[url] ? 'lg-ok' : ''}" style="background:${b ? b.c : bankColor(type)};${style || ''}" title="${b ? b.n : String(type || '')}">${String(type || '?').slice(0, 4)}${useImg ? html`<img class="bk-logo" src="${url}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false">` : ''}</span>`;
+}
+document.addEventListener('load', (e) => { const el = e.target; if (el && el.classList && el.classList.contains('bk-logo')) { BANK_LOGO.ok[el.getAttribute('src')] = 1; if (el.parentNode) el.parentNode.classList.add('lg-ok'); } }, true);
+document.addEventListener('error', (e) => { const el = e.target; if (el && el.classList && el.classList.contains('bk-logo')) { BANK_LOGO.bad[el.getAttribute('src')] = 1; if (el.parentNode) el.parentNode.classList.add('lg-bad'); } }, true);
 // Phnom Penh date/hour (device clock corrected by the server time when it is off)
 let PNH_FMT = null;
 function pnhNow() {
@@ -500,7 +550,7 @@ function submitFoot(m, label, kind, onSubmit, opts) {
 
 // Bank summary pill used inside modals
 function bankPill(b) {
-  return html`<div class="bank-pill"><div class="item-logo" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(b.bankType)}">${String(b.bankType).slice(0, 4)}</div>
+  return html`<div class="bank-pill">${bankIcon(b.bankType, 'logo')}
     <div class="grow"><div class="b">${b.bankName}</div><div class="small muted mono">${b.bankNumber} • ${b.recordId}</div></div>${stBadge(b.status)}</div>`;
 }
 
@@ -1519,7 +1569,7 @@ function resetZoom() {
 // ---------------------------------------------------------------------------
 const ACTIONS = {}; // data-act handlers: ACTIONS[name](el, event)
 function isCounterRole() { return /counter/i.test((S.profile || {}).role || ''); }
-function bankLogo(b) { return html`<div class="logo" style="background:${bankColor(b.bankType)}">${String(b.bankType || '?').slice(0, 4)}</div>`; }
+function bankLogo(b) { return bankIcon(b.bankType, 'logo'); }
 function emptyBox(ic, text) { return html`<div class="empty"><div class="ic">${ic}</div><div>${text || t('noData')}</div></div>`; }
 function daysNum(b) { return b.totalDaysNum ? b.totalDaysNum + L(' ថ្ងៃ', ' d') : ''; }
 function fmtDate(s) { return !s || s === '-' ? '-' : s; }
@@ -1795,12 +1845,12 @@ function viewDashboard(el) {
       <div class="ops">${ops.map(o => html`<button class="op ${o.tone}" data-act="opFilter" data-op="${o.key}"><span class="ic">${o.ic}</span><div><div class="t">${L(o.km, o.en)}</div><div class="xs muted">${o.key.replace(/_/g, ' ')}</div></div><span class="c">${o.n}</span></button>`)}</div>` : ''}
     ${dashBottom()}`);
 }
-// v4.7: banks saved without the phone / IMEI photo (v4.8: or the IMEI number)
+// v4.7: banks saved without the phone / IMEI photo (v4.8: or the IMEI number, v4.9: or the model / color)
 function missingStrip() {
   const list = missingBanks();
   if (!list.some(b => b.can && b.can.addPhotos)) return '';   // only for people who can add the photos
   return html`<button type="button" class="miss-strip" data-act="showMissing"><span class="ic">⚠️</span><span class="grow"><b>${list.length} ${list.length > 1 ? L('ធនាគារ', 'banks') : L('ធនាគារ', 'bank')} ${L('ខ្វះព័ត៌មាន', 'with missing info')}</b>
-    <span class="small">${L('មិនទាន់មានរូប ឬលេខ IMEI — ចុចដើម្បីបំពេញ', 'Photos or IMEI number not added yet — tap to complete')}</span></span><span class="go">→</span></button>`;
+    <span class="small">${L('មិនទាន់មានរូប ឬព័ត៌មានទូរស័ព្ទ — ចុចដើម្បីបំពេញ', 'Photos or phone details not added yet — tap to complete')}</span></span><span class="go">→</span></button>`;
 }
 ACTIONS.showMissing = () => { S.ui.bankFilter = 'missing'; S.ui.bankQuery = ''; go('#/banks'); };
 function dashBottom() {
@@ -1862,7 +1912,7 @@ function viewBanks(el) {
     mount(box, html`<div class="hide-d list">${shown.map(bankItem)}</div>
       <div class="hide-m tbl-wrap"><table class="tbl tbl-banks"><thead><tr><th>${L('ធនាគារ', 'Bank')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('status')}</th><th>${L('ថ្ងៃ Start / Stop', 'Start / Stop')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}</tr></thead>
       <tbody>${shown.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" tabindex="0" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
-        <td><div class="cell-bank"><span class="badge" style="background:${bankColor(b.bankType)};color:#fff">${b.bankType}</span><div class="cb-t"><div class="b ellipsis">${b.bankName}</div><div class="mono xs muted">${b.bankNumber}</div></div></div></td>
+        <td><div class="cell-bank">${bankIcon(b.bankType, 'bk-mini')}<div class="cb-t"><div class="b ellipsis">${b.bankName}</div><div class="mono xs muted">${b.bankType} • ${b.bankNumber}</div></div></div></td>
         ${agentVisible() ? html`<td class="nowrap">${hv(b.agent)}</td>` : ''}
         <td><div class="ellipsis" style="max-width:160px">${hv(b.staffInUse)}</div>${b.billType ? html`<div style="margin-top:3px">${billBadge(b.billType)}</div>` : ''}</td>
         <td><div class="cell-st">${b.statusVisible ? stBadge(b.status) : html`<span class="lock">${t('hiddenCol')}</span>`}${b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : ''}${missingBadge(b)}</div>${b.counterStatus && b.counterStatus !== '-' ? html`<div class="xs muted nowrap" style="margin-top:4px">🏢 ${stLabel(b.counterStatus)}</div>` : ''}</td>
@@ -1910,7 +1960,7 @@ function fullReportSheets() {
       [L('ធនាគារសរុប', 'Total banks'), banks.length], [L('កំពុងប្រើ (In Use)', 'In use'), banks.filter(b => b.status === 'In Use').length],
       [L('រង់ចាំ', 'Waiting'), banks.filter(b => ['Pending', 'Approved', 'Pending Start'].indexOf(b.status) >= 0).length], [L('បានឈប់ (Stopped)', 'Stopped'), banks.filter(b => b.status === 'Stopped').length],
       [L('បានបដិសេធ', 'Rejected'), all.filter(b => b.isRejected).length]];
-    if (missingBanks().length) pre.push([L('ខ្វះព័ត៌មាន (រូប / IMEI)', 'Missing info (photos / IMEI)'), missingBanks().length]);
+    if (missingBanks().length) pre.push([L('ខ្វះព័ត៌មាន (រូប / ទូរស័ព្ទ)', 'Missing info (photos / phone)'), missingBanks().length]);
     if (debt !== null) pre.push([L('Short Float សរុប', 'Short float total'), debt, 'vnd']);
     if (paid !== null) pre.push([L('Agent បានសងសរុប', 'Paid by agents'), paid, 'vnd']);
     if (debt !== null && paid !== null) pre.push([L('នៅជំពាក់', 'Still owed'), Math.max(0, debt - paid), 'vnd']);
@@ -2104,7 +2154,7 @@ function apCard(a) {
   return html`<div class="ap" data-ap="${a.id}" ${pick >= 0 ? raw('data-pick="' + pick + '"') : ''} style="border-left:4px solid ${AP_COLOR[a.type] || 'var(--border)'}">
     <div class="row between wrap"><span class="typ" style="color:${AP_COLOR[a.type]}">${L((AP_TYPE[a.type] || [a.type])[0], (AP_TYPE[a.type] || [a.type, a.type])[1])}</span>
       <span class="row">${a.legacy ? html`<span class="badge st-Pending">${t('legacy')}</span>` : ''}${pend ? stBadge('Pending') : html`<span class="badge ${a.decision === 'Approved' ? 'st-InUse' : 'st-Stopped'}">${a.decision || a.status}</span>`}</span></div>
-    <div class="row">${bk.type ? html`<div class="logo" style="width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(bk.type)}">${String(bk.type).slice(0, 4)}</div>` : ''}
+    <div class="row">${bk.type ? bankIcon(bk.type, 'logo') : ''}
       <div class="grow"><div class="b">${bk.name || a.recordId}</div><div class="small muted"><span class="mono">${bk.number || ''}</span> • ${bk.type || ''} • <a href="#/bank/${encodeURIComponent(a.recordId)}">${a.recordId}</a></div></div></div>
     <div class="small" style="display:grid;gap:3px">
       ${bk.phoneModel ? html`<div>📱 ${bk.phoneModel} (${bk.phoneColor}) • ${bk.phoneId} • <span class="mono">${bk.imei}</span></div>` : ''}
@@ -2332,7 +2382,7 @@ function drawRoster(box, r, updating) {
     if (!rows.length) { mount(box, html`${sum}${emptyBox('🔍', L('រកមិនឃើញ', 'No match'))}`); return; }
     if (rosterView() === 'cards') {
       mount(box, html`${sum}<div class="rs-cards">${rows.map(x => { const p = splitDays(x.monthDays); const c = rosterCount(x.days); return html`<button type="button" class="rs-card" data-act="rosterBank" data-rec="${x.recordId}" style="${x.color ? '--rc:' + x.color : ''}">
-        <div class="rs-ch"><div class="logo" style="background:${bankColor(x.bankType)}">${String(x.bankType).slice(0, 4)}</div>
+        <div class="rs-ch">${bankIcon(x.bankType, 'logo')}
           <div class="grow"><div class="b ellipsis">${x.bankType} • <span class="mono">${x.bankNumber}</span></div><div class="xs muted ellipsis">${x.bankName}${agentVisible() && x.agent ? ' • ' + x.agent : ''}${x.staff ? ' • 👤 ' + x.staff : ''}</div></div>
           <div class="rs-num"><b>${p.main}</b><span>${L('ខែនេះ', 'this month')}</span></div></div>
         <div class="rs-strip" style="grid-template-columns:repeat(${x.days.length},minmax(0,1fr))">${x.days.map((v, i) => html`<i class="${v || 'none'} ${isCur && i + 1 === now.d ? 'today' : ''}" title="${i + 1}${v ? ' • ' + v : ''}"></i>`)}</div>
@@ -2370,7 +2420,7 @@ ACTIONS.rosterBank = (el) => {
   const DL = { B: 'Big Bill', S: 'Small Bill', X: L('ថ្ងៃ Stop', 'Stop day'), XS: L('ថ្ងៃ Stop (Small)', 'Stop day (small)') };
   openModal({ title: '📅 ' + x.bankType + ' • ' + x.bankNumber, size: 'lg', render(m) {
     mount(m.body, html`<div class="rs-pop">
-      <div class="bank-pill"><div class="item-logo" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;background:${bankColor(x.bankType)}">${String(x.bankType).slice(0, 4)}</div>
+      <div class="bank-pill">${bankIcon(x.bankType, 'logo', 'width:44px;height:44px')}
         <div class="grow"><div class="b">${x.bankName}</div><div class="small muted mono">${x.bankNumber} • ${x.recordId}</div></div>${b && b.statusVisible ? stBadge(b.status) : ''}${b && b.billType ? billBadge(b.billType) : ''}</div>
       ${b ? html`<div class="flow-wrap">${bankFlow(b)}</div>` : ''}
       <div class="rs-stats">
@@ -3047,6 +3097,7 @@ function viewSettings(el) {
   if (d.settings.agents && d.settings.agents.length) sections.push(html`<div class="card"><div class="card-h"><h3>🕵️ ${t('agents')}</h3></div><div class="card-b">
     <div class="row wrap" style="margin-bottom:12px">${d.settings.agents.map(a => html`<span class="chip" style="cursor:default">${a}</span>`)}</div>
     ${p.isPrimaryAdmin ? html`<div class="row"><input class="input" id="newAgent" placeholder="Agent A"><button class="btn" data-act="addAgent">➕</button></div>` : html`<div class="xs muted">${L('មានតែ ADMIN ទេដែលបង្កើត Agent ថ្មីបាន', 'Only ADMIN can create new agents')}</div>`}</div></div>`);
+  if (d.features && d.features.bankIcons && can('roleSettings')) sections.push(bankIconsCard());
   sections.push(storageCard());
   const admin = can('roleSettings');
   mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${d.version && verLt(d.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${d.version}">⚠️ ${d.version}</span>` : ''}</p></div></div>
@@ -3062,6 +3113,54 @@ function viewSettings(el) {
   if (d.features && d.features.tgHealth) fillTgHealth(false);
   if (TGL) tgTick();
 }
+
+// ---- v4.9: Bank icons — which Vietnamese bank each bank type shows ----
+const VN_BANKS_SORTED = VN_BANKS.slice().sort((a, b) => a.n.localeCompare(b.n));
+function bankIconsCard() {
+  const d = S.data;
+  if (!S.ui.biDraft) S.ui.biDraft = Object.assign({}, d.settings.bankIcons || {});
+  const types = Array.from(new Set(usedBankTypes().concat(Object.keys(S.ui.biDraft)))).sort();
+  return html`<div class="card" id="biCard"><div class="card-h"><h3>🏦 ${L('Icon ធនាគារ', 'Bank icons')}</h3></div><div class="card-b">
+    <p class="small muted" style="margin-top:0">${L('ប្រភេទធនាគារនីមួយៗបង្ហាញ Logo ធនាគារវៀតណាម។ ជ្រើសធនាគារត្រឹមត្រូវសម្រាប់ប្រភេទដែល App មិនស្គាល់ (ឧ. MTB)។ គ្រប់គ្នាឃើញដូចគ្នា។', 'Each bank type shows the logo of its Vietnamese bank. Pick the right bank for a type the app does not know (e.g. MTB). Everyone sees the same icons.')}</p>
+    ${types.length ? html`<div class="bi-list">${types.map(biRow)}</div>` : html`<div class="small muted">${L('មិនទាន់មានធនាគារ', 'No banks yet')}</div>`}
+    <div class="bi-add" style="margin-top:12px"><input class="input upper" id="biNew" placeholder="${L('ប្រភេទថ្មី ឧ. MTB', 'Another type, e.g. MTB')}" maxlength="20"><button class="btn ghost" data-act="biAdd">➕</button></div>
+    <div class="actions" style="margin-top:12px"><button class="btn" data-act="saveBankIcons">💾 ${t('save')}</button></div></div></div>`;
+}
+function biRow(tp) {
+  const cur = S.ui.biDraft[tp] || '', auto = autoBank(tp);
+  return html`<div class="bi-row"><span class="bi-ic" data-bi-ic="${tp}">${bankIcon(tp, 'logo', '', cur)}</span><div class="grow"><div class="b mono">${tp}</div>
+    <select class="input bi-sel" data-bt="${tp}" aria-label="${tp}">
+      <option value="" ${!cur ? raw('selected') : ''}>${L('ស្វ័យប្រវត្តិ', 'Auto')} — ${auto ? auto.n : L('មិនស្គាល់', 'not recognised')}</option>
+      <option value="NONE" ${cur === 'NONE' ? raw('selected') : ''}>${L('គ្មាន Logo (ពណ៌ប៉ុណ្ណោះ)', 'No logo (color only)')}</option>
+      ${VN_BANKS_SORTED.map(b => html`<option value="${b.k.toUpperCase()}" ${cur === b.k.toUpperCase() ? raw('selected') : ''}>${b.n} (${b.k.toUpperCase()})</option>`)}
+    </select></div></div>`;
+}
+document.addEventListener('change', (e) => {
+  const s = e.target; if (!s || !s.classList || !s.classList.contains('bi-sel') || !S.ui.biDraft) return;
+  const tp = s.dataset.bt;
+  if (s.value) S.ui.biDraft[tp] = s.value; else delete S.ui.biDraft[tp];
+  const ic = $('[data-bi-ic="' + tp + '"]'); if (ic) mount(ic, bankIcon(tp, 'logo', '', s.value));
+});
+ACTIONS.biAdd = () => {
+  const tp = val('biNew').toUpperCase().replace(/[^A-Z0-9 _.-]/g, '').trim().slice(0, 20);
+  if (!tp || !S.ui.biDraft) return;
+  if (!(tp in S.ui.biDraft) && usedBankTypes().indexOf(tp) < 0) S.ui.biDraft[tp] = (autoBank(tp) && autoBank(tp).k.toUpperCase()) || 'NONE';
+  const card = $('#biCard'); if (card) card.outerHTML = rv(bankIconsCard());
+  const sel = $('.bi-sel[data-bt="' + tp + '"]'); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); }
+};
+ACTIONS.saveBankIcons = () => {
+  const draft = Object.assign({}, S.ui.biDraft || {});
+  const before = (S.data.settings && S.data.settings.bankIcons) || {};
+  const keys = Array.from(new Set(Object.keys(draft).concat(Object.keys(before))));
+  const ch = keys.filter(k => (draft[k] || '') !== (before[k] || ''));
+  if (!ch.length) return toast(L('មិនមានការកែទេ', 'Nothing has changed'), 'warn');
+  confirmPwd('🏦 ' + L('Icon ធនាគារ', 'Bank icons'), async (pwd) => {
+    const r = await api('saveSettings', { bankIcons: draft, actionPassword: pwd });
+    S.ui.biDraft = null;
+    if (r && r.settings && r.settings.bankIcons) S.data.settings.bankIcons = r.settings.bankIcons;
+    return r;
+  }, { label: '💾 ' + t('save'), kind: 'ok', summary: html`<div class="cf-sum">${ch.map(k => html`<div class="row" style="gap:8px;margin:4px 0">${bankIcon(k, 'bk-mini', '', draft[k] || '')}<b class="mono">${k}</b> → ${draft[k] === 'NONE' ? L('គ្មាន Logo', 'No logo') : draft[k] ? (VN_BANK_BY_KEY[draft[k]] || { n: draft[k] }).n : L('ស្វ័យប្រវត្តិ', 'Auto')}</div>`)}</div>` });
+};
 
 // ---- v4.5: Files on this phone (photos + a copy of the data) ----
 function fmtBytes(b) { b = Number(b || 0); if (b < 1024) return b + ' B'; if (b < 1048576) return (b / 1024).toFixed(0) + ' KB'; if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB'; return (b / 1073741824).toFixed(2) + ' GB'; }
@@ -3535,24 +3634,69 @@ function imeiWatch(root, imeiId, modelId, colorId, barId) {
     if (hit.stockStatus === 'In Use') { bar.className = 'banner bad'; bar.textContent = L(`IMEI នេះកំពុងប្រើនៅ [${hit.phoneId}] ជាមួយ ${hit.bankNumber}`, `This IMEI is in use on [${hit.phoneId}] with ${hit.bankNumber}`); return; }
     bar.className = 'banner info';
     bar.textContent = L(`IMEI នេះមានក្នុងស្តុក [${hit.phoneId}] (${stLabel(hit.stockStatus)}) — Model/Color ត្រូវបានបំពេញ`, `This IMEI is in stock as [${hit.phoneId}] (${hit.stockStatus}) — model/color filled in`);
-    const mo = $('#' + modelId, root), co = $('#' + colorId, root);
-    if (mo && !mo.value) mo.value = hit.model; if (co && !co.value) co.value = hit.color;
+    const fill = (el, v) => {
+      if (!el || knownInfo(el.value) || !knownInfo(v)) return;
+      el.value = v; el.readOnly = false;
+      const nb = $('[data-na="' + el.id + '"]', root); if (nb) nb.classList.remove('on');
+    };
+    fill($('#' + modelId, root), hit.model); fill($('#' + colorId, root), hit.color);
   });
 }
 
 // ---- v4.7: Admin & Manager may save a bank now and add the phone / IMEI photo later (v4.8: and the IMEI number) ----
-const PHOTO_NAME = { phonePhoto: 'Phone photo', imeiPhoto: 'IMEI photo', imei: 'IMEI number' };
-const INFO_ICON = { phonePhoto: '📱', imeiPhoto: '🏷️', imei: '🔢' };
+const PHOTO_NAME = { phonePhoto: 'Phone photo', imeiPhoto: 'IMEI photo', imei: 'IMEI number', model: 'Phone model', color: 'Phone color' };
+const INFO_ICON = { phonePhoto: '📷', imeiPhoto: '🖼️', imei: '🔢', model: '📱', color: '🎨' };
 function knownImei(v) { const s = String(v == null ? '' : v).trim(); return s && s !== '-' ? s : ''; }
-function photoKeys(keys) { return (keys || []).filter(k => k !== 'imei'); }
+// v4.9: "N/A" model / color = not known yet
+function isNa(v) { return /^(N\s*\/\s*A|NA|-|—)$/i.test(String(v == null ? '' : v).trim()); }
+function knownInfo(v) { const s = String(v == null ? '' : v).trim(); return s && !isNa(s) ? s : ''; }
+function photoKeys(keys) { return (keys || []).filter(k => k === 'phonePhoto' || k === 'imeiPhoto'); }
+function textKeys(keys) { return (keys || []).filter(k => k === 'model' || k === 'color' || k === 'imei'); }
 // what is missing, in words / on the button
 function gapWords(keys) {
-  const p = photoKeys(keys).length, i = (keys || []).indexOf('imei') >= 0;
-  return p && i ? L('រូប និងលេខ IMEI', 'the photos and the IMEI number') : i ? L('លេខ IMEI', 'the IMEI number') : L('រូប', 'the photos');
+  const k = keys || [], parts = [];
+  if (photoKeys(k).length) parts.push(L('រូប', 'the photos'));
+  if (k.indexOf('imei') >= 0) parts.push(L('លេខ IMEI', 'the IMEI number'));
+  if (k.indexOf('model') >= 0) parts.push(L('Model', 'the phone model'));
+  if (k.indexOf('color') >= 0) parts.push(L('ពណ៌', 'the phone color'));
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + L(' និង ', ' and ') + parts[parts.length - 1] : parts.join('');
 }
 function infoBtn(keys) {
-  const p = photoKeys(keys).length, i = (keys || []).indexOf('imei') >= 0;
-  return p && i ? '📝 ' + L('បំពេញព័ត៌មាន', 'Complete info') : i ? '🔢 ' + L('បន្ថែម IMEI', 'Add IMEI') : '📷 ' + L('បន្ថែមរូប', 'Add photos');
+  const p = photoKeys(keys).length, tk = textKeys(keys);
+  return !tk.length ? '📷 ' + L('បន្ថែមរូប', 'Add photos') : (!p && tk.join() === 'imei') ? '🔢 ' + L('បន្ថែម IMEI', 'Add IMEI') : '📝 ' + L('បំពេញព័ត៌មាន', 'Complete info');
+}
+function canSkipModel() { return !!(S.data && S.data.features && S.data.features.addBankNoModel); }   // v4.9 server
+// model / color fields with an "N/A" button (Admin & Manager) + lists of the models / colors already used
+function phoneDatalists() {
+  const d = S.data || {}, all = (d.phones || []).map(p => [p.model, p.color]).concat((d.banks || []).map(b => [b.phoneModel, b.phoneColor]));
+  const uniq = (i, extra) => Array.from(new Set(all.map(x => knownInfo(x[i]).toUpperCase()).filter(Boolean).concat(extra || []))).sort();
+  return html`<datalist id="modelsDl">${uniq(0).map(x => html`<option value="${x}"></option>`)}</datalist><datalist id="colorsDl">${uniq(1, ['BLACK', 'WHITE', 'BLUE', 'GOLD', 'SILVER', 'GREEN', 'RED', 'PURPLE', 'GRAY', 'PINK']).map(x => html`<option value="${x}"></option>`)}</datalist>`;
+}
+function naInp(id, label, list) {
+  if (!canSkipModel()) return inp(id, label, { req: true, upper: true, list });
+  return html`<div class="field"><label for="${id}" class="req">${label}</label>
+    <div class="na-row"><input class="input upper" id="${id}" type="text" value="" list="${list}" autocomplete="off"><button type="button" class="chip na-btn" data-na="${id}" title="${L('មិនទាន់ដឹង — បំពេញពេលក្រោយ', 'Not known yet — fill in later')}">N/A</button></div>
+    <div class="hint">${L('មិនទាន់ដឹង? ចុច N/A ហើយបំពេញពេលក្រោយ', 'Not known yet? Tap N/A and fill it in later')}</div></div>`;
+}
+function bindNa(root, onChange) {
+  $$('[data-na]', root).forEach(btn => btn.addEventListener('click', () => {
+    const i = $('#' + btn.dataset.na, root); if (!i || btn.disabled) return;
+    const on = !isNa(i.value);
+    i.value = on ? 'N/A' : ''; i.readOnly = on; btn.classList.toggle('on', on);
+    if (!on) i.focus();
+    if (onChange) onChange();
+  }));
+}
+// a stock phone brings its model / color (locked); one without them can be typed or set to N/A
+function setNaField(root, id, value) {
+  const i = $('#' + id, root), btn = $('[data-na="' + id + '"]', root); if (!i) return;
+  i.value = value || ''; i.readOnly = !!value;
+  if (btn) { btn.disabled = !!value; btn.classList.remove('on'); }
+}
+function needRealInfo(root, ids) {
+  if (canSkipModel()) return;
+  const bad = ids.filter(x => isNa(val(x[0], root)));
+  if (bad.length) { const f = $('#' + bad[0][0], root); if (f) f.focus(); throw new Error(L('សូមបំពេញ៖ ', 'Please fill in: ') + bad.map(x => x[1]).join(', ')); }
 }
 function canSkipPhotos() { return !!(S.data && S.data.features && S.data.features.addBankNoPhoto); }
 function canSkipImei() { return !!(S.data && S.data.features && S.data.features.addBankNoImei); }   // v4.8 server
@@ -3583,17 +3727,19 @@ function bankPhotosModal(rec, keys) {
   const b = bankByRec(rec);
   const store = {};
   const ks = (keys && keys.length ? keys : ['phonePhoto', 'imeiPhoto']);
-  const pk = photoKeys(ks), wantImei = ks.indexOf('imei') >= 0;
-  const title = wantImei && pk.length ? '📝 ' + L('បំពេញព័ត៌មានដែលខ្វះ', 'Complete the missing info') : wantImei ? '🔢 ' + L('បន្ថែមលេខ IMEI', 'Add the IMEI number') : '📷 ' + L('បន្ថែមរូបដែលខ្វះ', 'Add the missing photos');
+  const pk = photoKeys(ks), tk = textKeys(ks), wantImei = ks.indexOf('imei') >= 0, wantText = tk.length > 0;
+  const imeiOnly = !pk.length && tk.join() === 'imei';
+  const title = !wantText ? '📷 ' + L('បន្ថែមរូបដែលខ្វះ', 'Add the missing photos') : imeiOnly ? '🔢 ' + L('បន្ថែមលេខ IMEI', 'Add the IMEI number') : '📝 ' + L('បំពេញព័ត៌មានដែលខ្វះ', 'Complete the missing info');
   openModal({ title, sticky: true, render(m) {
     mount(m.body, html`${b ? bankPill(b) : html`<div class="mono b" style="margin-bottom:10px">${rec}</div>`}
-      <div class="banner info">${wantImei
+      <div class="banner info">${wantText
         ? L('បំពេញអ្វីដែលអ្នកមាន (អាចម្តងមួយៗក៏បាន)។ ព័ត៌មានដែលមានរួចមិនត្រូវបានប្តូរទេ', 'Fill in what you have now (one at a time is fine). Info that is already saved is never replaced.')
         : L('ថតរូបដែលនៅខ្វះ (អាចថតម្តង ១ រូបក៏បាន)។ រូបដែលមានរួចមិនត្រូវបានប្តូរទេ', 'Take the missing photos (one at a time is fine). A photo that is already saved is never replaced.')}</div>
       ${b ? html`<div class="small muted" style="margin:-4px 0 12px">📱 ${b.phoneModel || '-'} (${b.phoneColor || '-'}) • ${b.phoneId || '-'} • IMEI <span class="mono">${b.imei === null ? '🔒' : (b.imei || '-')}</span></div>` : ''}
+      ${ks.indexOf('model') >= 0 || ks.indexOf('color') >= 0 ? html`<div class="grid2">${ks.indexOf('model') >= 0 ? inp('bpModel', '📱 ' + t('model'), { upper: true, list: 'modelsDl', ph: L('ឧ. GALAXY A15', 'e.g. GALAXY A15') }) : ''}${ks.indexOf('color') >= 0 ? inp('bpColor', '🎨 ' + t('color'), { upper: true, list: 'colorsDl', ph: L('ឧ. BLACK', 'e.g. BLACK') }) : ''}</div>${phoneDatalists()}` : ''}
       ${wantImei ? html`${inp('bpImei', '🔢 ' + t('imei'), { mono: true, ph: L('វាយលេខ IMEI ពីទូរស័ព្ទ', 'Type the IMEI from the phone'), hint: L('ចុច *#06# លើទូរស័ព្ទដើម្បីមើល IMEI', 'Dial *#06# on the phone to see its IMEI') })}<div id="bpImeiBar" class="hidden"></div>` : ''}
       ${pk.length ? html`<div class="photo-in" style="margin-bottom:14px">${pk.map(k => photoSlot(k, k === 'phonePhoto' ? 'photoPhone' : 'photoImei', false))}</div>` : ''}${actionPwdField()}`);
-    bindPhotoSlots(m.body, store);
+    bindPhotoSlots(m.body, store); upperOnInput(m.body);
     const ii = $('#bpImei', m.body), bar = $('#bpImeiBar', m.body);
     if (ii) ii.addEventListener('input', () => {
       ii.value = ii.value.replace(/[^0-9A-Za-z]/g, '');
@@ -3603,14 +3749,38 @@ function bankPhotosModal(rec, keys) {
       if (hit.stockStatus === 'In Use' || hit.stockStatus === 'Available') { bar.className = 'banner bad'; bar.textContent = L(`IMEI នេះមាននៅ [${hit.phoneId}] (${stLabel(hit.stockStatus)}) រួចហើយ`, `This IMEI is already ${hit.stockStatus} on [${hit.phoneId}]`) + (hit.bankNumber && hit.bankNumber !== '-' ? ' • ' + hit.bankNumber : ''); return; }
       bar.className = 'banner info'; bar.textContent = L(`IMEI នេះធ្លាប់ប្រើនៅ [${hit.phoneId}] — ប្រវត្តិនឹងត្រូវភ្ជាប់`, `This IMEI was used before on [${hit.phoneId}] — its history will be linked`);
     });
-    submitFoot(m, wantImei ? '💾 ' + L('រក្សាទុក', 'Save') : '📷 ' + L('រក្សាទុករូប', 'Save photos'), 'ok', async () => {
+    submitFoot(m, wantText ? '💾 ' + L('រក្សាទុក', 'Save') : '📷 ' + L('រក្សាទុករូប', 'Save photos'), 'ok', async () => {
       const imei = ii ? ii.value.trim() : '';
-      if (!pk.some(k => store[k]) && !imei) throw new Error(wantImei ? L('សូមថតរូប ឬវាយលេខ IMEI យ៉ាងហោចណាស់ ១', 'Please add at least one photo or the IMEI number') : L('សូមថតរូបយ៉ាងហោចណាស់ ១', 'Please add at least one photo'));
+      const model = knownInfo(val('bpModel', m.body)), color = knownInfo(val('bpColor', m.body));
+      if (!pk.some(k => store[k]) && !imei && !model && !color) throw new Error(imeiOnly || (wantImei && tk.length === 1) ? L('សូមថតរូប ឬវាយលេខ IMEI យ៉ាងហោចណាស់ ១', 'Please add at least one photo or the IMEI number') : wantText ? L('សូមបំពេញយ៉ាងហោចណាស់ ១ ចំណុច', 'Please fill in at least one missing item') : L('សូមថតរូបយ៉ាងហោចណាស់ ១', 'Please add at least one photo'));
       if (imei && imei.length < 4) throw new Error(L('IMEI ខ្លីពេក', 'The IMEI is too short'));
-      const r = await api('addBankPhotos', { recordId: rec, phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', phoneImei: imei, actionPassword: pwdOf(m) });
+      const r = await api('addBankPhotos', { recordId: rec, phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', phoneImei: imei, phoneModel: model, phoneColor: color, actionPassword: pwdOf(m) });
       await afterWrite(m, r);
     });
   } });
+}
+
+// v4.9: bank types already used (most used first) + a live icon preview
+function usedBankTypes() {
+  const n = {}; ((S.data && S.data.banks) || []).forEach(b => { const tp = String(b.bankType || '').trim().toUpperCase(); if (tp) n[tp] = (n[tp] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
+}
+function bankTypePicks() {
+  const used = usedBankTypes().slice(0, 10);
+  return html`<div class="bt-pick-row"><span id="abTypePrev" class="bt-prev">${bankTypePrev('')}</span>
+    ${used.length ? html`<div class="bt-picks">${used.map(tp => html`<button type="button" class="chip bt-pick" data-bt="${tp}">${bankIcon(tp, 'bk-chip')}<span>${tp}</span></button>`)}</div>` : ''}</div>`;
+}
+function bankTypePrev(tp) {
+  if (!tp) return html`<span class="xs muted">${L('ជ្រើស ឬវាយប្រភេទធនាគារ', 'Pick or type the bank type')}</span>`;
+  const b = bankIconInfo(tp);
+  return html`${bankIcon(tp, 'bk-mini')}<span class="small"><b>${tp}</b> ${b ? html`• ${b.n}` : html`<span class="muted">• ${L('គ្មាន Logo (Settings → Bank icons)', 'no logo yet (Settings → Bank icons)')}</span>`}</span>`;
+}
+function bindTypePicks(root) {
+  const i = $('#abType', root), prev = $('#abTypePrev', root); if (!i || !prev) return;
+  const upd = () => { mount(prev, bankTypePrev(i.value.trim().toUpperCase())); $$('.bt-pick', root).forEach(c => c.classList.toggle('on', c.dataset.bt === i.value.trim().toUpperCase())); };
+  i.addEventListener('input', upd);
+  $$('.bt-pick', root).forEach(c => c.addEventListener('click', () => { i.value = c.dataset.bt; upd(); const nm = $('#abName', root); if (nm && !nm.value) nm.focus(); }));
+  upd();
 }
 
 // ---- Add bank (2 steps) ----
@@ -3620,15 +3790,17 @@ ACTIONS.addBank = () => {
   openModal({ title: '➕ ' + t('addBank'), size: 'wide', sticky: true, render(m) {
     const spare = reusablePhones();
     mount(m.body, html`<div class="steps"><span class="on"></span><span id="ab2"></span></div>
-      <div id="abS1"><div class="grid3">${inp('abType', t('bankType'), { req: true, upper: true, ph: 'MTB, SEAB, VCB…', list: 'bankTypesDl' })}${inp('abName', t('bankName'), { req: true, upper: true })}${inp('abNum', t('bankNumber'), { req: true, mono: true, mode: 'numeric', ph: '0-9' })}</div>
-        <datalist id="bankTypesDl">${Array.from(new Set(S.data.banks.map(b => b.bankType))).sort().map(x => html`<option value="${x}"></option>`)}</datalist>
+      <div id="abS1">${inp('abType', t('bankType'), { req: true, upper: true, ph: 'MTB, SEAB, VCB…', list: 'bankTypesDl' })}
+        <datalist id="bankTypesDl">${usedBankTypes().map(x => html`<option value="${x}"></option>`)}${VN_BANKS.filter(b => usedBankTypes().indexOf(b.k.toUpperCase()) < 0).map(b => html`<option value="${b.k.toUpperCase()}">${b.n}</option>`)}</datalist>
+        ${bankTypePicks()}
+        <div class="grid2">${inp('abName', t('bankName'), { req: true, upper: true })}${inp('abNum', t('bankNumber'), { req: true, mono: true, mode: 'numeric', ph: '0-9' })}</div>
         <div id="abDup" class="hidden"></div>
         <div class="grid2">${inp('abStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...' })}${sel('abBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill (Default)'], ['Small Bill', '🪙 Small Bill']], 'Big Bill')}</div>${staffDatalist()}</div>
       <div id="abS2" class="hidden">
         ${sel('abSpare', '📱 ' + L('ជ្រើសទូរស័ព្ទ', 'Choose phone'), [['NEW', '➕ ' + t('newPhone')]].concat(spare.map(p => [p.phoneId, phoneOptLabel(p)])), 'NEW')}
         <div id="abOffBox">${sel('abOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
-        <div class="grid3">${inp('abModel', t('model'), { req: true, upper: true })}${inp('abColor', t('color'), { req: true, upper: true })}${inp('abImei', t('imei'), { req: !canSkipImei(), mono: true, hint: canSkipImei() ? L('ស្រេចចិត្ត — អាចបន្ថែមពេលក្រោយ', 'Optional — can be added later') : '' })}</div>
-        <div id="abImeiBar" class="hidden"></div>
+        <div class="grid3">${naInp('abModel', t('model'), 'modelsDl')}${naInp('abColor', t('color'), 'colorsDl')}${inp('abImei', t('imei'), { req: !canSkipImei(), mono: true, hint: canSkipImei() ? L('ស្រេចចិត្ត — អាចបន្ថែមពេលក្រោយ', 'Optional — can be added later') : '' })}</div>
+        <div id="abImeiBar" class="hidden"></div>${phoneDatalists()}
         <div class="lbl" style="margin-bottom:8px">📷 ${t('photos')} <span id="abPhNote" class="xs muted"></span></div>
         <div class="photo-in">${photoSlot('phonePhoto', 'photoPhone', !canSkipPhotos())}${photoSlot('imeiPhoto', 'photoImei', !canSkipPhotos())}</div>
         <div id="abPhWarn" class="hidden"></div>
@@ -3637,7 +3809,8 @@ ACTIONS.addBank = () => {
     // what the bank would still miss (a stock phone brings its own photos / IMEI, if it has them)
     const photoGap = () => {
       const sp = phoneById(val('abSpare', m.body));
-      return ['phonePhoto', 'imeiPhoto'].filter(k => !ph[k] && !(sp && (sp.missing || []).indexOf(k) < 0)).concat(val('abImei', m.body) || !canSkipImei() ? [] : ['imei']);
+      return ['phonePhoto', 'imeiPhoto'].filter(k => !ph[k] && !(sp && (sp.missing || []).indexOf(k) < 0)).concat(val('abImei', m.body) || !canSkipImei() ? [] : ['imei'],
+        canSkipModel() && isNa(val('abModel', m.body)) ? ['model'] : [], canSkipModel() && isNa(val('abColor', m.body)) ? ['color'] : []);
     };
     const updWarn = () => {
       const bar = $('#abPhWarn', m.body), gap = photoGap();
@@ -3650,6 +3823,7 @@ ACTIONS.addBank = () => {
     bindPhotoSlots(m.body, ph, updWarn); updWarn();
     imeiWatch(m.body, 'abImei', 'abModel', 'abColor', 'abImeiBar');
     $('#abImei', m.body).addEventListener('input', updWarn);
+    bindNa(m.body, updWarn); bindTypePicks(m.body);
     $('#abNum', m.body).addEventListener('input', () => {
       const v = val('abNum', m.body), bar = $('#abDup', m.body);
       const hit = v.length >= 4 && S.data.banks.find(b => b.bankNumber === v && !b.isRejected);
@@ -3659,9 +3833,9 @@ ACTIONS.addBank = () => {
     $('#abSpare', m.body).addEventListener('change', (e) => {
       const p = phoneById(e.target.value);
       $('#abOffBox', m.body).classList.toggle('hidden', !!p);
-      ['abModel', 'abColor'].forEach(id => { $('#' + id, m.body).readOnly = !!p; });
+      setNaField(m.body, 'abModel', p ? knownInfo(p.model) : ''); setNaField(m.body, 'abColor', p ? knownInfo(p.color) : '');   // v4.9: unknown → type it or N/A
       $('#abImei', m.body).readOnly = !!(p && knownImei(p.imei));   // v4.8: a stock phone without an IMEI can get one here
-      $('#abModel', m.body).value = p ? p.model : ''; $('#abColor', m.body).value = p ? p.color : ''; $('#abImei', m.body).value = p ? knownImei(p.imei) : '';
+      $('#abImei', m.body).value = p ? knownImei(p.imei) : '';
       const noPh = p ? photoKeys(p.missing) : [];
       $('#abPhNote', m.body).textContent = !p ? '' : noPh.length ? L('(ទូរស័ព្ទស្តុកនេះគ្មាន ' + missingNames(noPh) + ' — សូមថត)', '(this stock phone has no ' + missingNames(noPh) + ' — please take it)') : L('(ស្រេចចិត្ត — ប្រើរូបចាស់បើមិនថតថ្មី)', '(optional — the stock photos are reused)');
       updWarn();
@@ -3683,7 +3857,8 @@ ACTIONS.addBank = () => {
         const spareId = val('abSpare', m.body);
         const gap = st.photoGap();
         try {
-          if (spareId === 'NEW') requireFields(m.body, [['abModel', t('model')], ['abColor', t('color')]]);
+          requireFields(m.body, [['abModel', t('model')], ['abColor', t('color')]]);
+          needRealInfo(m.body, [['abModel', t('model')], ['abColor', t('color')]]);
           if (!canSkipImei()) requireFields(m.body, [['abImei', t('imei')]]);
           const pg = photoKeys(gap);
           if (pg.length && !canSkipPhotos()) throw new Error(L('សូមថតរូបឱ្យគ្រប់ (' + pg.length + ' រូបនៅខ្វះ)', 'Please add all photos (' + pg.length + ' missing)'));
@@ -3768,9 +3943,9 @@ ACTIONS.reuse = (el) => {
     <div class="field"><label class="lbl">📱 ${L('ទូរស័ព្ទសម្រាប់ជុំថ្មី', 'Phone for the new cycle')}</label>${choiceList('rsMode', [
       { v: 'SAME_PHONE', t: '♻️ ' + t('samePhone'), s: `${b.phoneModel || ''} (${b.phoneColor || ''}) • ${b.phoneId || ''}` },
       { v: 'SPARE_FROM_AGENT', t: '📦 ' + t('sparePhone'), s: spare.length + L(' គ្រឿងអាចប្រើ', ' available') },
-      { v: 'NEW_PURCHASE', t: '🛒 ' + L('ទិញទូរស័ព្ទថ្មី', 'New purchase'), s: canSkipImei() ? L('ត្រូវការ Model, Color (IMEI និងរូបអាចបន្ថែមពេលក្រោយ)', 'Needs model and color (IMEI and photos can be added later)') : canSkipPhotos() ? L('ត្រូវការ Model, Color, IMEI (រូបអាចបន្ថែមពេលក្រោយ)', 'Needs model, color, IMEI (photos can be added later)') : L('ត្រូវការ Model, Color, IMEI និងរូប 2', 'Needs model, color, IMEI and 2 photos') }], 'SAME_PHONE')}</div>
+      { v: 'NEW_PURCHASE', t: '🛒 ' + L('ទិញទូរស័ព្ទថ្មី', 'New purchase'), s: canSkipModel() ? L('Model, Color, IMEI និងរូប អាចបំពេញពេលក្រោយ (N/A)', 'Model, color, IMEI and photos can be added later (N/A)') : canSkipImei() ? L('ត្រូវការ Model, Color (IMEI និងរូបអាចបន្ថែមពេលក្រោយ)', 'Needs model and color (IMEI and photos can be added later)') : canSkipPhotos() ? L('ត្រូវការ Model, Color, IMEI (រូបអាចបន្ថែមពេលក្រោយ)', 'Needs model, color, IMEI (photos can be added later)') : L('ត្រូវការ Model, Color, IMEI និងរូប 2', 'Needs model, color, IMEI and 2 photos') }], 'SAME_PHONE')}</div>
     <div id="rsSpare" class="hidden">${sel('rsSpareId', '📦 ' + t('sparePhone'), [['', '--']].concat(spare.map(p => [p.phoneId, phoneOptLabel(p)])), '')}</div>
-    <div id="rsNew" class="hidden"><div class="grid3">${inp('rsModel', t('model'), { req: true, upper: true })}${inp('rsColor', t('color'), { req: true, upper: true })}${inp('rsImei', t('imei'), { req: !canSkipImei(), mono: true, hint: canSkipImei() ? L('ស្រេចចិត្ត — អាចបន្ថែមពេលក្រោយ', 'Optional — can be added later') : '' })}</div>
+    <div id="rsNew" class="hidden">${phoneDatalists()}<div class="grid3">${naInp('rsModel', t('model'), 'modelsDl')}${naInp('rsColor', t('color'), 'colorsDl')}${inp('rsImei', t('imei'), { req: !canSkipImei(), mono: true, hint: canSkipImei() ? L('ស្រេចចិត្ត — អាចបន្ថែមពេលក្រោយ', 'Optional — can be added later') : '' })}</div>
       <div id="rsImeiBar" class="hidden"></div><div class="photo-in" style="margin-bottom:14px">${photoSlot('phonePhoto', 'photoPhone', !canSkipPhotos())}${photoSlot('imeiPhoto', 'photoImei', !canSkipPhotos())}</div></div>
     <div class="grid2">${agentVisible() ? sel('rsAgent', '🕵️ ' + L('Agent ថ្មី (ស្នើ)', 'New agent (suggested)'), [['Pending (Reuse)', L('-- ជ្រើសពេល Approve --', '-- choose at approval --')]].concat(agents.map(a => [a, a])), 'Pending (Reuse)') : ''}
       ${sel('rsOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
@@ -3780,6 +3955,7 @@ ACTIONS.reuse = (el) => {
     if (mode === 'SPARE_FROM_AGENT' && !val('rsSpareId', m.body)) throw new Error(L('សូមជ្រើសទូរស័ព្ទពីស្តុក', 'Please choose a stock phone'));
     if (mode === 'NEW_PURCHASE' && !canSkipPhotos()) needPhotos(store, ['phonePhoto', 'imeiPhoto']);
     if (mode === 'NEW_PURCHASE') requireFields(m.body, [['rsModel', t('model')], ['rsColor', t('color')]].concat(canSkipImei() ? [] : [['rsImei', t('imei')]]));
+    if (mode === 'NEW_PURCHASE') needRealInfo(m.body, [['rsModel', t('model')], ['rsColor', t('color')]]);
     return api('reuse', {
       recordId: b.recordId, phoneSourceMode: mode, sparePhoneId: val('rsSpareId', m.body), phoneModel: val('rsModel', m.body), phoneColor: val('rsColor', m.body), phoneImei: val('rsImei', m.body),
       phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', targetNewAgent: agentVisible() ? val('rsAgent', m.body) : '', offsetPhoneId: val('rsOffset', m.body),
@@ -3788,6 +3964,7 @@ ACTIONS.reuse = (el) => {
   }, 'wide');
   const m = modalStack[modalStack.length - 1]; if (!m) return;
   imeiWatch(m.body, 'rsImei', 'rsModel', 'rsColor', 'rsImeiBar');
+  bindNa(m.body);
   bindChoices(m.body, 'rsMode', v => { m.body.dataset.mode = v; $('#rsSpare', m.body).classList.toggle('hidden', v !== 'SPARE_FROM_AGENT'); $('#rsNew', m.body).classList.toggle('hidden', v !== 'NEW_PURCHASE'); });
 };
 
@@ -3795,13 +3972,16 @@ ACTIONS.reuse = (el) => {
 function counterBody(mode, src) {
   const keys = mode === 'RETURN' ? [['phonePhoto', 'photoCounterPhone'], ['imeiPhoto', 'photoCounterImei'], ['receiverPhoto', 'photoReceiver'], ['signaturePhoto', 'photoSign']] : [['phonePhoto', 'photoCounterPhone'], ['imeiPhoto', 'photoCounterImei']];
   return html`<div class="banner ${mode === 'RETURN' ? 'warn' : 'info'}">${mode === 'RETURN' ? L('ប្រគល់ឱ្យ Agent — ត្រូវការរូប 4 (ទូរស័ព្ទ, IMEI, អ្នកទទួល, ក្រដាសហត្ថលេខា)', 'Return to agent — 4 photos needed (phone, IMEI, receiver, signed paper)') : L('Counter ទទួលពី Staff — ផ្ទៀងផ្ទាត់ទូរស័ព្ទ ហើយថតរូប 2', 'Counter receives from staff — verify the phone and take 2 photos')}</div>
-    <div class="grid3">${inp('cnModel', t('model'), { req: true, upper: true, value: src.model || '' })}${inp('cnColor', t('color'), { req: true, upper: true, value: src.color || '' })}${inp('cnImei', t('imei'), { req: true, mono: true, value: knownImei(src.imei), hint: knownImei(src.imei) ? '' : L('វាយ IMEI ពីទូរស័ព្ទ', 'Type the IMEI from the phone') })}</div>
+    <div class="grid3">${inp('cnModel', t('model'), { req: true, upper: true, value: knownInfo(src.model) })}${inp('cnColor', t('color'), { req: true, upper: true, value: knownInfo(src.color) })}${inp('cnImei', t('imei'), { req: true, mono: true, value: knownImei(src.imei), hint: knownImei(src.imei) ? '' : L('វាយ IMEI ពីទូរស័ព្ទ', 'Type the IMEI from the phone') })}</div>
     <div class="field"><label class="lbl">📱 ${t('condition')}</label>${choiceList('cnCond', [{ v: 'Good', t: '✅ ' + t('good') }, { v: 'Damaged', t: '🔴 ' + t('damaged') }], src.condition === 'Damaged' ? 'Damaged' : 'Good')}</div>
     <div id="cnDmgBox" class="${src.condition === 'Damaged' ? '' : 'hidden'}">${inp('cnDmg', '⚠️ ' + t('damageDetail'), { req: true })}</div>
     ${inp('cnNote', '📝 ' + t('note'), {})}
     <div class="lbl" style="margin-bottom:8px">📷 ${t('photos')} (${keys.length})</div><div class="photo-in" style="margin-bottom:14px">${keys.map(k => photoSlot(k[0], k[1], true))}</div>`;
 }
 function counterSubmit(mode, ids, m, store) {
+  requireFields(m.body, [['cnModel', t('model')], ['cnColor', t('color')], ['cnImei', t('imei')]]);
+  const na = [['cnModel', t('model')], ['cnColor', t('color')], ['cnImei', t('imei')]].filter(x => isNa(val(x[0], m.body)));
+  if (na.length) { const f = $('#' + na[0][0], m.body); if (f) f.focus(); throw new Error(L('សូមវាយពីទូរស័ព្ទពិត (មិនអាច N/A)៖ ', 'Please type it from the phone (N/A is not allowed here): ') + na.map(x => x[1]).join(', ')); }
   needPhotos(store, mode === 'RETURN' ? ['phonePhoto', 'imeiPhoto', 'receiverPhoto', 'signaturePhoto'] : ['phonePhoto', 'imeiPhoto']);
   return api('counter', Object.assign({
     actionMode: mode, phoneModel: val('cnModel', m.body), phoneColor: val('cnColor', m.body), phoneImei: val('cnImei', m.body), phoneCondition: m.body.dataset.cond || 'Good',
