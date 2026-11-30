@@ -111,7 +111,33 @@ function stLabel(s) { const v = STATUS_KM[s]; return v ? (LANG === 'en' ? v[1] :
 function stBadge(s) { if (s === null || s === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return html`<span class="badge st-${String(s).replace(/\s+/g, '')}">${stLabel(s)}</span>`; }
 function billBadge(b) { if (b === null) return html`<span class="lock">${t('hiddenCol')}</span>`; return b === 'Small Bill' ? html`<span class="badge bill-small">🪙 Small</span>` : html`<span class="badge bill-big">💎 Big</span>`; }
 function hv(v, fmt) { if (v === null || v === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return fmt ? fmt(v) : (v === '' ? '-' : v); }
-function vnd(n) { return Number(n || 0).toLocaleString('en-US') + ' ₫'; }
+// v4.11: VND amounts on this device — 'full' (1,500,000 ₫) or 'k' = cut the last 000 (1,500K ₫).
+// Only how amounts are shown and typed changes. The server, the sheet, Excel and Telegram always keep full VND.
+function vndMode() { return LS.get('vndMode', 'full') === 'k' ? 'k' : 'full'; }
+function vndFull(n) { return Math.round(Number(n || 0)).toLocaleString('en-US') + ' ₫'; }
+function vndKNum(n) { return (Number(n || 0) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+function vnd(n) { const v = Number(n || 0); return vndMode() === 'k' && v ? vndKNum(v) + 'K ₫' : vndFull(v); }
+// a money box: the typed text in its unit → full VND ('k': 1,500 = 1,500,000 • 1.5 = 1,500)
+function moneyParse(s, u) {
+  s = String(s === null || s === undefined ? '' : s);
+  if (u === 'k') { const n = parseFloat(s.replace(/[^0-9.]/g, '')); return isFinite(n) && n > 0 ? Math.round(n * 1000) : 0; }
+  return Number(s.replace(/[^0-9]/g, '')) || 0;
+}
+// full VND → the text for a money box in its unit
+function moneyTxt(v, u) { const n = Math.round(Number(v || 0)); return u === 'k' ? vndKNum(n) : n.toLocaleString('en-US'); }
+// keep what is being typed tidy: commas for thousands; 'k' also allows up to 3 decimals
+function moneyTidy(s, u) {
+  s = String(s || '');
+  if (u === 'k') {
+    const t = s.replace(/[^0-9.]/g, ''), i = t.indexOf('.');
+    let a = (i < 0 ? t : t.slice(0, i)).replace(/^0+(?=\d)/, '');
+    const b = i < 0 ? null : t.slice(i + 1).replace(/\./g, '').slice(0, 3);
+    if (b !== null && !a) a = '0';
+    return (a ? Number(a).toLocaleString('en-US') : '') + (b !== null ? '.' + b : '');
+  }
+  const d = s.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+  return d ? Number(d).toLocaleString('en-US') : '';
+}
 // v4.11: the rate may be typed in thousands — 25 / 25.4 = 25,000 / 25,400; "25.400" (dots as thousands) = 25,400
 function rateNorm(v) {
   let s = String(v === null || v === undefined ? '' : v).replace(/[\s,]/g, '');
@@ -3172,15 +3198,31 @@ function viewSettings(el, arg) {
 function setAccount() {
   const p = S.profile || {};
   const nm = p.staffName && p.staffName !== '-' ? p.staffName : p.username;
-  return html`${setHead('👤', L('គណនីខ្ញុំ', 'My account'), L('Profile, Password, ពណ៌ App និងដំណឹងលើឧបករណ៍នេះ', 'Your profile, password, theme and alerts on this device'))}
+  return html`${setHead('👤', L('គណនីខ្ញុំ', 'My account'), L('Profile, Password, ពណ៌ App, លុយដុង និងដំណឹងលើឧបករណ៍នេះ', 'Your profile, password, theme, VND amounts and alerts on this device'))}
     <div class="card set-profile"><div class="sp-top"><div class="avatar sp-av">${initials(p.username)}</div><div class="grow" style="min-width:0"><div class="sp-name ellipsis">${nm}</div>
       <div class="sp-meta"><span class="mono">${p.username}</span>${p.staffId && p.staffId !== '-' ? html` • ID <span class="mono">${p.staffId}</span>` : ''}</div></div><span class="badge sp-role">${p.role}</span></div>
       <div class="card-b"><div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
         <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button>
         <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div>
       ${securityBox()}</div></div>
+    ${vndCard()}
     ${pushCard(false)}`;
 }
+// v4.11: VND amounts — full or cut the last 000 (this device only; saved amounts are always full)
+function vndCard() {
+  const m = vndMode();
+  const opts = [
+    { v: 'full', t: L('ពេញ', 'Full'), ex: '1,500,000 ₫', s: L('វាយ 1500000', 'Type 1500000') },
+    { v: 'k', t: L('កាត់ 000', 'Cut 000'), ex: '1,500K ₫', s: L('វាយ 1500 = 1,500,000 ₫ • 1.5 = 1,500 ₫', 'Type 1500 = 1,500,000 ₫ • 1.5 = 1,500 ₫') }];
+  return html`<div class="card" id="vndCard"><div class="card-h"><h3>💵 ${L('លុយដុង (VND)', 'VND amounts')}</h3><span class="badge mono">${vnd(1500000)}</span></div><div class="card-b">
+    <p class="small muted" style="margin-top:0">${L('របៀបបង្ហាញ និងវាយលុយដុងលើឧបករណ៍នេះ។ ប្រអប់វាយលុយនីមួយៗក៏មានប៊ូតុង ពេញ / កាត់ 000 ដែរ។ App តែងរក្សាទុកលេខពេញ — អ្នកផ្សេង, Excel និង Telegram មិនប្រែប្រួលទេ។', 'How VND shows and how you type it on this device. Every money box also has a Full / Cut 000 switch. The app always saves the full number, so other people, Excel and Telegram are not affected.')}</p>
+    <div class="choice-list vnd-modes">${opts.map(o => html`<button type="button" class="choice ${o.v === m ? 'on' : ''}" data-act="setVndMode" data-v="${o.v}" aria-pressed="${o.v === m ? 'true' : 'false'}"><span class="dot"></span><div class="grow"><div class="b">${o.t} <span class="vm-ex mono">${o.ex}</span></div><div class="small muted">${o.s}</div></div></button>`)}</div></div></div>`;
+}
+ACTIONS.setVndMode = (el) => {
+  const v = el.dataset.v === 'k' ? 'k' : 'full'; if (v === vndMode()) return;
+  LS.set('vndMode', v); render({ soft: true });
+  toast(v === 'k' ? L('លុយដុង: កាត់ 000 (1,500K ₫)', 'VND: cut 000 (1,500K ₫)') : L('លុយដុង: ពេញ (1,500,000 ₫)', 'VND: full (1,500,000 ₫)'), 'ok');
+};
 
 // ✈️ Telegram
 function setTelegram() {
@@ -4160,35 +4202,36 @@ ACTIONS.startUse = (el) => bankModal(el.dataset.rec, '▶️ ' + t('startUse'), 
   '▶️ ' + L('ស្នើ Start Use', 'Request Start Use'), 'ok', (b, m) => api('requestStart', { recordId: b.recordId, actionPassword: pwdOf(m) }));
 
 ACTIONS.stopUse = (el) => {
-  bankModal(el.dataset.rec, '🛑 ' + t('stopUse'), (b) => html`<div class="grid2">${inp('suShort', '💸 ' + t('shortFloat'), { type: 'number', mode: 'numeric', value: b.shortFloat || 0, hint: L('0 បើគ្មានបំណុល', '0 if there is no debt') })}${inp('suRet', '📆 ' + t('dateReturn'), { type: 'date', max: todayYmd() })}</div>
+  bankModal(el.dataset.rec, '🛑 ' + t('stopUse'), (b) => html`<div class="grid2">${moneyIn('suShort', '💸 ' + t('shortFloat'), { value: b.shortFloat || 0, hint: L('0 បើគ្មានបំណុល', '0 if there is no debt') })}${inp('suRet', '📆 ' + t('dateReturn'), { type: 'date', max: todayYmd() })}</div>
     <div class="field"><label class="lbl">📱 ${t('condition')}</label>${choiceList('suCond', [{ v: 'Good', t: '✅ ' + t('good'), s: L('ទូរស័ព្ទចូលស្តុកដៃ Staff (Available)', 'Phone goes back to staff stock (Available)') }, { v: 'Damaged', t: '🔴 ' + t('damaged'), s: L('ទូរស័ព្ទចូលបញ្ជីខូច', 'Phone is marked damaged') }], 'Good')}</div>
     <div id="suDmgBox" class="hidden">${inp('suDmg', '⚠️ ' + t('damageDetail'), { req: true, ph: L('ឧ. អេក្រង់បែក', 'e.g. cracked screen') })}</div>
     ${txt('suRemark', '📝 ' + t('remark'), '')}`, '🛑 ' + t('stopUse'), 'bad', (b, m) => api('stopUse', {
-    recordId: b.recordId, shortFloat: Number(val('suShort', m.body) || 0), dateReturn: val('suRet', m.body), phoneCondition: m.body.dataset.cond || 'Good',
+    recordId: b.recordId, shortFloat: moneyVal('suShort', m.body), dateReturn: val('suRet', m.body), phoneCondition: m.body.dataset.cond || 'Good',
     damageDetail: val('suDmg', m.body), remark: val('suRemark', m.body), actionPassword: pwdOf(m)
   }));
   const m = modalStack[modalStack.length - 1]; if (!m) return;
   bindChoices(m.body, 'suCond', v => { m.body.dataset.cond = v; $('#suDmgBox', m.body).classList.toggle('hidden', v !== 'Damaged'); });
+  bindMoney(m.body);
 };
 
 ACTIONS.payback = (el) => {
   const b0 = bankByRec(el.dataset.rec); if (!b0) return;
   const remain = Math.max(0, (b0.shortFloat || 0) - (b0.pendingPayback || 0));
   bankModal(el.dataset.rec, '💰 ' + t('payback'), (b) => html`<div class="kv" style="margin-bottom:14px">${kvBox(t('shortFloat'), b.shortFloat, vnd)}${kvBox(t('amtPay'), b.amtPay, vnd)}${kvBox(L('រង់ចាំ Approve', 'Pending'), b.pendingPayback ? vnd(b.pendingPayback) : '-')}${kvBox(L('អាចសងបាន', 'Can pay'), vnd(remain))}</div>
-    ${inp('pbAmt', '💵 ' + L('ចំនួនទឹកប្រាក់ដែល Agent សងពិតប្រាកដ (VND)', 'Amount the agent actually paid (VND)'), { req: true, type: 'number', mode: 'numeric', value: '', ph: L('វាយចំនួនទឹកប្រាក់…', 'Type the amount…'), hint: L('អាចសងខ្លះ ឬទាំងអស់ — មិនលើស ', 'Part or all of it — at most ') + vnd(remain) })}
+    ${moneyIn('pbAmt', '💵 ' + L('ចំនួនទឹកប្រាក់ដែល Agent សងពិតប្រាកដ (VND)', 'Amount the agent actually paid (VND)'), { req: true, own: true, hint: L('អាចសងខ្លះ ឬទាំងអស់ — មិនលើស ', 'Part or all of it — at most ') + vnd(remain) })}
     <div class="row wrap pb-quick" style="gap:6px;margin:-6px 0 10px">${[0.25, 0.5].map(k => Math.round(remain * k)).filter(v => v > 0).map(v => html`<button type="button" class="chip" data-pb="${v}">${vnd(v)}</button>`)}${remain ? html`<button type="button" class="chip" data-pb="${remain}">${L('សងទាំងអស់ ', 'Pay all ')}${vnd(remain)}</button>` : ''}</div>
     <div id="pbUsd" class="hint" style="margin:-4px 0 12px"></div>${inp('pbRemark', '📝 ' + t('remark'), {})}`,
   '💰 ' + L('ដាក់សំណើ Payback', 'Submit payback'), 'gold', (b, m) => {
-    const amt = Math.round(Number(val('pbAmt', m.body) || 0));
+    const amt = moneyVal('pbAmt', m.body);
     if (amt <= 0) throw new Error(L('សូមបញ្ចូលចំនួនទឹកប្រាក់', 'Please enter an amount'));
     if (amt > remain) throw new Error(L('លើសបំណុលនៅសល់ ', 'More than the remaining debt ') + vnd(remain));
     return api('payback', { recordId: b.recordId, amount: amt, remark: val('pbRemark', m.body), actionPassword: pwdOf(m) });
   });
   const m = modalStack[modalStack.length - 1]; if (!m) return;
   const a = $('#pbAmt', m.body), u = $('#pbUsd', m.body);
-  const upd = () => { const v = Math.round(Number(a.value || 0)); u.className = 'hint' + (v > remain ? ' bad' : ''); u.textContent = a.value ? vnd(v) + ' ≈ ' + usd(v) + (v > remain ? ' — ' + L('លើសបំណុល!', 'more than the debt!') : remain - v > 0 ? ' • ' + L('នៅសល់ ', 'remaining ') + vnd(remain - v) : ' • ' + L('សងគ្រប់', 'fully paid')) : ''; };
-  a.addEventListener('input', upd); upd();
-  $$('[data-pb]', m.body).forEach(c => c.addEventListener('click', () => { a.value = c.dataset.pb; upd(); a.focus(); }));
+  const upd = () => { const v = moneyVal('pbAmt', m.body); u.className = 'hint' + (v > remain ? ' bad' : ''); u.textContent = a.value ? '= ' + vndFull(v) + ' ≈ ' + usd(v) + (v > remain ? ' — ' + L('លើសបំណុល!', 'more than the debt!') : remain - v > 0 ? ' • ' + L('នៅសល់ ', 'remaining ') + vnd(remain - v) : ' • ' + L('សងគ្រប់', 'fully paid')) : ''; };
+  bindMoney(m.body, upd); upd();
+  $$('[data-pb]', m.body).forEach(c => c.addEventListener('click', () => { a.value = moneyTxt(c.dataset.pb, moneyUnit(a)); upd(); a.focus(); }));
   setTimeout(() => a.focus(), 60);
 };
 
@@ -4355,24 +4398,47 @@ ACTIONS.offsetPhone = (el) => {
 // optional; usually the phone is already back with the agent.
 // ---------------------------------------------------------------------------
 function canOldBank() { const r = String((S.profile || {}).role || '').toLowerCase(); return !!(S.data && S.data.features && S.data.features.addOldBank) && (r === 'admin' || r === 'manager'); }
+// v4.11: every VND box has a switch — Full (type 1,500,000) or Cut 000 (type 1,500 = 1,500,000).
+// It starts on the choice in Settings → My account. The app always sends the full number.
+const MONEY_UNITS = [['full', ['ពេញ', 'Full']], ['k', ['កាត់ 000', 'Cut 000']]];
+function moneyCur(u) { return u === 'k' ? raw('<i>,000</i> ₫') : '₫'; }
 function moneyIn(id, label, o) {
-  const x = o || {};
-  return html`<div class="field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
-    <div class="money-in"><input class="input mono" id="${id}" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${x.value || ''}"><span class="cur">₫</span></div>
-    <div class="hint" data-money-of="${id}">${x.hint || ''}</div></div>`;
+  const x = o || {}, u = vndMode();
+  const v = x.value === undefined || x.value === null || x.value === '' ? '' : moneyTxt(x.value, u);
+  return html`<div class="field mi-field"><div class="mi-lab"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
+      <div class="seg mi-unit" role="group" aria-label="VND">${MONEY_UNITS.map(([k, lb]) => html`<button type="button" class="${k === u ? 'on' : ''}" data-mu="${k}" aria-pressed="${k === u ? 'true' : 'false'}">${L(lb[0], lb[1])}</button>`)}</div></div>
+    <div class="money-in" data-unit="${u}"><input class="input mono" id="${id}" type="text" inputmode="${u === 'k' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="0" value="${v}"><span class="cur">${moneyCur(u)}</span></div>
+    <div class="hint" data-money-of="${id}" ${x.own ? raw('data-own="1"') : ''}>${x.hint || ''}</div></div>`;
 }
-function moneyVal(id, root) { return Number(String(val(id, root) || '').replace(/[^0-9]/g, '')) || 0; }
-function bindMoney(root) {
+function moneyUnit(i) { const box = i && i.closest('.money-in'); return box && box.dataset.unit === 'k' ? 'k' : 'full'; }
+function moneyVal(id, root) { const i = $('#' + id, root); return i ? moneyParse(i.value, moneyUnit(i)) : 0; }
+function bindMoney(root, onChange) {
   $$('.money-in input', root).forEach(i => {
+    if (i.dataset.mb) return; i.dataset.mb = '1';
+    const box = i.closest('.money-in'), field = i.closest('.field'), cur = $('.cur', box);
     const hint = $(`[data-money-of="${i.id}"]`, root), base = hint ? hint.textContent : '';
+    const pad = () => { if (cur && cur.offsetWidth) i.style.paddingRight = (cur.offsetWidth + 13) + 'px'; };
     const show = () => {
-      const d = i.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
-      const pos = i.value.length - i.selectionStart;
-      i.value = d ? Number(d).toLocaleString('en-US') : '';
-      try { const p = Math.max(0, i.value.length - pos); i.setSelectionRange(p, p); } catch (e) {}
-      if (hint) hint.textContent = d ? vnd(d) + ' • ' + usd(d) : base;
+      const u = moneyUnit(i), focused = document.activeElement === i;
+      const pos = i.value.length - (i.selectionStart || 0);
+      i.value = moneyTidy(i.value, u);
+      if (focused) { try { const p = Math.max(0, i.value.length - pos); i.setSelectionRange(p, p); } catch (e) {} }
+      const v = moneyParse(i.value, u);
+      if (hint && !hint.dataset.own) hint.textContent = i.value ? '= ' + vndFull(v) + ' • ' + usd(v) : base;
+      if (onChange) onChange(i, v);
     };
     i.addEventListener('input', show);
+    $$('[data-mu]', field).forEach(b => b.addEventListener('click', () => {
+      const u = b.dataset.mu; if (u === moneyUnit(i)) return;
+      box.dataset.unit = u;
+      $$('[data-mu]', field).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      if (cur) cur.innerHTML = rv(moneyCur(u));
+      i.inputMode = u === 'k' ? 'decimal' : 'numeric';
+      // the typed number stays and is now read in the new unit (the line below shows the full amount)
+      if (u === 'full' && i.value.indexOf('.') >= 0) i.value = String(Math.round(parseFloat(i.value.replace(/,/g, '')) || 0));
+      pad(); show(); i.focus();
+    }));
+    pad(); if (i.value) show();
   });
 }
 ACTIONS.addOldBank = () => {
@@ -4439,8 +4505,8 @@ ACTIONS.addOldBank = () => {
       confirmPwd('🔐 Confirm the old bank', (pwd) => api('addOldBank', Object.assign({}, data, { actionPassword: pwd })), {
         parent: m, label: '📜 Save old bank', kind: 'ok',
         summary: confirmSummary([['🏦 ' + t('bankType'), data.bankType], [t('bankName'), data.bankName], [t('bankNumber'), data.bankNumber, true], ['🕵️ ' + t('agent'), data.agent],
-          ['📅 Start → Stop', (data.startDate || 'unknown') + ' → ' + data.stopDate], ['💸 Debt still owed', vnd(data.shortFloat) + ' • ' + usd(data.shortFloat)],
-          ['💵 Already paid', data.amtPaid ? vnd(data.amtPaid) + ' (' + cnt + 'x)' : '—'],
+          ['📅 Start → Stop', (data.startDate || 'unknown') + ' → ' + data.stopDate], ['💸 Debt still owed', vndFull(data.shortFloat) + ' • ' + usd(data.shortFloat)],
+          ['💵 Already paid', data.amtPaid ? vndFull(data.amtPaid) + ' (' + cnt + 'x)' : '—'],
           ['📱 ' + t('phone'), (data.phoneModel || data.phoneImei) ? [data.phoneModel, data.phoneColor].filter(Boolean).join(' ') + (data.phoneImei ? ' • IMEI ' + data.phoneImei : '') : 'Details unknown'],
           ['📦 Phone status', data.phoneState === 'RETURNED' ? '✅ Already returned to the agent' : '📥 Waiting at the counter'],
           ['👤 ' + t('staffInUse'), data.staffInUse ? data.staffInUse.toUpperCase() : '—'], ['💵 ' + t('billType'), data.billType]]),

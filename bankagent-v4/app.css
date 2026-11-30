@@ -1305,3 +1305,20 @@ html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; t
 .rate-in .ri-u { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 800; pointer-events: none; }
 #rateCard .rate-prev { margin-top: 2px; padding: 9px 12px; border-radius: 12px; background: var(--ok-soft); color: var(--ok); font-weight: 600; line-height: 1.5; }
 #rateCard .rate-prev.bad-t { background: var(--bad-soft); color: var(--bad); }
+
+/* v4.11 — VND amounts: Full or Cut 000 (each money box has a switch; the setting is in My account) */
+.mi-lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
+.mi-lab > label { font-weight: 600; font-size: 13px; color: var(--text-2); min-width: 0; }
+.seg.mi-unit { flex: none; padding: 2px; gap: 2px; margin: -5px 0; border-radius: 9px; }
+.seg.mi-unit button { padding: 3px 9px; font-size: 11.5px; border-radius: 7px; line-height: 1.35; }
+.money-in .input { text-align: right; }
+.money-in .input::placeholder { text-align: right; }
+.money-in .cur { font-family: var(--num); font-size: 16px; }
+.money-in .cur i { font-style: normal; opacity: .55; letter-spacing: -.2px; }
+.money-in[data-unit="k"] .input { padding-right: 78px; border-color: color-mix(in srgb, var(--gold) 45%, var(--border)); }
+.money-in[data-unit="k"] .cur { color: var(--gold); }
+.money-in .input:focus + .cur { color: var(--primary); }
+.vnd-modes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.vnd-modes .b { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.vnd-modes .vm-ex { font-weight: 800; color: var(--text); background: var(--bg-2); border-radius: 8px; padding: 1px 8px; font-size: 13px; }
+.vnd-modes .choice.on .vm-ex { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); color: var(--primary); }
