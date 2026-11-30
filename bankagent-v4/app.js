@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.11.0';
+const APP_VERSION = '4.11.1';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -3382,8 +3382,18 @@ function setDevice() {
       <dl class="about-list"><dt>App</dt><dd class="mono">v${APP_VERSION}</dd><dt>Server</dt><dd class="mono">${d.version ? 'v' + d.version : '-'}</dd>
         <dt>${L('ឧបករណ៍', 'Device')}</dt><dd>${devIc(devName())} ${devName()}</dd><dt>${L('ដំឡើង', 'Installed')}</dt><dd>${standalone ? '✓ ' + L('ពី Home Screen', 'Home Screen app') : L('ក្នុង Browser', 'In the browser')}</dd>
         <dt>${L('ពណ៌', 'Theme')}</dt><dd><button class="btn sm ghost" data-act="toggleTheme">🌓 ${t('theme')}</button></dd></dl>
+      ${isIosDevice() && standalone ? iosTopBox() : ''}
       ${UPD.v ? html`<div class="banner info" style="margin:12px 0 0">✨ ${updText()}</div>` : ''}
       <div class="actions" style="margin-top:14px">${UPD.v ? html`<button class="btn" data-act="doUpdate">⬆️ Update</button>` : html`<button class="btn ghost" data-act="checkUpdate">🔄 ${L('ពិនិត្យ Version ថ្មី', 'Check for updates')}</button>`}<button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div></div></div></div></div>`;
+}
+
+// v4.11.1: iPhone Home Screen app — move the top bar if iOS leaves a gap or puts it under the clock
+function iosTopBox() {
+  const m = iosTopMode();
+  const opts = [['auto', '✨ ' + L('ស្វ័យប្រវត្តិ', 'Auto')], ['up', '⬆️ ' + L('ឡើងលើ', 'Move up')], ['down', '⬇️ ' + L('ចុះក្រោម', 'Move down')]];
+  return html`<div class="ios-top" id="iosTopBox"><div class="b">📐 ${L('ទីតាំង Top bar', 'Top bar position')}</div>
+    <div class="seg ios-top-seg" role="group">${opts.map(([k, lb]) => html`<button type="button" class="${k === m ? 'on' : ''}" data-act="iosTop" data-m="${k}" aria-pressed="${k === m ? 'true' : 'false'}">${lb}</button>`)}</div>
+    <div class="hint">${L('មានចន្លោះទំនេរធំនៅខាងលើ → Move up • Top bar នៅក្រោមម៉ោង → Move down', 'Big empty space above it → Move up • Top bar under the clock → Move down')}</div></div>`;
 }
 
 // ---- v4.9: Bank icons — which Vietnamese bank each bank type shows (v4.10: remove + unsaved marks) ----
@@ -4504,7 +4514,8 @@ ACTIONS.addOldBank = () => {
         note: 'Saved straight away as a Stopped bank (no approval step).'
       });
     });
-    setTimeout(() => { const f = $('#obType', m.body); if (f) f.focus(); }, 60);
+    // first field gets the cursor — but never steal it if typing has already started in another box
+    setTimeout(() => { const f = $('#obType', m.body); if (f && !m.body.contains(document.activeElement)) f.focus(); }, 60);
   } });
 };
 
@@ -4639,25 +4650,32 @@ const IOS_STATUS_BAR = {
   '393x852': 59, '430x932': 59,                            // 14 Pro – 16 • 14 Pro Max – 16 Plus (Dynamic Island)
   '402x874': 62, '440x956': 62, '420x912': 68              // 16 Pro / 17 / 17 Pro • 16–17 Pro Max • Air
 };
+// v4.11.1: guessing "is the page under the status bar?" from the window size still left a big empty
+// space above the top bar on an iPhone with Page Zoom (iOS already starts a Home Screen app below the
+// status bar there). So by default the app follows iOS (safe area from CSS) and adds nothing itself.
+// Settings → This device → "Top bar" can move it: 'up' = no space at all, 'down' = below the clock
+// (for an old Home Screen icon where the top bar sits under the clock).
+function iosTopMode() { const m = LS.get('iosTop', 'auto'); return m === 'up' || m === 'down' ? m : 'auto'; }
 function fixIosTop() {
   const root = document.documentElement;
   const off = () => { root.classList.remove('ios-under'); root.style.removeProperty('--safe-t'); };
   if (!isIosDevice() || !isStandalone()) return off();
+  const mode = iosTopMode();
+  if (mode === 'auto') return off();                        // iOS decides (status bar style "default")
   const iw = window.innerWidth, ih = window.innerHeight;
   const sw = Math.min(screen.width, screen.height), sh = Math.max(screen.width, screen.height);
   if (!iw || !ih || !sw || ih < iw) return off();           // landscape: iPhone hides the status bar
-  // Is the page drawn from the very top of the screen (under the status bar)? Compare shapes, not
-  // sizes: with Safari "Page Zoom" (e.g. 75 %) the page reports bigger sizes than the screen, and
-  // v4.5 mistook that for "under the status bar" and pushed the top bar down too far.
-  const under = ih / iw >= (sh - 2) / sw;
-  if (!under) return off();                                 // iOS already starts the page below the status bar
-  const env = safeTopEnv();
-  if (env > 0) return off();                                // iOS reports the safe area → plain CSS handles it
-  const zoom = iw / sw;                                     // page pixels per screen point (1 normally)
+  if (mode === 'up') { root.classList.remove('ios-under'); root.style.setProperty('--safe-t', '0px'); return; }
+  const zoom = iw / sw;                                     // page pixels per screen point (Page Zoom 75 % → 1.33)
   const bar = IOS_STATUS_BAR[sw + 'x' + sh] || (sh >= 812 ? 59 : 20);
   root.classList.add('ios-under');
   root.style.setProperty('--safe-t', Math.round((bar + 4) * zoom) + 'px');   // just below the clock and battery
 }
+ACTIONS.iosTop = (el) => {
+  const m = el.dataset.m === 'up' || el.dataset.m === 'down' ? el.dataset.m : 'auto';
+  LS.set('iosTop', m); fixIosTop(); render({ soft: true });
+  toast(m === 'up' ? L('Top bar ឡើងលើ', 'Top bar moved up') : m === 'down' ? L('Top bar ចុះក្រោមម៉ោង', 'Top bar moved below the clock') : L('Top bar: ស្វ័យប្រវត្តិ', 'Top bar: automatic'), 'ok');
+};
 window.addEventListener('resize', () => { clearTimeout(fixIosTop.t); fixIosTop.t = setTimeout(fixIosTop, 120); });
 window.addEventListener('orientationchange', () => setTimeout(fixIosTop, 300));
 
