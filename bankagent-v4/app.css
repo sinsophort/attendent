@@ -1306,11 +1306,7 @@ html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; t
 #rateCard .rate-prev { margin-top: 2px; padding: 9px 12px; border-radius: 12px; background: var(--ok-soft); color: var(--ok); font-weight: 600; line-height: 1.5; }
 #rateCard .rate-prev.bad-t { background: var(--bad-soft); color: var(--bad); }
 
-/* v4.11 — VND amounts: Full or Cut 000 (each money box has a switch; the setting is in My account) */
-.mi-lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
-.mi-lab > label { font-weight: 600; font-size: 13px; color: var(--text-2); min-width: 0; }
-.seg.mi-unit { flex: none; padding: 2px; gap: 2px; margin: -5px 0; border-radius: 9px; }
-.seg.mi-unit button { padding: 3px 9px; font-size: 11.5px; border-radius: 7px; line-height: 1.35; }
+/* v4.11 — VND amounts: Full or Cut 000 (one choice for everyone, set by Admin in Settings → Banks & rate) */
 .money-in .input { text-align: right; }
 .money-in .input::placeholder { text-align: right; }
 .money-in .cur { font-family: var(--num); font-size: 16px; }

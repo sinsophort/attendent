@@ -111,9 +111,10 @@ function stLabel(s) { const v = STATUS_KM[s]; return v ? (LANG === 'en' ? v[1] :
 function stBadge(s) { if (s === null || s === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return html`<span class="badge st-${String(s).replace(/\s+/g, '')}">${stLabel(s)}</span>`; }
 function billBadge(b) { if (b === null) return html`<span class="lock">${t('hiddenCol')}</span>`; return b === 'Small Bill' ? html`<span class="badge bill-small">🪙 Small</span>` : html`<span class="badge bill-big">💎 Big</span>`; }
 function hv(v, fmt) { if (v === null || v === undefined) return html`<span class="lock">${t('hiddenCol')}</span>`; return fmt ? fmt(v) : (v === '' ? '-' : v); }
-// v4.11: VND amounts on this device — 'full' (1,500,000 ₫) or 'k' = cut the last 000 (1,500K ₫).
-// Only how amounts are shown and typed changes. The server, the sheet, Excel and Telegram always keep full VND.
-function vndMode() { return LS.get('vndMode', 'full') === 'k' ? 'k' : 'full'; }
+// v4.11: VND amounts for everyone (Admin sets it in Settings → Banks & rate) — 'full' (1,500,000 ₫)
+// or 'k' = cut the last 000 (1,500K ₫). Only how amounts are shown and typed changes: the app always
+// sends full VND, so the sheet, Excel and Telegram keep full numbers. An older server has no choice → Full.
+function vndMode() { const m = S.data && S.data.settings && S.data.settings.vndMode; return m === 'k' ? 'k' : 'full'; }
 function vndFull(n) { return Math.round(Number(n || 0)).toLocaleString('en-US') + ' ₫'; }
 function vndKNum(n) { return (Number(n || 0) / 1000).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
 function vnd(n) { const v = Number(n || 0); return vndMode() === 'k' && v ? vndKNum(v) + 'K ₫' : vndFull(v); }
@@ -3163,7 +3164,7 @@ function settingsTabs() {
   const p = S.profile || {}, d = S.data || {}, f = d.features || {}, st = d.settings || {};
   const tabs = [{ id: 'account', ic: '👤', label: L('គណនីខ្ញុំ', 'My account'), sub: L('Profile • Password • ដំណឹង', 'Profile • password • alerts') }];
   if (can('tgApprove') || p.telegramLinked || f.tgHealth) tabs.push({ id: 'telegram', ic: '✈️', label: 'Telegram', sub: f.tgHealth ? L('ភ្ជាប់ • ពិនិត្យ Bot', 'Link • bot check') : L('ភ្ជាប់ដើម្បី Approve', 'Link to approve in the group') });
-  if (can('saveExchangeRate') || (st.agents && st.agents.length) || (f.bankIcons && can('roleSettings'))) tabs.push({ id: 'banks', ic: '🏦', label: L('ធនាគារ & អត្រា', 'Banks & rate'), sub: L('អត្រា • Agent • Icon', 'Rate • agents • icons'), warn: can('saveExchangeRate') && rateLooksWrong() });
+  if (can('saveExchangeRate') || isAdminRole() || (st.agents && st.agents.length) || (f.bankIcons && can('roleSettings'))) tabs.push({ id: 'banks', ic: '🏦', label: L('ធនាគារ & អត្រា', 'Banks & rate'), sub: L('អត្រា • VND • Agent • Icon', 'Rate • VND • agents • icons'), warn: can('saveExchangeRate') && rateLooksWrong() });
   if (can('roleSettings')) tabs.push({ id: 'users', ic: '👥', label: L('អ្នកប្រើ', 'Users'), sub: L('គណនី • Password', 'Accounts • passwords'), n: S.ui.users ? S.ui.users.length : null });
   if (f.kickUser) tabs.push({ id: 'online', ic: '🟢', label: L('កំពុង Online', 'Online now'), sub: L('អ្នក Login • Kick out', 'Logged in • kick out'), n: S.ui.olCount });
   if (can('roleSettings') && st.rolePermissions) tabs.push({ id: 'roles', ic: '🛡️', label: L('សិទ្ធិ Role', 'Role permissions'), sub: L('Role នីមួយៗធ្វើអ្វីបាន', 'What each role can do'), warn: !!S.ui.permDirty });
@@ -3198,30 +3199,32 @@ function viewSettings(el, arg) {
 function setAccount() {
   const p = S.profile || {};
   const nm = p.staffName && p.staffName !== '-' ? p.staffName : p.username;
-  return html`${setHead('👤', L('គណនីខ្ញុំ', 'My account'), L('Profile, Password, ពណ៌ App, លុយដុង និងដំណឹងលើឧបករណ៍នេះ', 'Your profile, password, theme, VND amounts and alerts on this device'))}
+  return html`${setHead('👤', L('គណនីខ្ញុំ', 'My account'), L('Profile, Password, ពណ៌ App និងដំណឹងលើឧបករណ៍នេះ', 'Your profile, password, theme and alerts on this device'))}
     <div class="card set-profile"><div class="sp-top"><div class="avatar sp-av">${initials(p.username)}</div><div class="grow" style="min-width:0"><div class="sp-name ellipsis">${nm}</div>
       <div class="sp-meta"><span class="mono">${p.username}</span>${p.staffId && p.staffId !== '-' ? html` • ID <span class="mono">${p.staffId}</span>` : ''}</div></div><span class="badge sp-role">${p.role}</span></div>
       <div class="card-b"><div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
         <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button>
         <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div>
       ${securityBox()}</div></div>
-    ${vndCard()}
     ${pushCard(false)}`;
 }
-// v4.11: VND amounts — full or cut the last 000 (this device only; saved amounts are always full)
+// v4.11: VND amounts — Full or Cut 000, one choice for everyone, set by Admin (saved amounts are always full)
+function isAdminRole() { return String((S.profile || {}).role || '').toLowerCase() === 'admin'; }
 function vndCard() {
-  const m = vndMode();
+  const m = vndMode(), srv = S.data.settings.vndMode !== undefined;
   const opts = [
     { v: 'full', t: L('ពេញ', 'Full'), ex: '1,500,000 ₫', s: L('វាយ 1500000', 'Type 1500000') },
     { v: 'k', t: L('កាត់ 000', 'Cut 000'), ex: '1,500K ₫', s: L('វាយ 1500 = 1,500,000 ₫ • 1.5 = 1,500 ₫', 'Type 1500 = 1,500,000 ₫ • 1.5 = 1,500 ₫') }];
   return html`<div class="card" id="vndCard"><div class="card-h"><h3>💵 ${L('លុយដុង (VND)', 'VND amounts')}</h3><span class="badge mono">${vnd(1500000)}</span></div><div class="card-b">
-    <p class="small muted" style="margin-top:0">${L('របៀបបង្ហាញ និងវាយលុយដុងលើឧបករណ៍នេះ។ ប្រអប់វាយលុយនីមួយៗក៏មានប៊ូតុង ពេញ / កាត់ 000 ដែរ។ App តែងរក្សាទុកលេខពេញ — អ្នកផ្សេង, Excel និង Telegram មិនប្រែប្រួលទេ។', 'How VND shows and how you type it on this device. Every money box also has a Full / Cut 000 switch. The app always saves the full number, so other people, Excel and Telegram are not affected.')}</p>
-    <div class="choice-list vnd-modes">${opts.map(o => html`<button type="button" class="choice ${o.v === m ? 'on' : ''}" data-act="setVndMode" data-v="${o.v}" aria-pressed="${o.v === m ? 'true' : 'false'}"><span class="dot"></span><div class="grow"><div class="b">${o.t} <span class="vm-ex mono">${o.ex}</span></div><div class="small muted">${o.s}</div></div></button>`)}</div></div></div>`;
+    <p class="small muted" style="margin-top:0">${L('សម្រាប់អ្នកប្រើទាំងអស់: របៀបបង្ហាញ និងវាយលុយដុងក្នុង App។ App តែងរក្សាទុកលេខពេញ ដូច្នេះ Sheet, Excel និង Telegram មិនប្រែប្រួលទេ។ មានតែ Admin ទេដែលប្តូរបាន។', 'For everyone: how VND shows and how it is typed in the app. The app always saves the full number, so the sheet, Excel and Telegram do not change. Only Admin can change this.')}</p>
+    ${srv ? '' : html`<div class="banner warn">⚠️ ${L('ត្រូវបិទភ្ជាប់ Server v4.11 សិន ទើបប្រើជម្រើសនេះបាន', 'Paste server v4.11 first to use this choice')}</div>`}
+    <div class="choice-list vnd-modes">${opts.map(o => html`<button type="button" class="choice ${o.v === m ? 'on' : ''}" data-act="setVndMode" data-v="${o.v}" aria-pressed="${o.v === m ? 'true' : 'false'}" ${srv ? '' : raw('disabled')}><span class="dot"></span><div class="grow"><div class="b">${o.t} <span class="vm-ex mono">${o.ex}</span></div><div class="small muted">${o.s}</div></div></button>`)}</div></div></div>`;
 }
 ACTIONS.setVndMode = (el) => {
+  if (!isAdminRole()) return toast(L('មានតែ Admin ទេដែលប្តូរបាន', 'Only Admin can change this'), 'warn');
   const v = el.dataset.v === 'k' ? 'k' : 'full'; if (v === vndMode()) return;
-  LS.set('vndMode', v); render({ soft: true });
-  toast(v === 'k' ? L('លុយដុង: កាត់ 000 (1,500K ₫)', 'VND: cut 000 (1,500K ₫)') : L('លុយដុង: ពេញ (1,500,000 ₫)', 'VND: full (1,500,000 ₫)'), 'ok');
+  confirmPwd('💵 ' + (v === 'k' ? L('លុយដុង: កាត់ 000 (1,500K ₫)', 'VND amounts: Cut 000 (1,500K ₫)') : L('លុយដុង: ពេញ (1,500,000 ₫)', 'VND amounts: Full (1,500,000 ₫)')),
+    (pwd) => api('saveSettings', { vndMode: v, actionPassword: pwd }));
 };
 
 // ✈️ Telegram
@@ -3275,7 +3278,7 @@ function agentsCard() {
 function setBanks() {
   const d = S.data;
   const left = [], right = [];
-  if (can('saveExchangeRate')) left.push(rateCard());
+  if (can('saveExchangeRate') || isAdminRole()) left.push(html`${can('saveExchangeRate') ? rateCard() : ''}${isAdminRole() ? vndCard() : ''}`);
   if (d.settings.agents && d.settings.agents.length) left.push(agentsCard());
   if (d.features && d.features.bankIcons && can('roleSettings')) right.push(bankIconsCard());
   return html`${setHead('🏦', L('ធនាគារ & អត្រា', 'Banks & rate'), L('អត្រាប្តូរប្រាក់ Agent និង Icon ធនាគារ ដែលគ្រប់គ្នាឃើញ', 'Exchange rate, agents and the bank icons everyone sees'))}
@@ -4398,15 +4401,13 @@ ACTIONS.offsetPhone = (el) => {
 // optional; usually the phone is already back with the agent.
 // ---------------------------------------------------------------------------
 function canOldBank() { const r = String((S.profile || {}).role || '').toLowerCase(); return !!(S.data && S.data.features && S.data.features.addOldBank) && (r === 'admin' || r === 'manager'); }
-// v4.11: every VND box has a switch — Full (type 1,500,000) or Cut 000 (type 1,500 = 1,500,000).
-// It starts on the choice in Settings → My account. The app always sends the full number.
-const MONEY_UNITS = [['full', ['ពេញ', 'Full']], ['k', ['កាត់ 000', 'Cut 000']]];
+// v4.11: VND boxes follow the one choice Admin sets for everyone — Full (type 1,500,000) or
+// Cut 000 (type 1,500 = 1,500,000, with a faded ",000 ₫" after it). The app always sends the full number.
 function moneyCur(u) { return u === 'k' ? raw('<i>,000</i> ₫') : '₫'; }
 function moneyIn(id, label, o) {
   const x = o || {}, u = vndMode();
   const v = x.value === undefined || x.value === null || x.value === '' ? '' : moneyTxt(x.value, u);
-  return html`<div class="field mi-field"><div class="mi-lab"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
-      <div class="seg mi-unit" role="group" aria-label="VND">${MONEY_UNITS.map(([k, lb]) => html`<button type="button" class="${k === u ? 'on' : ''}" data-mu="${k}" aria-pressed="${k === u ? 'true' : 'false'}">${L(lb[0], lb[1])}</button>`)}</div></div>
+  return html`<div class="field mi-field"><label for="${id}" class="${x.req ? 'req' : ''}">${label}</label>
     <div class="money-in" data-unit="${u}"><input class="input mono" id="${id}" type="text" inputmode="${u === 'k' ? 'decimal' : 'numeric'}" autocomplete="off" placeholder="0" value="${v}"><span class="cur">${moneyCur(u)}</span></div>
     <div class="hint" data-money-of="${id}" ${x.own ? raw('data-own="1"') : ''}>${x.hint || ''}</div></div>`;
 }
@@ -4415,7 +4416,7 @@ function moneyVal(id, root) { const i = $('#' + id, root); return i ? moneyParse
 function bindMoney(root, onChange) {
   $$('.money-in input', root).forEach(i => {
     if (i.dataset.mb) return; i.dataset.mb = '1';
-    const box = i.closest('.money-in'), field = i.closest('.field'), cur = $('.cur', box);
+    const box = i.closest('.money-in'), cur = $('.cur', box);
     const hint = $(`[data-money-of="${i.id}"]`, root), base = hint ? hint.textContent : '';
     const pad = () => { if (cur && cur.offsetWidth) i.style.paddingRight = (cur.offsetWidth + 13) + 'px'; };
     const show = () => {
@@ -4428,16 +4429,6 @@ function bindMoney(root, onChange) {
       if (onChange) onChange(i, v);
     };
     i.addEventListener('input', show);
-    $$('[data-mu]', field).forEach(b => b.addEventListener('click', () => {
-      const u = b.dataset.mu; if (u === moneyUnit(i)) return;
-      box.dataset.unit = u;
-      $$('[data-mu]', field).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-      if (cur) cur.innerHTML = rv(moneyCur(u));
-      i.inputMode = u === 'k' ? 'decimal' : 'numeric';
-      // the typed number stays and is now read in the new unit (the line below shows the full amount)
-      if (u === 'full' && i.value.indexOf('.') >= 0) i.value = String(Math.round(parseFloat(i.value.replace(/,/g, '')) || 0));
-      pad(); show(); i.focus();
-    }));
     pad(); if (i.value) show();
   });
 }
