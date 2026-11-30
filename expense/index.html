@@ -418,6 +418,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (!WAKE.want && WAKE.s) { WAKE.s.release().catch(function () {}); WAKE.s = null; }
     } catch (e) {}
   }
+  /* 2.1.6: Back (the app's chat, the phone's Back) never scrolls this page by itself */
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     wakeApply();
@@ -727,6 +729,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* 1.1.40: the app asks for a call the launcher answered by itself (it was answered before the app opened) */
     if (e.data.type === 'tem-call-adopt-q') { if (CV && CV.fast && CV.cid === String(e.data.cid || '')) fastAdopt(e.source, e.origin); }
     if (e.data.type === 'tem-call-open') {
+      /* 2.1.6: the iPhone app is in its own call (answered on the lock screen): no second ring screen for an incoming call;
+         the app page gets its "ack" (no automatic decline) and closes it once the server says the call is on */
+      if (NC && e.data.role === 'in') { try { e.source.postMessage({ type: 'tem-call-ack' }, e.origin); } catch (er) {} return; }
       /* the same call the launcher is answering: the app takes it over, nothing starts again */
       if (CV && CV.fast && e.data.cid && CV.cid === String(e.data.cid)) { fastAdopt(e.source, e.origin); return; }
       if (FAST && !CV && e.data.cid && FAST.cid === String(e.data.cid)) FAST = null;
@@ -1091,7 +1096,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   };
   var CT0 = { video: 'Video', camOn: '{0} turned on the camera', calling: 'Calling…', ringing: 'Ringing…', connecting: 'Connecting…', reconnecting: 'Reconnecting…', inVoice: 'Incoming voice call', inVideo: 'Incoming video call',
     picked: 'Answered on their iPhone — connecting when they open the app…', accept: 'Accept', decline: 'Decline', end: 'End', mute: 'Mute', unmute: 'Unmute', cam: 'Camera', flip: 'Flip', ear: 'Ear', earHint: 'Tap twice to light the screen', ended: 'Call ended', declined: 'Declined', busy: 'Busy',
-    noanswer: 'No answer', weak: 'Weak connection — the voice may break up', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
+    noanswer: 'No answer', weak: 'Weak connection — the voice may break up', micFix: 'Microphone restarted', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
   function ct(k, a) { var t = (CV && CV.txt && CV.txt[k]) || CT0[k] || k; return a === undefined ? t : String(t).replace('{0}', a); }
   function cvSend(m) {
     try { if (CV && CV.src) { CV.src.postMessage(m, CV.org); return; } } catch (e) {}
@@ -1306,7 +1311,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
        gaps and a worse echo cancelling; the old one also stayed open on the iPhone until the call ended */
     try {
       var el = toneEl();
-      el.src = toneWav(kind); el.loop = true; el.volume = 1;
+      el.muted = false; el.src = toneWav(kind); el.loop = true; el.volume = 1;
       CV.tone = 1;
       var pr = el.play(); if (pr && pr.catch) pr.catch(function () {});
     } catch (e) { /* silent ring */ }
@@ -1316,26 +1321,34 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (!TONE.el) { TONE.el = document.createElement('audio'); TONE.el.setAttribute('playsinline', ''); TONE.el.preload = 'auto'; TONE.el.style.display = 'none'; document.body.appendChild(TONE.el); }
     return TONE.el;
   }
-  /* one round of the tone as a WAV (16 kHz, mono): incoming = four quick notes every 1.6 s; calling = 425 Hz for 1 s every 3 s;
-     soft start and end (no click) */
+  /* one round of the tone as a WAV (22 kHz, mono). 2.1.6: nicer tones (the old ones were plain beeps): a soft bell (the note,
+     its octave and a faint third partial, each fading out like a struck bell). Incoming: a short bright melody every 2.6 s
+     (the same as the iPhone's call screen, ring.caf); calling: two mellow notes every 3 s. */
+  var TONE_NOTES = {
+    'in': { len: 2.6, peak: 0.5, h2: 0.35, h3: 0.12, n: [[0, 659.26, 0.35, 1], [0.16, 783.99, 0.35, 1], [0.32, 1046.5, 0.35, 1], [0.48, 1318.51, 0.5, 1.3], [0.8, 1174.66, 0.35, 1], [0.96, 1046.5, 0.35, 1], [1.12, 783.99, 0.5, 1.3]] },
+    'out': { len: 3, peak: 0.28, h2: 0.15, h3: 0.04, n: [[0, 523.25, 0.45, 1], [0.28, 659.25, 0.5, 1.1]] }
+  };
   function toneWav(kind) {
     if (TONE.urls[kind]) return TONE.urls[kind];
-    var rate = 16000, inn = kind === 'in', n = Math.round((inn ? 1.6 : 3) * rate), data = new Float32Array(n);
-    var notes = inn ? [784, 988, 1175, 988].map(function (f, i) { return { f: f, t: i * 0.16, d: 0.15 }; }) : [{ f: 425, t: 0, d: 1 }];
-    var vol = inn ? 0.22 : 0.12, rise = inn ? 0.02 : 0.06, hold = inn ? 0.62 : 0.9, end = inn ? 0.7 : 1.0;
-    notes.forEach(function (x) {
-      var s0 = Math.round(x.t * rate), len = Math.round(x.d * rate);
-      for (var i = 0; i < len && s0 + i < n; i++) data[s0 + i] += Math.sin(2 * Math.PI * x.f * i / rate) * Math.min(1, i / (rate * 0.004), (len - i) / (rate * 0.004));
+    var cfg = TONE_NOTES[kind === 'in' ? 'in' : 'out'], rate = 22050, n = Math.round(cfg.len * rate), data = new Float32Array(n), PI2 = 2 * Math.PI;
+    cfg.n.forEach(function (x) {
+      var s0 = Math.round(x[0] * rate), f = x[1], tau = x[2], ln = x[3], len = Math.round(ln * rate);
+      for (var i = 0; i < len && s0 + i < n; i++) {
+        var t = i / rate, env = Math.min(1, t / 0.006) * Math.min(1, (ln - t) / 0.03) * Math.exp(-t / tau);
+        data[s0 + i] += env * (Math.sin(PI2 * f * t) + cfg.h2 * Math.exp(-t / (tau * 0.45)) * Math.sin(2 * PI2 * f * t) + cfg.h3 * Math.exp(-t / (tau * 0.25)) * Math.sin(3 * PI2 * f * t));
+      }
     });
-    for (var j = 0; j < n; j++) { var t = j / rate, g = t < rise ? t / rise : t < hold ? 1 : t < end ? (end - t) / (end - hold) : 0; data[j] *= g * vol; }
+    var mx = 0; for (var j = 0; j < n; j++) mx = Math.max(mx, Math.abs(data[j]));
+    var g = mx ? cfg.peak / mx : 0;
     var buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = function (o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
     w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
-    for (var k = 0; k < n; k++) v.setInt16(44 + k * 2, Math.max(-1, Math.min(1, data[k])) * 32000, true);
+    for (var k = 0; k < n; k++) v.setInt16(44 + k * 2, Math.max(-1, Math.min(1, data[k] * g)) * 32000, true);
     TONE.urls[kind] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
     return TONE.urls[kind];
   }
-  function toneOff() { var el = TONE.el; if (!el) return; try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {} }
+  /* 2.1.6: muted too: iOS shows a player on the lock screen for any player that has played sound, unless it is muted */
+  function toneOff() { var el = TONE.el; if (!el) return; try { el.pause(); el.muted = true; el.removeAttribute('src'); el.load(); } catch (e) {} }
   function cvToneStop() {
     if (!CV) return;
     if (CV.tone) toneOff();
@@ -1648,7 +1661,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     else { cvStatus(ct('connecting')); cvAnswerTo('p', '', d.ice, d.offer); }
   }
   /* 1.1.37: the earpiece and "screen off at the ear" already while it rings / connects (the phone is at the ear by then) */
-  function natEarly(c) { if (!c || c.natOn || !NAT.on || c.group) return; c.natOn = true; c.spk = !!c.video; natSend({ t: 'call', st: 'live', video: !!c.video }); }
+  function natEarly(c) { if (!c || c.natOn || !NAT.on || c.group) return; c.natOn = true; c.spk = !!c.video; natSend({ t: 'call', st: 'live', video: !!c.video, ring: c.st !== 'live' }); }
   function cvAccept() {
     if (!CV || CV.accepted) return;
     natSend({ t: 'ringStop' });
@@ -1678,6 +1691,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* one-to-one: the time starts when the direct line opens on both phones (see cvNewPeer) */
     var p = c.peers.p;
     cvNetWatch(c);
+    cvMicWatch(c);
     if (c.group || !p || !p.dc) cvClock(Date.now());
     else if (!c.timer) { cvStatus(p.dc.readyState === 'open' ? '' : ct('connecting')); setTimeout(function () { if (CV === c && !c.timer) cvClock(Date.now()); }, 6000); }
   }
@@ -1703,6 +1717,54 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         last = { got: got, lost: lost };
       }).catch(function () {});
     }, 3000);
+  }
+  /* 2.1.6: "they could not hear me". During the call, every 2 s: is my microphone still giving sound, and is the other
+     voice still playing? The iPhone can stop a web page's microphone when its sound is changed while it rings for long
+     (the track is "muted" or ended, or it measures nothing at all): then the microphone is opened again and put into the
+     call (no new call, no renegotiation). At most 3 times in a call, 12 s apart. The other voice's player is started
+     again if it stopped. */
+  function cvMicWatch(c) {
+    if (c.micT) return;
+    var bad = 0, lastE = -1, fixes = 0, lastFix = 0;
+    c.micT = setInterval(function () {
+      if (CV !== c) { clearInterval(c.micT); return; }
+      try { var au = $('cvAudio'); if (!c.group && au && au.srcObject && au.paused) au.play().catch(function () {}); } catch (e) {}
+      if (c.muted || c.micBusy || !c.local) return;
+      var t = c.local.getAudioTracks()[0];
+      var dead = !t || t.readyState === 'ended' || t.muted;
+      var go = function (energyDead) {
+        bad = dead || energyDead ? bad + 1 : 0;
+        if (bad >= 2 && fixes < 3 && Date.now() - lastFix > 12000) { bad = 0; fixes++; lastFix = Date.now(); cvMicFix(c); }
+      };
+      var p = cvPeerList()[0];
+      if (dead || !p || !p.pc || !p.pc.getStats || c.st !== 'live') { go(false); return; }
+      p.pc.getStats().then(function (r) {
+        var e = -1;
+        r.forEach(function (x) { if (x.type === 'media-source' && x.kind === 'audio' && x.totalAudioEnergy != null) e = Math.max(e, Number(x.totalAudioEnergy) || 0); });
+        /* a live microphone always measures a little room noise; exactly nothing for 4 s = it is not giving sound */
+        var flat = e >= 0 && lastE >= 0 && e === lastE;
+        lastE = e;
+        go(flat);
+      }).catch(function () { go(false); });
+    }, 2000);
+  }
+  function cvMicFix(c) {
+    if (CV !== c || !c.local || !navigator.mediaDevices) return;
+    c.micBusy = true;
+    var old = c.local.getAudioTracks()[0];
+    /* the old one first: a new request would only get another copy of the same stopped microphone */
+    if (old) { try { old.stop(); } catch (e) {} c.local.removeTrack(old); }
+    navigator.mediaDevices.getUserMedia({ audio: audCons(c) }).then(function (s2) {
+      var t1 = s2.getAudioTracks()[0];
+      if (!t1 || CV !== c) { s2.getTracks().forEach(function (t) { t.stop(); }); return; }
+      t1.enabled = !c.muted; try { t1.contentHint = 'speech'; } catch (e) {}
+      c.local.addTrack(t1);
+      return Promise.all(cvPeerList().map(function (p) {
+        var snd = p.pc.getSenders().filter(function (x) { return (x.track && x.track.kind === 'audio') || (!x.track && x.__aud); })[0] ||
+          p.pc.getTransceivers().filter(function (x) { return x.receiver && x.receiver.track && x.receiver.track.kind === 'audio'; }).map(function (x) { return x.sender; })[0];
+        return snd ? snd.replaceTrack(t1) : null;
+      })).then(function () { if (CV === c && c.st === 'live') cvHint('🎙️ ' + ct('micFix')); });
+    }).catch(function () {}).then(function () { c.micBusy = false; });
   }
   function cvClock(t0) {
     var c = CV; if (!c) return;
@@ -1749,7 +1811,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var c = CV; if (!c) return;
     CV = null;
     natSend({ t: 'call', st: 'end' });
-    clearInterval(c.timer); if (c.tone) toneOff(); clearInterval(c.vib); clearInterval(c.spkT); clearInterval(c.netT); clearTimeout(c.idleT);
+    clearInterval(c.timer); if (c.tone) toneOff(); clearInterval(c.vib); clearInterval(c.spkT); clearInterval(c.netT); clearInterval(c.micT); clearTimeout(c.idleT);
     $('callView').classList.remove('cv-idle'); var hh = $('cvHint'); if (hh) hh.classList.add('hidden');
     if (FAST && FAST.cid === c.cid) FAST = null;
     if (c.natTone) natSend({ t: 'tone', kind: '' });
@@ -1798,7 +1860,11 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     }
     var name = String(d.name || '').slice(0, 60);
     $('cvName').textContent = name; $('cvAv').textContent = String(d.ini || '').slice(0, 3) || ncallIni(name);
-    c.muted = !!d.muted; c.spk = !!d.spk; c.st = st;
+    /* 2.1.6: a tap on Speaker / Mute wins for 2 s: the app reported the old route for a moment (iOS changes it a little
+       later), so the button jumped back and needed 2–3 taps */
+    var fresh = c.tapAt && Date.now() - c.tapAt < 2000;
+    if (!fresh) { c.muted = !!d.muted; c.spk = !!d.spk; }
+    c.st = st; c.cid = String(d.cid || c.cid || '');
     var t0 = Number(d.t0) || 0;
     if (t0 > 0 && t0 <= Date.now() + 5000) c.t0 = t0;
     v.classList.toggle('live', st === 'live');
@@ -1810,8 +1876,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var c = NC; if (!c) return;
     $('cvBtns').innerHTML = cvBtn('cvMute', c.muted ? CI.micOff : CI.mic, ct(c.muted ? 'unmute' : 'mute'), c.muted ? 'on' : '') +
       cvBtn('cvSpk', CI.spk, ct('speaker'), c.spk ? 'on' : '') + cvBtn('cvEnd', CI.end, ct('end'), 'red');
-    $('cvMute').onclick = function () { if (NC !== c) return; c.muted = !c.muted; natSend({ t: 'ncall', op: 'mute', on: c.muted }); ncallBtns(); };
-    $('cvSpk').onclick = function () { if (NC !== c) return; c.spk = !c.spk; natSend({ t: 'ncall', op: 'spk', on: c.spk }); ncallBtns(); };
+    $('cvMute').onclick = function () { if (NC !== c) return; c.tapAt = Date.now(); c.muted = !c.muted; natSend({ t: 'ncall', op: 'mute', on: c.muted }); ncallBtns(); };
+    $('cvSpk').onclick = function () { if (NC !== c) return; c.tapAt = Date.now(); c.spk = !c.spk; natSend({ t: 'ncall', op: 'spk', on: c.spk }); ncallBtns(); };
     $('cvEnd').onclick = function () { if (NC !== c) return; natSend({ t: 'ncall', op: 'end' }); ncallEnd(); };
   }
   function ncallEnd() {
