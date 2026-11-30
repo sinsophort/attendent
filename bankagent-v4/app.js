@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.9.0';
+const APP_VERSION = '4.10.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -247,7 +247,7 @@ function can(btn) {
 function canAny(list) { return list.some(can); }
 // drop cached pages of the previous session (another person may sign in next)
 function resetUiCaches() {
-  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today' });
+  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today' });
   S.mine = [];
 }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
@@ -2881,7 +2881,8 @@ const LOG_LABEL = {
   EXPORT_FULL_REPORT: ['ទាញយក Report ទាំងអស់ (Excel)', 'Downloaded full report'], EXPORT_BANK_REPORT: ['ទាញយក Banks (Excel)', 'Downloaded banks'], EXPORT_PHONE_STOCK: ['ទាញយកស្តុកទូរស័ព្ទ', 'Downloaded phone stock'], EXPORT_ROSTER: ['ទាញយក Roster', 'Downloaded roster'],
   EXPORT_PAYBACK_LOG: ['ទាញយក Paybacks', 'Downloaded paybacks'], EXPORT_COUNTER_LOG: ['ទាញយក Counter', 'Downloaded counter log'], EXPORT_MY_LOGS: ['ទាញយក My Logs', 'Downloaded my logs'],
   EXPORT_AUDIT_LOGS: ['ទាញយក Audit Logs', 'Downloaded audit logs'], ACTION_PASSWORD_LOCKOUT: ['Logout ព្រោះវាយ Password ខុសច្រើនដង', 'Logged out after wrong passwords'], FORCE_CHANGE_PASSWORD_DONE: ['កំណត់ Password ថ្មី (តម្រូវ)', 'Set a new password (required)'],
-  LOGIN_BLOCKED_INACTIVE: ['Login ពេលគណនីបិទ', 'Sign-in to an inactive account'], ACCOUNT_AUTO_INACTIVE: ['គណនីបិទស្វ័យប្រវត្តិ', 'Account locked automatically'], ACCOUNT_ACTIVATED: ['បើកគណនី', 'Activated an account']
+  LOGIN_BLOCKED_INACTIVE: ['Login ពេលគណនីបិទ', 'Sign-in to an inactive account'], ACCOUNT_AUTO_INACTIVE: ['គណនីបិទស្វ័យប្រវត្តិ', 'Account locked automatically'], ACCOUNT_ACTIVATED: ['បើកគណនី', 'Activated an account'],
+  FORCE_LOGOUT: ['Kick out គណនី', 'Kicked out a user']
 };
 function logLabel(type) { const l = LOG_LABEL[type]; return l ? L(l[0], l[1]) : String(type || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()); }
 function logDevice(x) {
@@ -3071,95 +3072,280 @@ const LINKED_PAIRS = {
   phoneInv: ['phoneInvAdd', 'phoneInvManage', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged']
 };
 
-function viewSettings(el) {
+// ---- v4.10: Settings sub-pages — #/settings/<tab>; each tab shows only to the roles that may use it ----
+function rateLooksWrong() { const r = Number(((S.data || {}).settings || {}).exchangeRate); return !(r >= 1000 && r <= 100000); }
+function settingsTabs() {
+  const p = S.profile || {}, d = S.data || {}, f = d.features || {}, st = d.settings || {};
+  const tabs = [{ id: 'account', ic: '👤', label: L('គណនីខ្ញុំ', 'My account'), sub: L('Profile • Password • ដំណឹង', 'Profile • password • alerts') }];
+  if (can('tgApprove') || p.telegramLinked || f.tgHealth) tabs.push({ id: 'telegram', ic: '✈️', label: 'Telegram', sub: f.tgHealth ? L('ភ្ជាប់ • ពិនិត្យ Bot', 'Link • bot check') : L('ភ្ជាប់ដើម្បី Approve', 'Link to approve in the group') });
+  if (can('saveExchangeRate') || (st.agents && st.agents.length) || (f.bankIcons && can('roleSettings'))) tabs.push({ id: 'banks', ic: '🏦', label: L('ធនាគារ & អត្រា', 'Banks & rate'), sub: L('អត្រា • Agent • Icon', 'Rate • agents • icons'), warn: can('saveExchangeRate') && rateLooksWrong() });
+  if (can('roleSettings')) tabs.push({ id: 'users', ic: '👥', label: L('អ្នកប្រើ', 'Users'), sub: L('គណនី • Password', 'Accounts • passwords'), n: S.ui.users ? S.ui.users.length : null });
+  if (f.kickUser) tabs.push({ id: 'online', ic: '🟢', label: L('កំពុង Online', 'Online now'), sub: L('អ្នក Login • Kick out', 'Logged in • kick out'), n: S.ui.olCount });
+  if (can('roleSettings') && st.rolePermissions) tabs.push({ id: 'roles', ic: '🛡️', label: L('សិទ្ធិ Role', 'Role permissions'), sub: L('Role នីមួយៗធ្វើអ្វីបាន', 'What each role can do'), warn: !!S.ui.permDirty });
+  tabs.push({ id: 'device', ic: '📱', label: L('ឧបករណ៍នេះ', 'This device'), sub: L('ឯកសារ • កំណែ App', 'Files • app version') });
+  return tabs;
+}
+function setHead(ic, title, sub, actions) {
+  return html`<div class="set-head"><span class="set-hic" aria-hidden="true">${ic}</span><div class="grow"><h2>${title}</h2><p>${sub}</p></div>${actions ? html`<div class="actions">${actions}</div>` : ''}</div>`;
+}
+function viewSettings(el, arg) {
+  const tabs = settingsTabs();
+  const cur = tabs.find(x => x.id === arg) || tabs[0];
+  const f = (S.data && S.data.features) || {};
+  const pages = { account: setAccount, telegram: setTelegram, banks: setBanks, users: setUsers, online: setOnline, roles: setRoles, device: setDevice };
+  mount(el, html`<div class="page-head set-ph"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${S.data && S.data.version && verLt(S.data.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${S.data.version}">⚠️ ${S.data.version}</span>` : ''}</p></div></div>
+    <div class="set-wrap">
+      <nav class="set-nav" aria-label="${t('settings')}">${tabs.map(x => html`<button type="button" class="set-tab ${x.id === cur.id ? 'on' : ''}" data-go="#/settings/${x.id}" data-tab="${x.id}" ${x.id === cur.id ? raw('aria-current="page"') : ''}>
+        <span class="st-ic" aria-hidden="true">${x.ic}</span><span class="st-tx"><span class="st-l">${x.label}</span><span class="st-s">${x.sub}</span></span>
+        <span class="st-n ${x.n === null || x.n === undefined ? 'hidden' : ''}" data-set-n="${x.id}">${x.n === null || x.n === undefined ? '' : x.n}</span>${x.warn ? html`<span class="st-dot" title="${L('ត្រូវពិនិត្យ', 'Needs a look')}"></span>` : ''}</button>`)}</nav>
+      <section class="set-body" id="setBody" data-tab="${cur.id}">${pages[cur.id]()}</section>
+    </div>`);
+  if (cur.id === 'users') loadUsers();
+  if (cur.id === 'online') loadOnline();
+  if (cur.id === 'device') fillStorage();
+  if (cur.id === 'telegram') { if (f.tgHealth) fillTgHealth(false); if (TGL) tgTick(); }
+  // phones: keep the open tab in view in the scrolling tab row
+  const on = $('.set-tab.on', el), nav = $('.set-nav', el);
+  if (on && nav && nav.scrollWidth > nav.clientWidth + 4) nav.scrollLeft = Math.max(0, on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2);
+}
+
+// 👤 My account
+function setAccount() {
+  const p = S.profile || {};
+  const nm = p.staffName && p.staffName !== '-' ? p.staffName : p.username;
+  return html`${setHead('👤', L('គណនីខ្ញុំ', 'My account'), L('Profile, Password, ពណ៌ App និងដំណឹងលើឧបករណ៍នេះ', 'Your profile, password, theme and alerts on this device'))}
+    <div class="card set-profile"><div class="sp-top"><div class="avatar sp-av">${initials(p.username)}</div><div class="grow" style="min-width:0"><div class="sp-name ellipsis">${nm}</div>
+      <div class="sp-meta"><span class="mono">${p.username}</span>${p.staffId && p.staffId !== '-' ? html` • ID <span class="mono">${p.staffId}</span>` : ''}</div></div><span class="badge sp-role">${p.role}</span></div>
+      <div class="card-b"><div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
+        <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button>
+        <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div>
+      ${securityBox()}</div></div>
+    ${pushCard(false)}`;
+}
+
+// ✈️ Telegram
+function setTelegram() {
   const p = S.profile || {}, d = S.data;
-  const sections = [];
   const tgOk = can('tgApprove');
   const tgRoles = (d.settings && d.settings.tgApproverRoles) || [];
-  sections.push(html`<div class="card"><div class="card-h"><h3>👤 ${t('profile')}</h3></div><div class="card-b">
-    <div class="row" style="margin-bottom:14px"><div class="avatar" style="width:52px;height:52px;font-size:18px">${initials(p.username)}</div><div><div class="b" style="font-size:17px">${p.username}</div><div class="small muted">${p.staffName || '-'} • ${p.staffId || '-'} • ${p.role}</div></div></div>
-    <div class="actions">${can('changeOwnPwd') ? html`<button class="btn ghost" data-act="changePwd">🔑 ${t('changePwd')}</button>` : ''}
-      <button class="btn ghost" data-act="toggleTheme">🌓 ${t('theme')}</button>
-      <button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div>
-    <div style="margin-top:14px">${pushCard(true)}</div>
-    ${securityBox()}</div></div>`);
-  // Telegram linking is only for roles allowed to approve in the group (Role Settings → tgApprove)
-  if (tgOk || p.telegramLinked) sections.push(html`<div class="card"><div class="card-h"><h3>✈️ ${t('telegram')} • Approve ${L('ក្នុង Group', 'in group')}</h3>${p.telegramLinked ? html`<span class="badge st-InUse">✓ ${L('បានភ្ជាប់', 'Linked')}</span>` : html`<span class="badge st-Rejected">${L('មិនទាន់ភ្ជាប់', 'Not linked')}</span>`}</div><div class="card-b">
+  const link = (tgOk || p.telegramLinked) ? html`<div class="card"><div class="card-h"><h3>✈️ ${t('telegram')} • Approve ${L('ក្នុង Group', 'in group')}</h3>${p.telegramLinked ? html`<span class="badge st-InUse">✓ ${L('បានភ្ជាប់', 'Linked')}</span>` : html`<span class="badge st-Rejected">${L('មិនទាន់ភ្ជាប់', 'Not linked')}</span>`}</div><div class="card-b">
     ${tgOk ? html`<p class="small muted" style="margin-top:0">${L('ភ្ជាប់ Telegram របស់អ្នក ដើម្បីចុច Approve / Reject ក្នុង Group បាន។ អ្នកដែលមិនបានភ្ជាប់ ឬ Role មិនមានសិទ្ធិ នឹងមិនអាចចុចប៊ូតុងក្នុង Group បានទេ។', 'Link your Telegram to approve or reject in the group. People who are not linked, or whose role is not allowed, cannot use the group buttons.')}</p>`
       : html`<div class="banner warn" style="margin-top:0">${L('Role របស់អ្នក (' + p.role + ') មិនមានសិទ្ធិ Approve ក្នុង Telegram ទេ — ប៊ូតុងក្នុង Group នឹងមិនដំណើរការសម្រាប់អ្នកឡើយ។', 'Your role (' + p.role + ') cannot approve in Telegram — the group buttons will not work for you.')}</div>`}
     ${tgRoles.length ? html`<div class="small" style="margin-bottom:12px"><span class="muted">🔐 ${L('Role ដែល Approve ក្នុង Group បាន:', 'Roles that can approve in the group:')}</span> ${tgRoles.map(r => html`<span class="chip chip-static ${r === p.role ? 'on' : ''}">${r}</span> `)}</div>` : ''}
     ${p.telegramLinked && p.telegramName ? html`<div class="tg-who">✈️ <span class="muted">Linked to</span> <b>${p.telegramName}</b></div>` : ''}
-    <div id="tgBox">${p.telegramLinked ? html`<div class="actions"><button class="btn bad-ghost" data-act="tgUnlink" data-u="">${t('unlink')}</button></div>` : TGL ? tgLinkBox() : html`<div class="actions"><button class="btn" data-act="tgLink">🔗 ${t('link')} Telegram</button></div>`}</div></div></div>`);
-  if (d.features && d.features.tgHealth) sections.push(tgHealthCard());
-  if (can('saveExchangeRate')) sections.push(html`<div class="card"><div class="card-h"><h3>💱 ${t('rate')}</h3></div><div class="card-b">
-    <div class="field"><label for="setRate">1 USD = ? VND</label><input class="input mono" id="setRate" type="number" inputmode="numeric" min="1000" max="100000" value="${d.settings.exchangeRate}"></div>
-    <button class="btn" data-act="saveRate">💾 ${t('save')}</button></div></div>`);
-  if (d.settings.agents && d.settings.agents.length) sections.push(html`<div class="card"><div class="card-h"><h3>🕵️ ${t('agents')}</h3></div><div class="card-b">
-    <div class="row wrap" style="margin-bottom:12px">${d.settings.agents.map(a => html`<span class="chip" style="cursor:default">${a}</span>`)}</div>
-    ${p.isPrimaryAdmin ? html`<div class="row"><input class="input" id="newAgent" placeholder="Agent A"><button class="btn" data-act="addAgent">➕</button></div>` : html`<div class="xs muted">${L('មានតែ ADMIN ទេដែលបង្កើត Agent ថ្មីបាន', 'Only ADMIN can create new agents')}</div>`}</div></div>`);
-  if (d.features && d.features.bankIcons && can('roleSettings')) sections.push(bankIconsCard());
-  sections.push(storageCard());
-  const admin = can('roleSettings');
-  mount(el, html`<div class="page-head"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${d.version && verLt(d.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${d.version}">⚠️ ${d.version}</span>` : ''}</p></div></div>
-    <div class="two"><div class="col" style="gap:var(--gap)">${sections.slice(0, 2)}</div><div class="col" style="gap:var(--gap)">${sections.slice(2)}</div></div>
-    ${admin ? html`<div class="section-title"><h3>👥 ${t('users')}</h3><button class="btn sm" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button></div>
-      <div class="banner info">🔐 ${L('Password ត្រូវមានយ៉ាងហោច 8 តួ មានអក្សរ និងលេខ ហើយមិនដាក់ឈ្មោះគណនី។ គណនីដែលមានស្លាក ⚠️ មាន Password ខ្សោយ ហើយនឹងត្រូវប្តូរ Password ពេល Login លើកក្រោយ។', 'Passwords need 8+ characters with letters and numbers, without the account name. Accounts marked ⚠️ have a weak password and must change it at their next sign-in.')}</div><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div>` : ''}
-    ${admin && d.settings.rolePermissions ? html`<div class="section-title"><h3>🛡️ ${t('rolePerms')}</h3><button class="btn sm" data-act="saveRoles">💾 ${t('save')}</button></div>
-      <div class="banner info">👆 ${L('ជ្រើស Role ម្តងមួយ → បើក/បិទ សិទ្ធិនីមួយៗ → ចុច 💾 រក្សាទុក។ ការកែមិនទាន់រក្សាទុក មានសញ្ញា ● ហើយអាចចុច ↩️ មិនយក បាន។', 'Pick one role → switch each permission on/off → press 💾 Save. Unsaved changes are marked ● and can be undone with ↩️.')}
-        <details class="perm-more"><summary>${L('ព័ត៌មានបន្ថែម', 'More info')}</summary>✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app.')}<br>⚠️ ${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4)។', 'While the old system and v4 run side by side, edit permissions in one place only (v4).')}</details></div>
-      <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>` : ''}`);
-  if (admin) loadUsers();
-  fillStorage();
-  if (d.features && d.features.tgHealth) fillTgHealth(false);
-  if (TGL) tgTick();
+    <div id="tgBox">${p.telegramLinked ? html`<div class="actions"><button class="btn bad-ghost" data-act="tgUnlink" data-u="">${t('unlink')}</button></div>` : TGL ? tgLinkBox() : html`<div class="actions"><button class="btn" data-act="tgLink">🔗 ${t('link')} Telegram</button></div>`}</div></div></div>` : '';
+  const health = d.features && d.features.tgHealth ? tgHealthCard() : '';
+  return html`${setHead('✈️', 'Telegram', L('ភ្ជាប់ Telegram ដើម្បី Approve ក្នុង Group', 'Link Telegram to approve in the group') + (health ? L(' • ពិនិត្យ Bot', ' • check the bot') : ''))}
+    ${link && health ? html`<div class="set-grid"><div class="col">${link}</div><div class="col">${health}</div></div>` : html`${link}${health}`}`;
 }
 
-// ---- v4.9: Bank icons — which Vietnamese bank each bank type shows ----
-const VN_BANKS_SORTED = VN_BANKS.slice().sort((a, b) => a.n.localeCompare(b.n));
-function bankIconsCard() {
-  const d = S.data;
-  if (!S.ui.biDraft) S.ui.biDraft = Object.assign({}, d.settings.bankIcons || {});
-  const types = Array.from(new Set(usedBankTypes().concat(Object.keys(S.ui.biDraft)))).sort();
-  return html`<div class="card" id="biCard"><div class="card-h"><h3>🏦 ${L('Icon ធនាគារ', 'Bank icons')}</h3></div><div class="card-b">
-    <p class="small muted" style="margin-top:0">${L('ប្រភេទធនាគារនីមួយៗបង្ហាញ Logo ធនាគារវៀតណាម។ ជ្រើសធនាគារត្រឹមត្រូវសម្រាប់ប្រភេទដែល App មិនស្គាល់ (ឧ. MTB)។ គ្រប់គ្នាឃើញដូចគ្នា។', 'Each bank type shows the logo of its Vietnamese bank. Pick the right bank for a type the app does not know (e.g. MTB). Everyone sees the same icons.')}</p>
-    ${types.length ? html`<div class="bi-list">${types.map(biRow)}</div>` : html`<div class="small muted">${L('មិនទាន់មានធនាគារ', 'No banks yet')}</div>`}
-    <div class="bi-add" style="margin-top:12px"><input class="input upper" id="biNew" placeholder="${L('ប្រភេទថ្មី ឧ. MTB', 'Another type, e.g. MTB')}" maxlength="20"><button class="btn ghost" data-act="biAdd">➕</button></div>
-    <div class="actions" style="margin-top:12px"><button class="btn" data-act="saveBankIcons">💾 ${t('save')}</button></div></div></div>`;
+// 🏦 Banks & rate
+function rateCard() {
+  const d = S.data, rate = Number(d.settings.exchangeRate) || 0, bad = rateLooksWrong();
+  return html`<div class="card" id="rateCard"><div class="card-h"><h3>💱 ${t('rate')}</h3>${bad ? html`<span class="badge st-Rejected">⚠️ ${L('ត្រូវកែ', 'Needs fixing')}</span>` : html`<span class="badge st-InUse mono">1 USD = ${rate.toLocaleString('en-US')} ₫</span>`}</div><div class="card-b">
+    ${bad ? html`<div class="banner warn" id="rateWarn" style="margin-top:0">⚠️ ${L('អត្រាដែលបានរក្សាទុកគឺ ' + rate + '។ 1 USD ប្រហែល 25,000 VND ដូច្នេះចំនួន USD ក្នុង Report ខុស រហូតដល់កែវា។ សូមវាយអត្រាពិត (ឧ. 25400) ហើយ Save។', 'The saved rate is ' + rate + '. 1 USD is about 25,000 VND, so the USD amounts in reports are wrong until this is fixed. Type the real rate (e.g. 25400) and save.')}</div>` : ''}
+    <div class="field"><label for="setRate">1 USD = ? VND</label><input class="input mono" id="setRate" type="number" inputmode="numeric" min="1000" max="100000" step="1" value="${rate || ''}" placeholder="25400"></div>
+    <div class="rate-prev ${bad ? 'bad-t' : ''}" id="ratePrev">${ratePrev(rate)}</div>
+    <div class="actions" style="margin-top:12px"><button class="btn" data-act="saveRate">💾 ${t('save')}</button></div></div></div>`;
 }
-function biRow(tp) {
+function ratePrev(rate) {
+  const r = Number(rate) || 0;
+  if (!(r >= 1000 && r <= 100000)) return L('អត្រាត្រូវនៅចន្លោះ 1,000 និង 100,000', 'The rate must be between 1,000 and 100,000');
+  return '1,000,000 ₫ = $' + (1000000 / r).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' • $100 = ' + Math.round(100 * r).toLocaleString('en-US') + ' ₫';
+}
+document.addEventListener('input', (e) => {
+  if (!e.target || e.target.id !== 'setRate') return;
+  const p = $('#ratePrev'); if (p) { p.textContent = ratePrev(e.target.value); p.classList.toggle('bad-t', !(Number(e.target.value) >= 1000 && Number(e.target.value) <= 100000)); }
+});
+function agentsCard() {
+  const p = S.profile || {}, d = S.data;
+  return html`<div class="card"><div class="card-h"><h3>🕵️ ${t('agents')}</h3><span class="badge st-InUse">${d.settings.agents.length}</span></div><div class="card-b">
+    <div class="row wrap" style="margin-bottom:12px">${d.settings.agents.map(a => html`<span class="chip" style="cursor:default">${a}</span>`)}</div>
+    ${p.isPrimaryAdmin ? html`<div class="row"><input class="input" id="newAgent" placeholder="Agent A"><button class="btn" data-act="addAgent">➕</button></div>` : html`<div class="xs muted">${L('មានតែ ADMIN ទេដែលបង្កើត Agent ថ្មីបាន', 'Only ADMIN can create new agents')}</div>`}</div></div>`;
+}
+function setBanks() {
+  const d = S.data;
+  const left = [], right = [];
+  if (can('saveExchangeRate')) left.push(rateCard());
+  if (d.settings.agents && d.settings.agents.length) left.push(agentsCard());
+  if (d.features && d.features.bankIcons && can('roleSettings')) right.push(bankIconsCard());
+  return html`${setHead('🏦', L('ធនាគារ & អត្រា', 'Banks & rate'), L('អត្រាប្តូរប្រាក់ Agent និង Icon ធនាគារ ដែលគ្រប់គ្នាឃើញ', 'Exchange rate, agents and the bank icons everyone sees'))}
+    ${left.length > 1 ? html`<div class="set-grid">${left.map(c => html`<div class="col">${c}</div>`)}</div>` : left}${right}`;
+}
+
+// 👥 Users
+function setUsers() {
+  return html`${setHead('👥', L('អ្នកប្រើ', 'Users'), L('បង្កើតគណនី កែ Role, Reset Password, បិទ / បើកគណនី', 'Create accounts, change roles, reset passwords, deactivate'), html`<button class="btn" data-act="userEdit" data-u="">➕ ${L('គណនីថ្មី', 'New account')}</button>`)}
+    <div class="banner info">🔐 ${L('Password ត្រូវមានយ៉ាងហោច 8 តួ មានអក្សរ និងលេខ ហើយមិនដាក់ឈ្មោះគណនី។ គណនីដែលមានស្លាក ⚠️ មាន Password ខ្សោយ ហើយនឹងត្រូវប្តូរ Password ពេល Login លើកក្រោយ។', 'Passwords need 8+ characters with letters and numbers, without the account name. Accounts marked ⚠️ have a weak password and must change it at their next sign-in.')}</div>
+    <div class="card"><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div></div>`;
+}
+
+// 🟢 Online now (Admin & Manager)
+function setOnline() {
+  const me = S.profile || {};
+  const mgr = String(me.role || '').toLowerCase() === 'manager';
+  return html`${setHead('🟢', L('កំពុង Online', 'Online now'), L('អ្នកដែលកំពុង Login ឥឡូវនេះ។ Kick out = Logout គណនីនោះភ្លាមៗ', 'Who is logged in right now. Kick out logs that account out at once'), html`<button class="btn ghost" data-act="olRefresh">⟳ ${L('ផ្ទុកថ្មី', 'Refresh')}</button>`)}
+    <div class="card"><div class="card-h"><h3>👥 ${L('គណនីដែល Login', 'Logged-in accounts')}</h3><span class="xs muted" id="olSub"></span></div><div class="card-b"><div id="olBox">${S.ui.olHtml ? raw(S.ui.olHtml) : html`<div class="ol-list">${[1, 2, 3].map(() => html`<div class="ol-row sk"><div class="sk-av"></div><div class="grow">${skelLines(2)}</div></div>`)}</div>`}</div></div></div>
+    <div class="card"><div class="card-b ol-rules">
+      <div>⎋ <b>${L('Kick out', 'Kick out')}</b> — ${L('គណនីនោះនឹងត្រូវ Logout លើទូរស័ព្ទ ឬកុំព្យូទ័ររបស់គេ ក្នុងរយៈពេលប្រហែល 15 វិនាទី។ គេអាច Login ម្តងទៀតបាន។', 'the account is logged out on its phone or computer within about 15 seconds. They can log in again.')}</div>
+      <div>⛔ ${L('ដើម្បីកុំឱ្យ Login ទៀត សូមប្រើ', 'To stop someone logging in again, use')} ${can('roleSettings') ? html`<a href="#/settings/users">${L('អ្នកប្រើ → បិទគណនី', 'Users → Deactivate')}</a>` : L('អ្នកប្រើ → បិទគណនី', 'Users → Deactivate')}.</div>
+      <div>🔒 ${mgr ? L('Manager អាច Kick out គ្រប់ Role លើកលែងតែ Admin និង Manager ផ្សេងទៀត។', 'A Manager can kick out every role except the Admin and other Managers.') : L('Admin អាច Kick out គ្រប់គណនី។ Manager មិនអាច Kick out Admin ឬ Manager ផ្សេងទៀតទេ។', 'The Admin can kick out any account. Managers cannot kick out the Admin or another Manager.')}</div>
+      <div>🔐 ${L('ត្រូវវាយ Password របស់អ្នកដើម្បីបញ្ជាក់ ហើយវាត្រូវកត់ក្នុង Audit Logs។', 'You confirm with your password, and it is written to the Audit Logs.')}</div></div></div>`;
+}
+let PNH_HM = null;
+function pnhHm(ms) {
+  try { if (!PNH_HM) PNH_HM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Phnom_Penh', hour: '2-digit', minute: '2-digit', hour12: false }); return PNH_HM.format(new Date(ms)); }
+  catch (e) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+}
+function sinceText(ms) { if (!ms) return '-'; const d = pnhYmd(ms); return (d === todayYmd() ? '' : d.slice(8, 10) + '/' + d.slice(5, 7) + ' ') + pnhHm(ms); }
+function agoShort(ms) { const m = Math.floor(Math.max(0, ms) / 60000); return m < 1 ? L('ទើបតែ', 'just now') : m < 60 ? L(m + ' នាទីមុន', m + ' min ago') : L(Math.floor(m / 60) + ' ម៉ោងមុន', Math.floor(m / 60) + ' h ago'); }
+function devIc(dev) { return /iPhone|iPad|Android/i.test(dev || '') ? '📱' : '💻'; }
+function olRow(s, now) {
+  const idle = now - (s.seen || s.since || now), live = idle < 5 * 60000;
+  return html`<div class="ol-row ${s.me ? 'me' : ''}" data-ol="${s.username}">
+    <div class="ol-av"><div class="avatar">${initials(s.username)}</div><i class="ol-dot ${live ? 'live' : 'idle'}" title="${live ? L('សកម្ម', 'Active now') : L('ស្ងាត់', 'Idle')}"></i></div>
+    <div class="grow ol-info"><div class="ol-name"><b class="ellipsis">${s.staffName || s.username}</b><span class="mono xs muted">${s.username}</span>${s.me ? html`<span class="badge st-InUse">${L('អ្នក', 'You')}</span>` : ''}</div>
+      <div class="ol-meta"><span class="ol-role">${s.role || '-'}</span>${s.device ? html`<span>${devIc(s.device)} ${s.device}</span>` : ''}<span>🕘 ${L('Login ពី', 'In since')} ${sinceText(s.since)}</span><span class="${live ? 'ok-t' : ''}">${live ? '● ' + L('សកម្ម', 'Active now') : L('សកម្មចុងក្រោយ ', 'Last active ') + agoShort(idle)}</span></div></div>
+    <div class="ol-act">${s.canKick ? html`<button type="button" class="btn sm bad-ghost" data-act="kickUser" data-u="${s.username}">⎋ Kick out</button>`
+      : s.me ? html`<span class="xs muted">${L('ឧបករណ៍នេះ', 'This device')}</span>`
+      : html`<span class="ol-lock" title="${L('Manager មិនអាច Kick out Admin ឬ Manager ផ្សេងបានទេ', 'A Manager cannot kick out the Admin or another Manager')}">🔒 ${L('មិនអាច Kick', 'Cannot kick out')}</span>`}</div></div>`;
+}
+async function loadOnline(btn, quiet) {
+  const box = $('#olBox'); if (!box) return;
+  clearTimeout(S.ui.olT);
+  if (btn) busy(btn, true);
+  try {
+    const r = await api('sessions', {}, quiet ? { bg: true } : null);
+    S.ui.olList = r.sessions || [];
+    S.ui.olCount = S.ui.olList.length;
+    const now = r.now || Date.now();
+    if (!$('#olBox')) return;
+    const out = S.ui.olList.length ? html`<div class="ol-list">${S.ui.olList.map(s => olRow(s, now))}</div>` : emptyBox('🌙', L('គ្មាននរណា Login ទេ', 'Nobody is logged in'));
+    S.ui.olHtml = rv(out);
+    mount($('#olBox'), out);
+    const n = $('[data-set-n="online"]'); if (n) { n.textContent = String(S.ui.olCount); n.classList.remove('hidden'); }
+    const sub = $('#olSub'); if (sub) sub.textContent = L(S.ui.olCount + ' នាក់ • ', S.ui.olCount + ' online • ') + L('ផ្ទុក ', 'updated ') + pnhHm(Date.now());
+  } catch (e) { if ($('#olBox') && !(e && e.code === 'AUTH')) mount($('#olBox'), html`<div class="banner bad">${e.message}</div>`); }
+  finally {
+    if (btn) busy(btn, false);
+    // refresh by itself every 30 s while this page is open
+    S.ui.olT = setTimeout(() => { if ($('#olBox') && document.visibilityState === 'visible') loadOnline(null, true); }, 30000);
+  }
+}
+ACTIONS.olRefresh = (b) => loadOnline(b);
+ACTIONS.kickUser = (b) => {
+  const s = (S.ui.olList || []).find(x => x.username === b.dataset.u); if (!s) return;
+  confirmPwd('⎋ Kick out • ' + s.username, async (pwd, m) => {
+    const r = await api('kickUser', { username: s.username, actionPassword: pwd });
+    doneMsg(m, r);
+    loadOnline();
+    return null;
+  }, { label: '⎋ Kick out', kind: 'bad', tone: 'warn',
+    summary: html`<div class="ol-row" style="margin-bottom:12px"><div class="ol-av"><div class="avatar">${initials(s.username)}</div></div><div class="grow ol-info"><div class="ol-name"><b>${s.staffName || s.username}</b><span class="mono xs muted">${s.username}</span></div><div class="ol-meta"><span class="ol-role">${s.role}</span>${s.device ? html`<span>${devIc(s.device)} ${s.device}</span>` : ''}</div></div></div>`,
+    note: L(s.username + ' នឹងត្រូវ Logout ភ្លាមៗ ហើយអ្វីដែលគេកំពុងវាយនឹងបាត់។ គេអាច Login ម្តងទៀតបាន។', s.username + ' is logged out at once, and anything they were typing is lost. They can log in again.') });
+};
+
+// 🛡️ Role permissions
+function setRoles() {
+  const d = S.data;
+  return html`${setHead('🛡️', L('សិទ្ធិ Role', 'Role permissions'), L('ជួរឈរ និងប៊ូតុងដែល Role នីមួយៗអាចប្រើ', 'The columns and buttons each role can use'), html`<button class="btn" data-act="saveRoles">💾 ${t('save')}</button>`)}
+    <div class="banner info">👆 ${L('ជ្រើស Role ម្តងមួយ → បើក/បិទ សិទ្ធិនីមួយៗ → ចុច 💾 រក្សាទុក។ ការកែមិនទាន់រក្សាទុក មានសញ្ញា ● ហើយអាចចុច ↩️ មិនយក បាន។', 'Pick one role → switch each permission on/off → press 💾 Save. Unsaved changes are marked ● and can be undone with ↩️.')}
+      <details class="perm-more"><summary>${L('ព័ត៌មានបន្ថែម', 'More info')}</summary>✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app.')}<br>⚠️ ${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4)។', 'While the old system and v4 run side by side, edit permissions in one place only (v4).')}</details></div>
+    <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>`;
+}
+
+// 📱 This device
+function devName() {
+  const ua = navigator.userAgent || '';
+  const os = /iPad/.test(ua) ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return [os, br].filter(Boolean).join(' • ') || '-';
+}
+function setDevice() {
+  const d = S.data || {};
+  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  return html`${setHead('📱', L('ឧបករណ៍នេះ', 'This device'), L('ឯកសារដែលរក្សាទុកលើឧបករណ៍នេះ និងកំណែ App', 'Files kept on this device and the app version'))}
+    <div class="set-grid"><div class="col">${storageCard()}</div>
+    <div class="col"><div class="card"><div class="card-h"><h3>ℹ️ ${L('អំពី App', 'About the app')}</h3>${d.version && verLt(d.version, MIN_SERVER) ? html`<span class="badge st-Pending">⚠️ Server ${d.version}</span>` : html`<span class="badge st-InUse">✓ ${L('ធម្មតា', 'Up to date')}</span>`}</div><div class="card-b">
+      <dl class="about-list"><dt>App</dt><dd class="mono">v${APP_VERSION}</dd><dt>Server</dt><dd class="mono">${d.version ? 'v' + d.version : '-'}</dd>
+        <dt>${L('ឧបករណ៍', 'Device')}</dt><dd>${devIc(devName())} ${devName()}</dd><dt>${L('ដំឡើង', 'Installed')}</dt><dd>${standalone ? '✓ ' + L('ពី Home Screen', 'Home Screen app') : L('ក្នុង Browser', 'In the browser')}</dd>
+        <dt>${L('ពណ៌', 'Theme')}</dt><dd><button class="btn sm ghost" data-act="toggleTheme">🌓 ${t('theme')}</button></dd></dl>
+      <div class="actions" style="margin-top:14px"><button class="btn bad-ghost" data-act="logout">⎋ ${t('logout')}</button></div></div></div></div></div>`;
+}
+
+// ---- v4.9: Bank icons — which Vietnamese bank each bank type shows (v4.10: remove + unsaved marks) ----
+const VN_BANKS_SORTED = VN_BANKS.slice().sort((a, b) => a.n.localeCompare(b.n));
+function bankTypeCounts() { const n = {}; ((S.data && S.data.banks) || []).forEach(b => { const tp = String(b.bankType || '').trim().toUpperCase(); if (tp) n[tp] = (n[tp] || 0) + 1; }); return n; }
+function biSaved() { return (S.data && S.data.settings && S.data.settings.bankIcons) || {}; }
+function biChanges() {
+  const draft = S.ui.biDraft || {}, before = biSaved();
+  return Array.from(new Set(Object.keys(draft).concat(Object.keys(before)))).filter(k => (draft[k] || '') !== (before[k] || ''));
+}
+function bankIconsCard() {
+  if (!S.ui.biDraft) S.ui.biDraft = Object.assign({}, biSaved());
+  const cnt = bankTypeCounts();
+  const types = Array.from(new Set(usedBankTypes().concat(Object.keys(S.ui.biDraft)))).sort();
+  const ch = biChanges();
+  return html`<div class="card" id="biCard"><div class="card-h"><h3>🏦 ${L('Icon ធនាគារ', 'Bank icons')}</h3><span class="badge st-InUse">${types.length}</span></div><div class="card-b">
+    <p class="small muted" style="margin-top:0">${L('ប្រភេទធនាគារនីមួយៗបង្ហាញ Logo ធនាគារវៀតណាម។ ជ្រើសធនាគារត្រឹមត្រូវសម្រាប់ប្រភេទដែល App មិនស្គាល់ (ឧ. MTB)។ 🗑 ដក Icon = បង្ហាញតែពណ៌ និងអក្សរ។ គ្រប់គ្នាឃើញដូចគ្នា។', 'Each bank type shows the logo of its Vietnamese bank. Pick the right bank for a type the app does not know (e.g. MTB). 🗑 Remove icon = show only the color and the letters. Everyone sees the same icons.')}</p>
+    ${types.length ? html`<div class="bi-list">${types.map(tp => biRow(tp, cnt[tp] || 0))}</div>` : html`<div class="small muted">${L('មិនទាន់មានធនាគារ', 'No banks yet')}</div>`}
+    <div class="bi-add" style="margin-top:12px"><input class="input upper" id="biNew" placeholder="${L('ប្រភេទថ្មី ឧ. MTB', 'Another type, e.g. MTB')}" maxlength="20"><button class="btn ghost" data-act="biAdd">➕</button></div>
+    <div class="bi-foot"><button class="btn ${ch.length ? '' : 'ghost'}" data-act="saveBankIcons">💾 ${t('save')}</button>${ch.length ? html`<span class="bi-dirty">● ${L(ch.length + ' ការកែមិនទាន់រក្សាទុក', ch.length + (ch.length === 1 ? ' change' : ' changes') + ' not saved')}</span><button type="button" class="btn sm ghost" data-act="biUndo">↩️ ${L('មិនយក', 'Undo')}</button>` : ''}</div></div></div>`;
+}
+function biRow(tp, n) {
   const cur = S.ui.biDraft[tp] || '', auto = autoBank(tp);
-  return html`<div class="bi-row"><span class="bi-ic" data-bi-ic="${tp}">${bankIcon(tp, 'logo', '', cur)}</span><div class="grow"><div class="b mono">${tp}</div>
+  const changed = cur !== (biSaved()[tp] || '');
+  const rm = !n ? { ic: '🗑', label: L('លុបចេញ', 'Remove'), title: L('លុបប្រភេទនេះចេញពីបញ្ជី', 'Remove this type from the list'), cls: 'bad-ghost' }
+    : cur !== 'NONE' ? { ic: '🗑', label: L('ដក Icon', 'Remove icon'), title: L('បង្ហាញតែពណ៌ និងអក្សរ (គ្មាន Logo)', 'Show only the color and letters (no logo)'), cls: 'bad-ghost' }
+    : { ic: '↩️', label: L('បង្ហាញ Logo', 'Show logo'), title: L('ត្រឡប់ទៅស្វ័យប្រវត្តិ', 'Back to automatic'), cls: 'ghost' };
+  return html`<div class="bi-row ${changed ? 'chg' : ''}" data-bi-row="${tp}"><span class="bi-ic" data-bi-ic="${tp}">${bankIcon(tp, 'logo', '', cur)}</span><div class="grow">
+    <div class="bi-top"><b class="mono">${tp}</b><span class="xs muted">${n ? n + ' ' + (n === 1 ? 'bank' : 'banks') : L('មិនទាន់ប្រើ', 'not used yet')}</span>${changed ? html`<span class="bi-chg">● ${L('មិនទាន់រក្សាទុក', 'not saved')}</span>` : ''}</div>
     <select class="input bi-sel" data-bt="${tp}" aria-label="${tp}">
       <option value="" ${!cur ? raw('selected') : ''}>${L('ស្វ័យប្រវត្តិ', 'Auto')} — ${auto ? auto.n : L('មិនស្គាល់', 'not recognised')}</option>
       <option value="NONE" ${cur === 'NONE' ? raw('selected') : ''}>${L('គ្មាន Logo (ពណ៌ប៉ុណ្ណោះ)', 'No logo (color only)')}</option>
       ${VN_BANKS_SORTED.map(b => html`<option value="${b.k.toUpperCase()}" ${cur === b.k.toUpperCase() ? raw('selected') : ''}>${b.n} (${b.k.toUpperCase()})</option>`)}
-    </select></div></div>`;
+    </select></div>
+    <button type="button" class="btn sm ${rm.cls} bi-rm" data-act="biRemove" data-bt="${tp}" title="${rm.title}" aria-label="${rm.label} ${tp}">${rm.ic}<span class="bi-rm-l"> ${rm.label}</span></button></div>`;
+}
+function biRedraw(focusType) {
+  const card = $('#biCard'); if (!card) return;
+  card.outerHTML = rv(bankIconsCard());
+  if (focusType) { const sel = $('.bi-sel[data-bt="' + focusType + '"]'); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); } }
 }
 document.addEventListener('change', (e) => {
   const s = e.target; if (!s || !s.classList || !s.classList.contains('bi-sel') || !S.ui.biDraft) return;
   const tp = s.dataset.bt;
   if (s.value) S.ui.biDraft[tp] = s.value; else delete S.ui.biDraft[tp];
-  const ic = $('[data-bi-ic="' + tp + '"]'); if (ic) mount(ic, bankIcon(tp, 'logo', '', s.value));
+  biRedraw();
+  const again = $('.bi-sel[data-bt="' + tp + '"]'); if (again) again.focus({ preventScroll: true });
 });
 ACTIONS.biAdd = () => {
   const tp = val('biNew').toUpperCase().replace(/[^A-Z0-9 _.-]/g, '').trim().slice(0, 20);
   if (!tp || !S.ui.biDraft) return;
   if (!(tp in S.ui.biDraft) && usedBankTypes().indexOf(tp) < 0) S.ui.biDraft[tp] = (autoBank(tp) && autoBank(tp).k.toUpperCase()) || 'NONE';
-  const card = $('#biCard'); if (card) card.outerHTML = rv(bankIconsCard());
-  const sel = $('.bi-sel[data-bt="' + tp + '"]'); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); }
+  biRedraw(tp);
 };
+ACTIONS.biRemove = (b) => {
+  const tp = b.dataset.bt; if (!tp || !S.ui.biDraft) return;
+  const used = (bankTypeCounts()[tp] || 0) > 0;
+  if (!used) { delete S.ui.biDraft[tp]; toast(L(tp + ' ត្រូវបានដកចេញ — ចុច 💾 រក្សាទុក', tp + ' removed — press 💾 Save to keep it'), 'warn'); }
+  else if (S.ui.biDraft[tp] === 'NONE') { delete S.ui.biDraft[tp]; toast(L(tp + ': បង្ហាញ Logo វិញ — ចុច 💾 រក្សាទុក', tp + ': logo back — press 💾 Save to keep it'), 'warn'); }
+  else { S.ui.biDraft[tp] = 'NONE'; toast(L(tp + ': ដក Icon (ពណ៌ប៉ុណ្ណោះ) — ចុច 💾 រក្សាទុក', tp + ': icon removed (color only) — press 💾 Save to keep it'), 'warn'); }
+  biRedraw();
+};
+ACTIONS.biUndo = () => { S.ui.biDraft = Object.assign({}, biSaved()); biRedraw(); toast(L('បានត្រឡប់ទៅដូចមុនវិញ', 'Changes undone'), 'ok'); };
 ACTIONS.saveBankIcons = () => {
   const draft = Object.assign({}, S.ui.biDraft || {});
-  const before = (S.data.settings && S.data.settings.bankIcons) || {};
-  const keys = Array.from(new Set(Object.keys(draft).concat(Object.keys(before))));
-  const ch = keys.filter(k => (draft[k] || '') !== (before[k] || ''));
+  const ch = biChanges();
   if (!ch.length) return toast(L('មិនមានការកែទេ', 'Nothing has changed'), 'warn');
+  const cnt = bankTypeCounts();
+  const to = (k) => draft[k] === 'NONE' ? '🗑 ' + L('គ្មាន Logo', 'No logo') : draft[k] ? (VN_BANK_BY_KEY[draft[k]] || { n: draft[k] }).n : !cnt[k] ? '🗑 ' + L('លុបចេញ', 'Removed') : L('ស្វ័យប្រវត្តិ', 'Auto');
   confirmPwd('🏦 ' + L('Icon ធនាគារ', 'Bank icons'), async (pwd) => {
     const r = await api('saveSettings', { bankIcons: draft, actionPassword: pwd });
     S.ui.biDraft = null;
     if (r && r.settings && r.settings.bankIcons) S.data.settings.bankIcons = r.settings.bankIcons;
     return r;
-  }, { label: '💾 ' + t('save'), kind: 'ok', summary: html`<div class="cf-sum">${ch.map(k => html`<div class="row" style="gap:8px;margin:4px 0">${bankIcon(k, 'bk-mini', '', draft[k] || '')}<b class="mono">${k}</b> → ${draft[k] === 'NONE' ? L('គ្មាន Logo', 'No logo') : draft[k] ? (VN_BANK_BY_KEY[draft[k]] || { n: draft[k] }).n : L('ស្វ័យប្រវត្តិ', 'Auto')}</div>`)}</div>` });
+  }, { label: '💾 ' + t('save'), kind: 'ok', summary: html`<div class="cf-sum">${ch.map(k => html`<div class="row" style="gap:8px;margin:4px 0">${bankIcon(k, 'bk-mini', '', draft[k] || '')}<b class="mono">${k}</b> → ${to(k)}</div>`)}</div>` });
 };
 
 // ---- v4.5: Files on this phone (photos + a copy of the data) ----
@@ -3326,6 +3512,7 @@ ACTIONS.saveRoles = () => {
 };
 ACTIONS.saveRate = () => {
   const rate = Number(val('setRate'));
+  if (!(rate >= 1000 && rate <= 100000)) return toast(L('សូមវាយអត្រាចន្លោះ 1,000 និង 100,000 (ឧ. 25400)', 'Type a rate between 1,000 and 100,000 (e.g. 25400)'), 'bad');
   confirmPwd(t('rate') + ': ' + rate.toLocaleString('en-US'), (pwd) => api('saveSettings', { exchangeRate: rate, actionPassword: pwd }));
 };
 ACTIONS.addAgent = () => {
@@ -3527,6 +3714,7 @@ async function loadUsers() {
     </tbody></table></div>`;
     S.ui.usersHtml = rv(out);
     mount($('#usersBox'), out);
+    const n = $('[data-set-n="users"]'); if (n) { n.textContent = String(r.users.length); n.classList.remove('hidden'); }
   } catch (e) { mount(box, html`<div class="banner bad">${e.message}</div>`); }
 }
 ACTIONS.userEdit = (b) => {
