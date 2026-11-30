@@ -993,3 +993,16 @@ html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; t
 /* keep the busy bar and tall sheets below the status bar (iPhone Home Screen app) */
 #netbar { top: var(--safe-t); }
 @media (max-width: 640px) { .modal, .modal.wide, .modal.full { max-height: min(94dvh, calc(100dvh - var(--safe-t) - 8px)); } }
+
+/* ---- v4.6: Telegram link (tap Open Telegram → Start → come back) + Telegram check (Admin) ---- */
+.tg-who { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 14px; overflow-wrap: anywhere; }
+.tgl { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.tgl-steps { margin: 0; padding-left: 22px; font-size: 14px; line-height: 1.65; color: var(--text-2); }
+.tgl-code { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--primary-soft); border: 1px dashed color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.tgl-num { font-size: 26px; font-weight: 800; letter-spacing: 4px; color: var(--primary); line-height: 1.2; }
+.tgl-state { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.tgl .spin, .tgh-wait .spin, #tghBody .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--primary) 25%, transparent); border-top-color: var(--primary); display: inline-block; animation: spin .8s linear infinite; vertical-align: -2px; flex: none; }
+.tgh-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 13.5px; }
+.tgh-kv .k { color: var(--muted); }
+.tgh-kv .v { overflow-wrap: anywhere; }
+@media (max-width: 380px) { .tgh-kv { grid-template-columns: minmax(0, 1fr); gap: 2px; } .tgh-kv .v { margin-bottom: 6px; } .tgl-num { font-size: 22px; letter-spacing: 3px; } }
