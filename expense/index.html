@@ -226,6 +226,23 @@
   #cvDark { position: absolute; inset: 0; z-index: 5; background: #000; color: rgba(255, 255, 255, .35); display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); font-size: 13px; }
   #cvDark.hidden { display: none; }
   html.native #installBar, html.native #iosBar, html.native #ntfBar { display: none !important; }
+  /* 2.2.4: the iPhone app's own video call: its pictures are under this page, so the page is see-through there (the
+     iPhone app draws the other person's picture full screen and its own small picture in the top right corner) */
+  html.natvid, html.natvid body { background: transparent !important; }
+  html.natvid #app { visibility: hidden; }
+  html.natvid #callView { background: transparent !important; }
+  html.natvid #callView .cv-bg, html.natvid #callView .cv-shade, html.natvid #cvRemote, html.natvid #cvLocal { display: none !important; }
+  html.natvid #callView .cv-avw, html.natvid #callView .cv-av { display: none !important; }
+  html.natvid #callView .cv-top { text-shadow: 0 1px 5px rgba(0, 0, 0, .75); }
+  /* 2.2.4: "… wants to switch to video" with Switch to video / Not now */
+  .cv-ask { position: absolute; left: 16px; right: 16px; bottom: calc(132px + env(safe-area-inset-bottom)); z-index: 7; background: rgba(15, 23, 42, .9); border-radius: 18px; padding: 14px 14px 12px; text-align: center; color: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); animation: cvAskIn .25s ease-out; }
+  .cv-ask.hidden { display: none; }
+  .cv-ask p { margin: 0 0 11px; font-weight: 700; font-size: 16px; line-height: 1.35; }
+  .cv-ask div { display: flex; gap: 10px; justify-content: center; }
+  .cv-ask button { flex: 1; max-width: 180px; border: 0; border-radius: 12px; padding: 12px 10px; font: inherit; font-weight: 700; font-size: 15px; color: #fff; background: rgba(255, 255, 255, .16); }
+  .cv-ask button.yes { background: #16a34a; }
+  .cv-ask button:active { transform: scale(.96); }
+  @keyframes cvAskIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
   .cv-tile { transition: box-shadow .15s; }
   .cv-tile.speaking { box-shadow: inset 0 0 0 3px #22c55e, 0 0 18px rgba(34, 197, 94, .45); }
   /* 1.1.35: a chat video, full screen, playing while it downloads */
@@ -330,7 +347,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 47, LUPD = false;
+  var LAUNCHER_V = 48, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -640,6 +657,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (d.pick === true) NAT.pick = true;
       /* 2.2.3: the iPhone app can answer a call that rings here itself (see cvYesTap) */
       if (d.nans === true) NAT.nans = true;
+      /* 2.2.4: the iPhone app's own call has video (its call screen gets Video / Camera / Flip, and the question) */
+      if (d.nvid === true) NAT.nvid = true;
       if (typeof d.version === 'string') NAT.version = d.version.slice(0, 30);
       natToApp();
     } else if (d.t === 'go') {
@@ -1133,7 +1152,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   };
   var CT0 = { video: 'Video', camOn: '{0} turned on the camera', calling: 'Calling…', ringing: 'Ringing…', connecting: 'Connecting…', reconnecting: 'Reconnecting…', inVoice: 'Incoming voice call', inVideo: 'Incoming video call',
     picked: 'Answered on their iPhone — connecting when they open the app…', accept: 'Accept', decline: 'Decline', end: 'End', mute: 'Mute', unmute: 'Unmute', cam: 'Camera', flip: 'Flip', ear: 'Ear', earHint: 'Tap twice to light the screen', ended: 'Call ended', declined: 'Declined', busy: 'Busy',
-    noanswer: 'No answer', weak: 'Weak connection — the voice may break up', micFix: 'Microphone restarted', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
+    noanswer: 'No answer', vidAsk: '{0} wants to switch to video', vidYes: 'Switch to video', vidNot: 'Not now', vidStays: '{0} stays on voice for now', vidWait: 'Asking {0} to turn on the camera…', weak: 'Weak connection — the voice may break up', micFix: 'Microphone restarted', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
   function ct(k, a) { var t = (CV && CV.txt && CV.txt[k]) || CT0[k] || k; return a === undefined ? t : String(t).replace('{0}', a); }
   function cvSend(m) {
     try { if (CV && CV.src) { CV.src.postMessage(m, CV.org); return; } } catch (e) {}
@@ -1210,10 +1229,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     on('cvYes', function () { cvYesTap(); });
     on('cvEnd', function () { cvBye(); cvSend({ type: 'tem-call-hangup' }); cvStop(ct('ended')); });
     on('cvMute', function () { CV.muted = !CV.muted; cvTracks('audio', !CV.muted); cvCtlAll('mute:' + (CV.muted ? 1 : 0)); cvDraw(); });
-    on('cvCam', function () { cvCamSet(!CV.camOff); });
+    on('cvCam', function () { cvCamSet(!CV.camOff); rcvSet(CV, !CV.spk); });
     on('cvFlip', function () { cvFlip(); });
     on('cvVid', function () { cvToVideo(); });
-    on('cvSpk', function () { cvRoute(!CV.spk); cvDraw(); });
+    on('cvSpk', function () { cvRoute(!CV.spk); rcvSet(CV, !CV.spk); cvDraw(); });
     on('cvEar', function () { var dk = $('cvDark'); dk.textContent = ct('earHint'); dk.classList.remove('hidden'); });
     cvPeerUi();
   }
@@ -1289,6 +1308,52 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     b.textContent = 'App ' + String(d.app || '').slice(0, 20) + ' · 🔊 ' + (CV ? (CV.spk ? 'on' : 'off') : NC ? (NC.spk ? 'on' : 'off') : '-') + '\n' + (lines.join('\n') || '-');
     b.scrollTop = b.scrollHeight;
   }
+  /* ===== 2.2.4: "… wants to switch to video" =====
+     The other person turned the camera on during a voice call: a clear question (before: only their picture, or nothing
+     at all when the iPhone app ran the call). Switch to video = your camera too; Not now = they are told ("vid:no") and
+     their camera goes off again. For a call in this page and for the iPhone app's own call alike. */
+  function cvAskShow(name, yes, no) {
+    var v = $('callView'), a = $('cvAsk');
+    if (!a) { a = document.createElement('div'); a.id = 'cvAsk'; a.className = 'cv-ask hidden'; a.setAttribute('role', 'alertdialog'); v.appendChild(a); }
+    a.innerHTML = '<p></p><div><button type="button" id="cvAskNo"></button><button type="button" class="yes" id="cvAskYes"></button></div>';
+    a.querySelector('p').textContent = ct('vidAsk', name || '');
+    $('cvAskNo').textContent = ct('vidNot'); $('cvAskYes').textContent = ct('vidYes');
+    $('cvAskNo').onclick = function () { cvAskHide(); no(); };
+    $('cvAskYes').onclick = function () { cvAskHide(); yes(); };
+    a.classList.remove('hidden');
+  }
+  function cvAskHide() { var a = $('cvAsk'); if (a) a.classList.add('hidden'); }
+  function cvAskOpen() { var a = $('cvAsk'); return !!a && !a.classList.contains('hidden'); }
+  /* ===== 2.2.4: the iPhone's earpiece for a call in this page =====
+     WebKit plays a page's call on the loudspeaker on the iPhone ("default to speaker") unless the page picks the iPhone's
+     "Receiver" (earpiece) as its speaker for the other person's voice (setSinkId; WebKit allows it only within a tap, once
+     the microphone is on). Tried in the iPhone app only, at the taps that want the earpiece (Speaker off, Camera off,
+     Accept of a voice call); what WebKit allowed goes to the call sound log (no device names). */
+  var RCV = { id: '' };
+  function rcvOn() { return NAT.on && NAT.platform === 'ios'; }
+  function rcvLog(t) { if (rcvOn()) natSend({ t: 'rlog', s: String(t).slice(0, 120) }); }
+  function rcvFind(log) {
+    if (!rcvOn() || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return Promise.resolve('');
+    return navigator.mediaDevices.enumerateDevices().then(function (ds) {
+      var outs = ds.filter(function (d) { return d.kind === 'audiooutput'; });
+      var r = outs.filter(function (d) { var l = String(d.label || ''); return d.deviceId && d.deviceId !== 'default' && /receiver|earpiece|iphone/i.test(l) && !/speaker|default/i.test(l); })[0];
+      RCV.id = r ? r.deviceId : '';
+      if (log) rcvLog('speakers listed: ' + outs.length + (r ? ', earpiece found' : ', no earpiece'));
+      return RCV.id;
+    }).catch(function () { return ''; });
+  }
+  function rcvSet(c, ear) {
+    if (!rcvOn() || !c || c.group) return;
+    var a = $('cvAudio');
+    if (!a || typeof a.setSinkId !== 'function') { if (!RCV.noApi) { RCV.noApi = 1; rcvLog('earpiece: setSinkId not here'); } return; }
+    var go = function (id) {
+      a.setSinkId(id).then(function () { RCV.on = !!id; rcvLog('earpiece ' + (id ? 'chosen' : 'let go') + ': ok'); })
+        .catch(function (e) { rcvLog('earpiece ' + (id ? 'chosen' : 'let go') + ': ' + ((e && e.name) || 'error')); });
+    };
+    if (!ear) { if (RCV.on) go(''); return; }
+    if (RCV.id) { go(RCV.id); return; }
+    rcvFind(true).then(function (id) { if (id) go(id); });
+  }
   function cvHint(t) {
     var v = $('callView'), h = $('cvHint');
     if (!h) { h = document.createElement('div'); h.id = 'cvHint'; h.className = 'cv-hint'; v.appendChild(h); }
@@ -1300,7 +1365,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function cvToVideo() {
     var c = CV, p = c && c.peers.p;
     if (!c || c.group || c.video || c.vidBusy || !p || !p.dc || p.dc.readyState !== 'open') return;
-    c.vidBusy = true;
+    c.vidBusy = true; cvAskHide();
+    /* 2.2.4: they get the question; a note here until they answer it */
+    if (!(p.hasVideo && !p.camOff)) cvHint(ct('vidWait', $('cvName').textContent || ''));
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } }).then(function (st) {
       if (CV !== c) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
       var vt = st.getVideoTracks()[0];
@@ -1467,6 +1534,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function cvOpen(src, org, d) {
     try { if (VP) $('vpVid').pause(); } catch (e) {}
     if (NC) { clearInterval(NC.timer); WAKE.want = !!NC.wake0; NC = null; }
+    document.documentElement.classList.remove('natvid'); cvAskHide();
     var w0 = CV ? CV.wake0 : WAKE.want;
     if (CV) cvStop('', true);
     WAKE.want = w0;
@@ -1636,7 +1704,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         /* the picture only — the sound plays once, from its own player (playing it twice made an echo / hiss) */
         var rv = c.group ? (function () { cvPeerUi(); var t = $('cvt_' + id); return t && t.querySelector('video'); })() : $('cvRemote');
         if (rv) { rv.muted = true; rv.srcObject = st; rv.play().catch(function () {}); }
-        if (!c.group && !c.video && c.st === 'live') cvHint('📹 ' + ct('camOn', $('cvName').textContent || ''));
+        /* 2.2.4: the clear question instead of a short note */
+        if (!c.group && !c.video && c.st === 'live' && !cvAskOpen()) {
+          cvAskShow($('cvName').textContent || '', function () { if (CV === c) cvToVideo(); }, function () { if (CV === c) { try { p.dc.send('vid:no'); } catch (er) {} } });
+        }
         cvDraw(); cvIdleArm();
       } else {
         var au = c.group ? cvPeerAudio(id) : $('cvAudio');
@@ -1699,10 +1770,12 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       return;
     }
     if (m.indexOf('sdp:') === 0) { try { cvSdp(p, JSON.parse(m.slice(4))); } catch (e) {} return; }
+    /* 2.2.4: they said "not now" to my video: my camera goes off again (back to a voice call), and a short note */
+    if (m === 'vid:no') { if (!c.group) { cvHint(ct('vidStays', $('cvName').textContent || '')); if (c.video && !c.camOff) cvCamSet(true); } return; }
     var k = m.split(':');
     if (k[0] === 'clk' && !c.group && c.role === 'in') { var ms = Number(k[1]); if (ms >= 0 && ms < 600000) cvClock(Date.now() - ms); return; }
     if (k[0] === 'mute') p.muted = k[1] === '1';
-    if (k[0] === 'cam') { p.camOff = k[1] === '0'; if (!c.group) { cvDraw(); return; } }
+    if (k[0] === 'cam') { p.camOff = k[1] === '0'; if (!c.group) { if (p.camOff) cvAskHide(); cvDraw(); return; } }
     cvPeerUi();
   }
   function cvPeerGone(id, quiet) {
@@ -1789,16 +1862,17 @@ var APP_URL = String(window.TRIP_APP_URL || '');
      app's own call (the one answered on the locked iPhone) follows the Speaker button. So Accept asks the iPhone app to
      answer it; its call screen then shows here (ncallShow) and the app's page lets the call go (tem-call-native). The
      app's page stops ringing at once (tem-call-quiet). The iPhone app says no (a video or group call, no call push for it,
-     an older app) or does not answer within 3.5 s: the call is answered here as before. */
+     an older app) or does not answer within 7 s: the call is answered here as before. */
   function cvYesTap() {
     var c = CV;
     if (!c || c.accepted || c.natAsk) return;
-    if (c.role === 'in' && !c.group && !c.video && !c.fast && c.cid && NAT.on && NAT.platform === 'ios' && NAT.nans) {
+    if (c.role === 'in' && !c.group && (!c.video || NAT.nvid) && !c.fast && c.cid && NAT.on && NAT.platform === 'ios' && NAT.nans) {
       c.natAsk = true; cvToneStop(); natSend({ t: 'ringStop' });
       cvSend({ type: 'tem-call-quiet', cid: c.cid });
       cvStatus(ct('connecting')); cvDraw();
       natSend({ t: 'nanswer', cid: c.cid, name: $('cvName').textContent || '' });
-      c.natT = setTimeout(function () { if (CV === c && c.natAsk && !c.natOk) { c.natAsk = false; cvAccept(); } }, 3500);
+      /* 2.2.4: 7 s (the iPhone app waits up to 1.5 s for the call push and asks iOS again for up to 3 s when it is busy) */
+      c.natT = setTimeout(function () { if (CV === c && c.natAsk && !c.natOk) { c.natAsk = false; cvAccept(); } }, 7000);
       return;
     }
     cvAccept();
@@ -1825,6 +1899,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     natEarly(CV);
     cvStatus(ct('connecting')); cvDraw();
     cvMedia().catch(function () {});
+    if (!CV.video) rcvSet(CV, true);
     cvSend({ type: 'tem-call-accept' });
   }
   function cvAnswer(sdp, peer) {
@@ -1968,7 +2043,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function cvPreHide() { if (CV) return; var v = $('callView'); v.classList.add('hidden'); v.classList.remove('pre', 'opening'); }
   function cvStop(text, quick) {
     var c = CV; if (!c) return;
-    CV = null;
+    CV = null; cvAskHide();
     var lg = $('cvLog'); if (lg) lg.remove();
     natSend({ t: 'call', st: 'end' });
     clearInterval(c.timer); if (c.tone) toneOff(); clearInterval(c.vib); clearInterval(c.spkT); clearInterval(c.netT); clearInterval(c.micT); clearTimeout(c.idleT);
@@ -2034,6 +2109,16 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var spkFresh = c.spkTap && Date.now() - c.spkTap < 5000 && !!d.spk !== !!c.spk;
     if (!spkFresh) { c.spk = !!d.spk; if (c.spkTap && !!d.spk === !!c.spk) c.spkTap = 0; }
     c.st = st; c.cid = String(d.cid || c.cid || '');
+    /* 2.2.4: video in the iPhone app's own call: its pictures are under this screen (see-through), the question when the
+       other person turned the camera on, a note when they said not now */
+    var camFresh = c.camTap && Date.now() - c.camTap < 3000 && !!d.camOff !== !!c.camOff;
+    c.vid = !!d.vid; if (!camFresh) { c.camOff = !!d.camOff; c.camTap = 0; } c.pvid = !!d.pvid;
+    document.documentElement.classList.toggle('natvid', c.pvid);
+    v.classList.toggle('video', c.vid || c.pvid); v.classList.toggle('has-remote', c.pvid);
+    if (d.ask && !c.vid) {
+      if (!cvAskOpen()) cvAskShow(name, function () { if (NC === c) natSend({ t: 'ncall', op: 'vid' }); }, function () { if (NC === c) natSend({ t: 'ncall', op: 'vidno' }); });
+    } else if (cvAskOpen()) cvAskHide();
+    if (d.vno && !c.vnoSaid) { c.vnoSaid = true; cvHint(ct('vidStays', name)); } else if (!d.vno) c.vnoSaid = false;
     var t0 = Number(d.t0) || 0;
     if (t0 > 0 && t0 <= Date.now() + 5000) c.t0 = t0;
     v.classList.toggle('live', st === 'live');
@@ -2043,8 +2128,14 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   }
   function ncallBtns() {
     var c = NC; if (!c) return;
-    $('cvBtns').innerHTML = cvBtn('cvMute', c.muted ? CI.micOff : CI.mic, ct(c.muted ? 'unmute' : 'mute'), c.muted ? 'on' : '') +
+    /* 2.2.4: Video (a voice call) or Camera + Flip (video), when the iPhone app has video */
+    var vb = !NAT.nvid || c.st !== 'live' ? '' : c.vid ? cvBtn('cvCam', c.camOff ? CI.camOff : CI.cam, ct('cam'), c.camOff ? 'on' : '') + (c.camOff ? '' : cvBtn('cvFlip', CI.flip, ct('flip'))) : cvBtn('cvVid', CI.cam, ct('video'));
+    $('cvBtns').innerHTML = cvBtn('cvMute', c.muted ? CI.micOff : CI.mic, ct(c.muted ? 'unmute' : 'mute'), c.muted ? 'on' : '') + vb +
       cvBtn('cvSpk', CI.spk, ct('speaker'), c.spk ? 'on' : '') + cvBtn('cvEnd', CI.end, ct('end'), 'red');
+    var vt = $('cvVid'), ca = $('cvCam'), fl = $('cvFlip');
+    if (vt) vt.onclick = function () { if (NC !== c) return; cvAskHide(); natSend({ t: 'ncall', op: 'vid' }); };
+    if (ca) ca.onclick = function () { if (NC !== c) return; c.camTap = Date.now(); c.camOff = !c.camOff; c.spkTap = Date.now(); c.spk = !c.camOff; natSend({ t: 'ncall', op: 'cam', on: !c.camOff }); ncallBtns(); };
+    if (fl) fl.onclick = function () { if (NC !== c) return; natSend({ t: 'ncall', op: 'flip' }); };
     $('cvMute').onclick = function () { if (NC !== c) return; c.tapAt = Date.now(); c.muted = !c.muted; natSend({ t: 'ncall', op: 'mute', on: c.muted }); ncallBtns(); };
     $('cvSpk').onclick = function () { if (NC !== c) return; c.spkTap = Date.now(); c.spk = !c.spk; natSend({ t: 'ncall', op: 'spk', on: c.spk }); ncallBtns(); };
     $('cvEnd').onclick = function () { if (NC !== c) return; natSend({ t: 'ncall', op: 'end' }); ncallEnd(); };
@@ -2052,6 +2143,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function ncallEnd() {
     var c = NC; if (!c) return;
     NC = null; clearInterval(c.timer);
+    document.documentElement.classList.remove('natvid'); cvAskHide();
     var lg = $('cvLog'); if (lg) lg.remove();
     WAKE.want = !!c.wake0; wakeApply();
     if (CV) return;
