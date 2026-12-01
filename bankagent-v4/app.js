@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.13.1';
+const APP_VERSION = '4.13.2';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -2300,14 +2300,14 @@ function bankTimeline(b) {
   return html`<div class="timeline">${ev.map(e => html`<div class="tl ${e.cls}"><div class="when">${e.when}</div><div>${e.t}</div></div>`)}</div>`;
 }
 // v4.13.1: each cycle's photos download only when tapped (a phone can have many cycles).
-// onPage = the photos the page already shows above (the current cycle) → no extra download, shown as before
-function cyclesBlock(list, onPage) {
+// v4.13.2: every cycle waits for the tap, the current one too (user's choice); a photo already
+// downloaded for the Photos section above shows at once from this phone's memory
+function cyclesBlock(list) {
   if (!list || !list.length) return '';
   const open = S.ui.cycOpen || {};
-  const shown = {}; (onPage || []).forEach(p => { shown[p.url] = true; });
   const photos = c => {
     const ph = c.photos || [], key = c.recordId + '#' + c.n;
-    if (!ph.length || open[key] || ph.every(p => shown[p.url] || PH_MEM.has(p.url))) return photoGrid(ph);   // nothing new to download (or already open)
+    if (!ph.length || open[key]) return photoGrid(ph);   // no photos (says so), or opened by a tap
     return html`<button type="button" class="btn sm ghost cyc-show" data-act="cycPhotos" data-k="${key}">📷 ${L('មើលរូប', 'Show photos')} (${ph.length})</button><div class="cyc-ph" hidden>${photoGrid(ph, true)}</div>`;
   };
   return html`<div class="section-title"><h3>🔁 ${t('cycles')}</h3></div><div class="list">${list.map(c => html`<div class="card"><div class="card-b">
@@ -2352,7 +2352,7 @@ function viewBank(el, rec) {
     <div class="bd-side"><div class="card"><div class="card-h"><h3>🕒 ${t('timeline')}</h3></div><div class="card-b">${bankTimeline(b)}</div></div></div>
     <div class="bd-more">
       ${(b.photos || []).length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(b.photos)}` : ''}
-      ${cyclesBlock(b.cycles, b.photos)}
+      ${cyclesBlock(b.cycles)}
     </div></div>`);
 }
 function missingBanner(b) {
@@ -2593,7 +2593,7 @@ ACTIONS.phoneDetail = (b) => {
       <div class="kv">${kvBox(t('owner'), p.owner)}${kvBox(L('Agent កំពុងប្រើ', 'Using agent'), p.usingAgent)}${kvBox(L('ធនាគារ', 'Bank'), `${p.bankType} ${p.bankName} (${p.bankNumber})`)}
         ${kvBox('Record', p.recordId)}${kvBox(L('ស្ថានភាពធនាគារ', 'Bank status'), p.linkedBankStatus)}${kvBox(L('ថ្ងៃទទួល', 'Received'), p.receivedDate)}${kvBox(L('ថ្ងៃប្រគល់', 'Returned'), p.returnedDate)}</div>
       <div style="margin-top:12px" class="small"><div class="lbl">🔗 ${t('history')}</div><div style="margin:4px 0 10px">${p.history}</div><div class="lbl">📝 ${t('remark')}</div><div style="white-space:pre-wrap;margin-top:4px">${p.details !== '-' ? p.details : p.remark}</div></div>
-      ${p.photos.length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(p.photos)}` : ''}${cyclesBlock(p.cycles, p.photos)}
+      ${p.photos.length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(p.photos)}` : ''}${cyclesBlock(p.cycles)}
       ${p.recordId && p.recordId !== '-' && bankByRec(p.recordId) ? html`<div style="margin-top:14px"><button class="btn ghost" data-go="#/bank/${encodeURIComponent(p.recordId)}">🏦 ${L('មើលធនាគារ', 'Open bank')} ${p.recordId}</button></div>` : ''}`);
     mount(m.foot, html`<button class="btn ghost" data-close>${t('close')}</button>`);
     hydratePhotos(m.body);
