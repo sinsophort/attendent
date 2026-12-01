@@ -330,7 +330,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 45, LUPD = false;
+  var LAUNCHER_V = 46, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -762,7 +762,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (e.data.type === 'tem-call-open') {
       /* 2.1.6: the iPhone app is in its own call (answered on the lock screen): no second ring screen for an incoming call;
          the app page gets its "ack" (no automatic decline) and closes it once the server says the call is on */
-      if (NC && e.data.role === 'in') { try { e.source.postMessage({ type: 'tem-call-ack' }, e.origin); } catch (er) {} return; }
+      /* 2.2.2: and the app's page is told that the iPhone app runs this call (it no longer rings for it when opened) */
+      if (NC && e.data.role === 'in') { try { e.source.postMessage({ type: 'tem-call-ack' }, e.origin); e.source.postMessage({ type: 'tem-call-native', cid: String(e.data.cid || '').slice(0, 80) }, e.origin); } catch (er) {} return; }
       /* the same call the launcher is answering: the app takes it over, nothing starts again */
       if (CV && CV.fast && e.data.cid && CV.cid === String(e.data.cid)) { fastAdopt(e.source, e.origin); return; }
       if (FAST && !CV && e.data.cid && FAST.cid === String(e.data.cid)) FAST = null;
@@ -1465,7 +1466,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (CV) cvStop('', true);
     WAKE.want = w0;
     CV = { src: src, org: org, role: d.role === 'in' ? 'in' : 'out', video: !!d.video, group: !!d.group, txt: d.txt && typeof d.txt === 'object' ? d.txt : {}, st: 'ring',
-      accepted: d.role !== 'in', t0: 0, peers: {}, ringApp: !!d.ringApp };
+      accepted: d.role !== 'in', t0: 0, peers: {}, ringApp: !!d.ringApp, cid: String(d.cid || '').slice(0, 80) };
     cvSend({ type: 'tem-call-ack' });
     var av = $('cvAv'), photo = /^data:image\/(jpeg|png|webp);base64,/.test(String(d.photo || '')) ? d.photo : '';
     av.style.background = /^#[0-9a-f]{3,8}$/i.test(String(d.color || '')) ? d.color : '#2563eb';
@@ -1963,7 +1964,13 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function ncallShow(d) {
     var st = String(d.st || '');
     if (st === 'end') { if (NC) ncallEnd(); return; }
-    if ((st !== 'connecting' && st !== 'live') || CV) return;
+    if (st !== 'connecting' && st !== 'live') return;
+    /* 2.2.2: answered on the iPhone's own call screen while the app's page had already opened its ringing screen for the
+       call (its ring arrived while the app was in the background): that screen goes, the iPhone app's call shows. Before,
+       opening the app showed the page's ringing screen; its Accept started a second (web) call screen for the same call,
+       whose buttons did not work for the iPhone's call */
+    if (CV && CV.role === 'in' && !CV.accepted && !CV.group) { cvSend({ type: 'tem-call-native', cid: CV.cid || '' }); cvStop('', true); }
+    if (CV) return;
     var v = $('callView'), c = NC;
     if (!c) {
       c = NC = { t0: 0, timer: null, wake0: WAKE.want };
