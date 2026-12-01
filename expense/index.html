@@ -330,7 +330,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 46, LUPD = false;
+  var LAUNCHER_V = 47, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -638,6 +638,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (d.files === true) NAT.files = true;
       /* 1.1.48: the iPhone app can open the photo library at once */
       if (d.pick === true) NAT.pick = true;
+      /* 2.2.3: the iPhone app can answer a call that rings here itself (see cvYesTap) */
+      if (d.nans === true) NAT.nans = true;
       if (typeof d.version === 'string') NAT.version = d.version.slice(0, 30);
       natToApp();
     } else if (d.t === 'go') {
@@ -659,6 +661,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     else if (d.t === 'hangup') { if (CV) { cvBye(); cvSend({ type: 'tem-call-hangup' }); cvStop(ct('ended')); } }
     /* 2.1.4: the call the iPhone app runs itself */
     else if (d.t === 'ncall') ncallShow(d);
+    else if (d.t === 'nanswer') cvNatAnswer(d);
     /* 2.1.7: Speaker on / off on the iPhone's own call screen (or Control Center): the 🔊 button shows it */
     /* 2.1.8: only while the app is not on the screen (the iPhone's call screen is in use). With the app open the 🔊
        button here is the choice: the 2.1.7 iPhone app also reported WebKit's own route changes this way, and the
@@ -1195,14 +1198,16 @@ var APP_URL = String(window.TRIP_APP_URL || '');
        and the last picture stayed on the screen, frozen) */
     v.classList.toggle('has-remote', !CV.group && !!(CV.peers.p && CV.peers.p.hasVideo && !CV.peers.p.camOff) && $('cvRemote').classList.contains('vready'));
     var b = $('cvBtns');
-    if (CV.role === 'in' && !CV.accepted) b.innerHTML = cvBtn('cvNo', CI.end, ct('decline'), 'red') + cvBtn('cvYes', CV.video ? CI.cam : CI.phone, ct(CV.group ? 'join' : 'accept'), 'green');
+    /* 2.2.3: no buttons for the moment the iPhone app takes the call over (see cvYesTap) */
+    if (CV.role === 'in' && !CV.accepted && CV.natAsk) b.innerHTML = '';
+    else if (CV.role === 'in' && !CV.accepted) b.innerHTML = cvBtn('cvNo', CI.end, ct('decline'), 'red') + cvBtn('cvYes', CV.video ? CI.cam : CI.phone, ct(CV.group ? 'join' : 'accept'), 'green');
     else b.innerHTML = cvBtn('cvMute', CV.muted ? CI.micOff : CI.mic, ct(CV.muted ? 'unmute' : 'mute'), CV.muted ? 'on' : '') +
       (CV.video ? cvBtn('cvCam', CV.camOff ? CI.camOff : CI.cam, ct('cam'), CV.camOff ? 'on' : '') + cvBtn('cvFlip', CI.flip, ct('flip')) :
         (!CV.group && CV.st === 'live' ? cvBtn('cvVid', CI.cam, ct('video')) : '') + (NAT.on ? '' : cvBtn('cvEar', CI.ear, ct('ear')))) +
       (NAT.on ? cvBtn('cvSpk', CI.spk, ct('speaker'), CV.spk ? 'on' : '') : '') + cvBtn('cvEnd', CI.end, ct('end'), 'red');
     var on = function (id, f) { var x = $(id); if (x) x.onclick = f; };
     on('cvNo', function () { cvSend({ type: 'tem-call-decline' }); cvStop(ct('declined')); });
-    on('cvYes', function () { cvAccept(); });
+    on('cvYes', function () { cvYesTap(); });
     on('cvEnd', function () { cvBye(); cvSend({ type: 'tem-call-hangup' }); cvStop(ct('ended')); });
     on('cvMute', function () { CV.muted = !CV.muted; cvTracks('audio', !CV.muted); cvCtlAll('mute:' + (CV.muted ? 1 : 0)); cvDraw(); });
     on('cvCam', function () { cvCamSet(!CV.camOff); });
@@ -1778,6 +1783,39 @@ var APP_URL = String(window.TRIP_APP_URL || '');
      incoming call I accepted is connecting: watched at once, so WebKit's loudspeaker (set when the microphone starts and
      the other voice comes) is put back to the earpiece right away (it stayed loud until the call was connected) */
   function natEarly(c) { if (!c || c.natOn || !NAT.on || c.group) return; c.natOn = true; c.natAt = Date.now(); c.spk = !!c.video; natSend({ t: 'call', st: 'live', video: !!c.video, ring: c.role === 'out' && c.st !== 'live' }); }
+  /* ===== 2.2.3: Accept in the iPhone app: the app answers a one-to-one voice call itself =====
+     WebKit plays a web page's call on the loudspeaker whatever the iPhone app sets (it uses "default to speaker" and the
+     video chat mode whenever the page has the microphone), so Speaker off never reached the earpiece here. The iPhone
+     app's own call (the one answered on the locked iPhone) follows the Speaker button. So Accept asks the iPhone app to
+     answer it; its call screen then shows here (ncallShow) and the app's page lets the call go (tem-call-native). The
+     app's page stops ringing at once (tem-call-quiet). The iPhone app says no (a video or group call, no call push for it,
+     an older app) or does not answer within 3.5 s: the call is answered here as before. */
+  function cvYesTap() {
+    var c = CV;
+    if (!c || c.accepted || c.natAsk) return;
+    if (c.role === 'in' && !c.group && !c.video && !c.fast && c.cid && NAT.on && NAT.platform === 'ios' && NAT.nans) {
+      c.natAsk = true; cvToneStop(); natSend({ t: 'ringStop' });
+      cvSend({ type: 'tem-call-quiet', cid: c.cid });
+      cvStatus(ct('connecting')); cvDraw();
+      natSend({ t: 'nanswer', cid: c.cid, name: $('cvName').textContent || '' });
+      c.natT = setTimeout(function () { if (CV === c && c.natAsk && !c.natOk) { c.natAsk = false; cvAccept(); } }, 3500);
+      return;
+    }
+    cvAccept();
+  }
+  function cvNatAnswer(d) {
+    var c = CV;
+    if (!c || !c.natAsk || c.accepted || String(d.cid || '') !== c.cid) return;
+    clearTimeout(c.natT);
+    if (d.ok === true) {
+      /* the iPhone app runs the call: its call screen replaces this one (ncallShow). Not shown within 8 s: this screen
+         goes all the same (the call is the iPhone app's) */
+      c.natOk = true;
+      c.natT = setTimeout(function () { if (CV === c && !c.accepted) { cvSend({ type: 'tem-call-native', cid: c.cid }); cvStop('', true); } }, 8000);
+      return;
+    }
+    c.natAsk = false; cvAccept();
+  }
   function cvAccept() {
     if (!CV || CV.accepted) return;
     natSend({ t: 'ringStop' });
