@@ -330,7 +330,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 44, LUPD = false;
+  var LAUNCHER_V = 45, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -674,7 +674,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     else if (d.t === 'liveNat') { if (APPWIN) try { APPWIN.postMessage({ type: 'tem-live-nat', st: String(d.st || '').slice(0, 10) }, APPORIGIN); } catch (er) {} }
     else if (d.t === 'loc' && NAT.geo) NAT.geo({ type: 'tem-geo-pos', id: 'w', lat: Number(d.lat), lng: Number(d.lng), acc: Number(d.acc) || 50, heading: d.heading == null ? null : Number(d.heading), speed: d.speed == null ? null : Number(d.speed), t: Date.now() });
     else if (d.t === 'locErr' && NAT.geo) NAT.geo({ type: 'tem-geo-err', id: 'w', error: d.error === 'denied' ? 'denied' : 'error' });
-    else if (d.t === 'routeLog') cvLogShow(d);
+    /* 2.2.1: asked for by the app's Version card (after a call): it shows it with a Copy button */
+    else if (d.t === 'routeLog') { if (d.to === 'app' && APPWIN) { try { APPWIN.postMessage({ type: 'tem-routelog', lines: Array.isArray(d.lines) ? d.lines.slice(-200).map(function (x) { return String(x).slice(0, 240); }) : [], app: String(d.app || '').slice(0, 20), web: LAUNCHER_V }, APPORIGIN); } catch (er) {} } else cvLogShow(d); }
     else if (d.t === 'saved') { var f = NAT.wait[d.id]; delete NAT.wait[d.id]; if (f) f(!!d.ok, d.why ? String(d.why).slice(0, 40) : ''); }
   }
   /* save a photo / video / file through the app: straight into the Gallery (Android) or Photos (iPhone) */
@@ -813,6 +814,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (e.data.type === 'tem-mic-stop') micStop(false);
     /* keep the screen on while sharing live location (only the top page may ask for this) */
     if (e.data.type === 'tem-wake') { WAKE.want = !!e.data.on; wakeApply(); }
+    /* 2.2.1: the iPhone app's call sound log, for the app's Version card */
+    if (e.data.type === 'tem-routelog') { if (NAT.on && NAT.platform === 'ios') natSend({ t: 'routeLog', to: 'app' }); return; }
     /* location: Google's frame blocks it on Android, so the launcher (the top page) asks the phone */
     /* 1.1.39: live location — our Android app sends the positions to the server itself while the screen is locked */
     if (e.data.type === 'tem-live-native') {
@@ -1770,7 +1773,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     else { cvStatus(ct('connecting')); cvAnswerTo('p', '', d.ice, d.offer); }
   }
   /* 1.1.37: the earpiece and "screen off at the ear" already while it rings / connects (the phone is at the ear by then) */
-  function natEarly(c) { if (!c || c.natOn || !NAT.on || c.group) return; c.natOn = true; c.natAt = Date.now(); c.spk = !!c.video; natSend({ t: 'call', st: 'live', video: !!c.video, ring: c.st !== 'live' }); }
+  /* 2.2.1: "ring" (the route set once, not watched: 2.1.6, for a long outgoing ring) only while MY call rings out. An
+     incoming call I accepted is connecting: watched at once, so WebKit's loudspeaker (set when the microphone starts and
+     the other voice comes) is put back to the earpiece right away (it stayed loud until the call was connected) */
+  function natEarly(c) { if (!c || c.natOn || !NAT.on || c.group) return; c.natOn = true; c.natAt = Date.now(); c.spk = !!c.video; natSend({ t: 'call', st: 'live', video: !!c.video, ring: c.role === 'out' && c.st !== 'live' }); }
   function cvAccept() {
     if (!CV || CV.accepted) return;
     natSend({ t: 'ringStop' });
