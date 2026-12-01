@@ -1,10 +1,11 @@
 /* GO/7 Bank v4 — service worker
  * - Caches the app shell only (never API responses: they are private data)
- * - Web Push: the server sends an empty wake-up push; this worker then fetches
- *   the user's own notifications with the saved session and shows them
+ * - Web Push (v4.13): the message comes inside the push, encrypted for this device,
+ *   and is shown at once. An empty wake-up push (older server / device without keys)
+ *   still works: this worker then fetches the user's own notifications and shows them
  * - Shows notifications and opens the right screen on click
  */
-const V = '4.12.0';
+const V = '4.13.0';
 const VERSION = 'go7-v4-' + V;
 const ICON = './icons/icon-192.png';
 const SHELL = ['./', './index.html', './app.css?v=' + V, './app.js?v=' + V, './config.js?v=' + V, './manifest.json',
@@ -81,7 +82,19 @@ self.addEventListener('push', (e) => {
     const ua = (self.navigator && self.navigator.userAgent) || '';
     const silentOk = /Chrome|Edg\//.test(ua) && !/iPhone|iPad|Firefox/.test(ua);
     if (silentOk && wins.some((c) => c.visibilityState === 'visible' && c.focused)) return; // user is looking at the app
+    // v4.13: the message is in the push → show it now, no server call
+    // (only while this device is signed in; after Log out it shows the plain notice below)
+    let msg = null;
+    try { msg = e.data ? e.data.json() : null; } catch (err) { msg = null; }
     const auth = await kvGet('auth');
+    if (msg && msg.v === 1 && msg.title && auth && auth.token) {
+      await self.registration.showNotification(msg.title, {
+        body: msg.body || '', tag: msg.id || undefined, renotify: !!msg.id, icon: ICON, badge: ICON, timestamp: msg.ms || Date.now(),
+        data: { link: msg.link || '#/notifications' }
+      });
+      try { const last = (await kvGet('pushLastMs')) || 0; if (msg.ms > last) await kvSet('pushLastMs', msg.ms); } catch (err) {}
+      return;
+    }
     let shown = 0;
     if (auth && auth.api && auth.token) {
       try {
