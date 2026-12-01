@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.13.0';
+const APP_VERSION = '4.13.1';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -343,7 +343,7 @@ function canAny(list) { return list.some(can); }
 function canOpt(btn) { const b = S.data && S.data.perms && S.data.perms.btns; if (!b) return false; return btn in b ? !!b[btn] : true; }
 // drop cached pages of the previous session (another person may sign in next)
 function resetUiCaches() {
-  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '' });
+  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '', cycOpen: {} });
   S.mine = [];
 }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
@@ -912,10 +912,16 @@ function loadPhoto(url, full) {
   return p;
 }
 function phImg(src) { return `<img alt="" decoding="async" draggable="false" src="${esc(src)}">`; }
-function photoGrid(list) {
+// wait = true (v4.13.1): the tiles do not download anything until photoWake() is called on them
+function photoGrid(list, wait) {
   if (!list || !list.length) return html`<div class="muted small">${L('គ្មានរូប ឬគ្មានសិទ្ធិមើល', 'No photos, or no permission to view')}</div>`;
   return html`<div class="photos">${list.map(p => { const c = PH_MEM.get(p.url); const cap = t(PHOTO_LABEL[p.k] || 'photos');
-    return html`<button type="button" class="ph" data-act="viewPhoto" data-url="${p.url}" data-cap="${cap}">${c ? raw(phImg(c.thumb)) : html`<div class="ph-load" data-photo="${p.url}"><span class="ph-sk"></span></div>`}<div class="cap">${cap}</div></button>`; })}</div>`;
+    const ph = c ? raw(phImg(c.thumb)) : wait ? html`<div class="ph-load" data-photo-wait="${p.url}"><span class="ph-sk"></span></div>` : html`<div class="ph-load" data-photo="${p.url}"><span class="ph-sk"></span></div>`;
+    return html`<button type="button" class="ph" data-act="viewPhoto" data-url="${p.url}" data-cap="${cap}">${ph}<div class="cap">${cap}</div></button>`; })}</div>`;
+}
+function photoWake(root) {
+  $$('[data-photo-wait]', root).forEach(e => { e.setAttribute('data-photo', e.getAttribute('data-photo-wait')); e.removeAttribute('data-photo-wait'); });
+  hydratePhotos(root);
 }
 let phIO = null;
 function phShow(el, rec) {
@@ -2293,12 +2299,27 @@ function bankTimeline(b) {
   (b.payLogs || []).forEach(p => ev.push({ when: p.payDate, t: `💰 Payback ${vnd(p.payAmount)} • ${L('នៅសល់', 'remaining')} ${vnd(p.remainingDebt)} • ${p.approvedBy}`, cls: 'ok' }));
   return html`<div class="timeline">${ev.map(e => html`<div class="tl ${e.cls}"><div class="when">${e.when}</div><div>${e.t}</div></div>`)}</div>`;
 }
-function cyclesBlock(list) {
+// v4.13.1: each cycle's photos download only when tapped (a phone can have many cycles).
+// onPage = the photos the page already shows above (the current cycle) → no extra download, shown as before
+function cyclesBlock(list, onPage) {
   if (!list || !list.length) return '';
+  const open = S.ui.cycOpen || {};
+  const shown = {}; (onPage || []).forEach(p => { shown[p.url] = true; });
+  const photos = c => {
+    const ph = c.photos || [], key = c.recordId + '#' + c.n;
+    if (!ph.length || open[key] || ph.every(p => shown[p.url] || PH_MEM.has(p.url))) return photoGrid(ph);   // nothing new to download (or already open)
+    return html`<button type="button" class="btn sm ghost cyc-show" data-act="cycPhotos" data-k="${key}">📷 ${L('មើលរូប', 'Show photos')} (${ph.length})</button><div class="cyc-ph" hidden>${photoGrid(ph, true)}</div>`;
+  };
   return html`<div class="section-title"><h3>🔁 ${t('cycles')}</h3></div><div class="list">${list.map(c => html`<div class="card"><div class="card-b">
     <div class="row between wrap"><div class="b">#${c.n} ${c.isReuse ? '🔄 Reuse' : L('ដំបូង', 'First')} • <span class="mono">${c.recordId}</span></div>${stBadge(c.status)}</div>
-    <div class="small muted" style="margin:6px 0 10px">${c.bankType} • ${c.bankName} • <span class="mono">${c.bankNumber}</span>${c.agent ? ' • ' + c.agent : ''} • ${c.startDate} → ${c.stopDate}</div>${photoGrid(c.photos)}</div></div>`)}</div>`;
+    <div class="small muted" style="margin:6px 0 10px">${c.bankType} • ${c.bankName} • <span class="mono">${c.bankNumber}</span>${c.agent ? ' • ' + c.agent : ''} • ${c.startDate} → ${c.stopDate}</div>${photos(c)}</div></div>`)}</div>`;
 }
+ACTIONS.cycPhotos = (b) => {
+  S.ui.cycOpen = Object.assign({}, S.ui.cycOpen, { [b.dataset.k]: true });   // stays open when the page redraws
+  const box = b.nextElementSibling;
+  b.remove();
+  if (box) { box.hidden = false; photoWake(box); }
+};
 function viewBank(el, rec) {
   const b = bankByRec(rec);
   if (!b) { mount(el, html`${emptyBox('🔍', L('រកមិនឃើញធនាគារនេះ ឬអ្នកគ្មានសិទ្ធិមើល', 'Bank not found, or you cannot view it'))}<div class="row" style="justify-content:center"><button class="btn ghost" data-go="#/banks">← ${t('banks')}</button></div>`); return; }
@@ -2331,7 +2352,7 @@ function viewBank(el, rec) {
     <div class="bd-side"><div class="card"><div class="card-h"><h3>🕒 ${t('timeline')}</h3></div><div class="card-b">${bankTimeline(b)}</div></div></div>
     <div class="bd-more">
       ${(b.photos || []).length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(b.photos)}` : ''}
-      ${cyclesBlock(b.cycles)}
+      ${cyclesBlock(b.cycles, b.photos)}
     </div></div>`);
 }
 function missingBanner(b) {
@@ -2572,7 +2593,7 @@ ACTIONS.phoneDetail = (b) => {
       <div class="kv">${kvBox(t('owner'), p.owner)}${kvBox(L('Agent កំពុងប្រើ', 'Using agent'), p.usingAgent)}${kvBox(L('ធនាគារ', 'Bank'), `${p.bankType} ${p.bankName} (${p.bankNumber})`)}
         ${kvBox('Record', p.recordId)}${kvBox(L('ស្ថានភាពធនាគារ', 'Bank status'), p.linkedBankStatus)}${kvBox(L('ថ្ងៃទទួល', 'Received'), p.receivedDate)}${kvBox(L('ថ្ងៃប្រគល់', 'Returned'), p.returnedDate)}</div>
       <div style="margin-top:12px" class="small"><div class="lbl">🔗 ${t('history')}</div><div style="margin:4px 0 10px">${p.history}</div><div class="lbl">📝 ${t('remark')}</div><div style="white-space:pre-wrap;margin-top:4px">${p.details !== '-' ? p.details : p.remark}</div></div>
-      ${p.photos.length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(p.photos)}` : ''}${cyclesBlock(p.cycles)}
+      ${p.photos.length ? html`<div class="section-title"><h3>📷 ${t('photos')}</h3></div>${photoGrid(p.photos)}` : ''}${cyclesBlock(p.cycles, p.photos)}
       ${p.recordId && p.recordId !== '-' && bankByRec(p.recordId) ? html`<div style="margin-top:14px"><button class="btn ghost" data-go="#/bank/${encodeURIComponent(p.recordId)}">🏦 ${L('មើលធនាគារ', 'Open bank')} ${p.recordId}</button></div>` : ''}`);
     mount(m.foot, html`<button class="btn ghost" data-close>${t('close')}</button>`);
     hydratePhotos(m.body);
