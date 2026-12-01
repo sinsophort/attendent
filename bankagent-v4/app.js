@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.11.1';
+const APP_VERSION = '4.12.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -215,7 +215,7 @@ function pnhNow() {
 }
 function todayYmd() { const n = pnhNow(); return n.y + '-' + String(n.m).padStart(2, '0') + '-' + String(n.d).padStart(2, '0'); }
 // ---- periods (History: Today by default, then Yesterday / This month / All) — always Phnom Penh days ----
-const PERIODS = [['today', ['ថ្ងៃនេះ', 'Today']], ['yesterday', ['ម្សិលមិញ', 'Yesterday']], ['month', ['ខែនេះ', 'This month']], ['all', ['ទាំងអស់', 'All']]];
+const PERIODS = [['today', ['ថ្ងៃនេះ', 'Today']], ['yesterday', ['ម្សិលមិញ', 'Yesterday']], ['month', ['ខែនេះ', 'This month']], ['all', ['ទាំងអស់', 'All']], ['custom', ['📅 ជ្រើសថ្ងៃ', '📅 From–To']]];
 let PNH_YMD = null;
 function pnhYmd(ms) {
   try {
@@ -229,8 +229,64 @@ function periodRange(p) {
   if (p === 'today') return { from: today, to: today };
   if (p === 'yesterday') { const y = pnhYmd(now - 86400000); return { from: y, to: y }; }
   if (p === 'month') return { from: today.slice(0, 8) + '01', to: today };
+  if (p === 'custom') { const c = customRange(); return { from: c.from, to: c.to }; }
   return { from: '', to: '' };
 }
+// v4.12: one From – To range shared by every page (Reports, Charts, Counter, Approvals, Logs); default = this month
+const isYmdStr = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+function customRange() {
+  const today = pnhYmd(typeof nowMs === 'function' ? nowMs() : Date.now());
+  let c = S.ui.custom;
+  if (!c || !isYmdStr(c.from) || !isYmdStr(c.to)) c = S.ui.custom = { from: today.slice(0, 8) + '01', to: today };
+  return c;
+}
+function setCustomRange(from, to) {
+  const today = todayYmd();
+  let f = isYmdStr(from) ? from : customRange().from, t = isYmdStr(to) ? to : customRange().to;
+  if (t > today) t = today;
+  if (f > today) f = today;
+  if (f > t) { const x = f; f = t; t = x; }   // typed the wrong way round → swap
+  S.ui.custom = { from: f, to: t };
+  return S.ui.custom;
+}
+function ymdShift(ymd, days) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+function daysBetween(a, b) { return Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000) + 1; }
+// quick picks under the two date boxes
+const RNG_QUICK = [['7d', ['7 ថ្ងៃចុងក្រោយ', 'Last 7 days']], ['30d', ['30 ថ្ងៃចុងក្រោយ', 'Last 30 days']], ['lastMonth', ['ខែមុន', 'Last month']], ['year', ['ឆ្នាំនេះ', 'This year']]];
+function quickRange(k) {
+  const today = todayYmd();
+  if (k === '7d') return [ymdShift(today, -6), today];
+  if (k === '30d') return [ymdShift(today, -29), today];
+  if (k === 'lastMonth') { const first = today.slice(0, 8) + '01', end = ymdShift(first, -1); return [end.slice(0, 8) + '01', end]; }
+  if (k === 'year') return [today.slice(0, 4) + '-01-01', today];
+  return [customRange().from, customRange().to];
+}
+function rangeLabel() { const c = customRange(); return c.from === c.to ? c.from : c.from + ' → ' + c.to; }
+// the two date boxes (shown when "From–To" is chosen). act = the page's period action, extra = its other data-* attributes
+function rangePick(act, extra) {
+  const c = customRange(), today = todayYmd(), n = daysBetween(c.from, c.to);
+  const qk = RNG_QUICK.find(([k]) => { const q = quickRange(k); return q[0] === c.from && q[1] === c.to; });
+  return html`<div class="rng" data-rng-act="${act}" ${raw(extra || '')}>
+    <div class="rng-row"><label class="rng-f"><span>${L('ពី', 'From')}</span><input type="date" class="input rng-in" data-rng="from" value="${c.from}" max="${today}" aria-label="${L('ពីថ្ងៃ', 'From date')}"></label>
+      <span class="rng-ar" aria-hidden="true">→</span>
+      <label class="rng-f"><span>${L('ដល់', 'To')}</span><input type="date" class="input rng-in" data-rng="to" value="${c.to}" max="${today}" aria-label="${L('ដល់ថ្ងៃ', 'To date')}"></label>
+      <span class="rng-n">${n} ${n === 1 ? L('ថ្ងៃ', 'day') : L('ថ្ងៃ', 'days')}</span></div>
+    <div class="rng-quick">${RNG_QUICK.map(([k, lb]) => html`<button type="button" class="chip ${qk && qk[0] === k ? 'on' : ''}" data-act="rngQuick" data-k="${k}">${L(lb[0], lb[1])}</button>`)}</div></div>`;
+}
+// a new range: redraw the page through its own period action (same as tapping "From–To" again)
+function rangeApply(box) {
+  const act = box.getAttribute('data-rng-act'), fn = ACTIONS[act]; if (!fn) return;
+  const el = { dataset: Object.assign({}, box.dataset, { p: 'custom', r: 'custom', m: 'custom' }), classList: { contains: () => false } };
+  try { const r = fn(el); if (r && r.catch) r.catch(err => toast(err.message, 'bad')); } catch (err) { console.error(err); }
+}
+document.addEventListener('change', (e) => {
+  const i = e.target; if (!i || !i.classList || !i.classList.contains('rng-in')) return;
+  const box = i.closest('.rng'); if (!box) return;
+  const c = customRange();
+  if (!isYmdStr(i.value)) { i.value = i.dataset.rng === 'from' ? c.from : c.to; return; }
+  setCustomRange(i.dataset.rng === 'from' ? i.value : c.from, i.dataset.rng === 'to' ? i.value : c.to);
+  rangeApply(box);
+});
 // "2026-11-29 14:03:00" / "2026-11-29" / "29/11/2026 14:03" -> "2026-11-29"
 function ymdOfStamp(s) {
   const v = String(s || '').trim();
@@ -239,15 +295,16 @@ function ymdOfStamp(s) {
   return '';
 }
 function inPeriod(stamp, p) { if (!p || p === 'all') return true; const d = ymdOfStamp(stamp); if (!d) return false; const r = periodRange(p); return d >= r.from && d <= r.to; }
-function periodLabel(p) { const x = PERIODS.find(q => q[0] === p) || PERIODS[0]; return L(x[1][0], x[1][1]); }
-// segmented Today | Yesterday | This month | All, with counts when given
-function periodSeg(act, cur, counts, extra) {
-  return html`<div class="seg period-seg" role="tablist" aria-label="${L('រយៈពេល', 'Period')}">${PERIODS.map(([id, lb]) => html`<button type="button" role="tab" aria-selected="${cur === id ? 'true' : 'false'}" class="${cur === id ? 'on' : ''}" data-act="${act}" data-p="${id}" ${raw(extra || '')}>${L(lb[0], lb[1])}${counts && counts[id] !== undefined ? html` <span class="n">${counts[id]}</span>` : ''}</button>`)}</div>`;
+function inRange(stamp, r) { if (!r) return true; const d = ymdOfStamp(stamp); return !!d && d >= r.from && d <= r.to; }
+function periodLabel(p) { if (p === 'custom') return rangeLabel(); const x = PERIODS.find(q => q[0] === p) || PERIODS[0]; return L(x[1][0], x[1][1]); }
+// segmented Today | Yesterday | This month | All | From–To, with counts when given; From–To shows its two date boxes
+function periodSeg(act, cur, counts, extra, noPick) {
+  return html`<div class="seg period-seg" role="tablist" aria-label="${L('រយៈពេល', 'Period')}">${PERIODS.map(([id, lb]) => html`<button type="button" role="tab" aria-selected="${cur === id ? 'true' : 'false'}" class="${cur === id ? 'on' : ''} ${id === 'custom' ? 'p-custom' : ''}" data-act="${act}" data-p="${id}" ${raw(extra || '')}>${L(lb[0], lb[1])}${counts && counts[id] !== undefined ? html` <span class="n">${counts[id]}</span>` : ''}</button>`)}</div>${cur === 'custom' && !noPick ? rangePick(act, extra) : ''}`;
 }
 function periodCounts(list, stampOf) {
-  const c = { today: 0, yesterday: 0, month: 0, all: list.length };
-  const r = { today: periodRange('today'), yesterday: periodRange('yesterday'), month: periodRange('month') };
-  list.forEach(x => { const d = ymdOfStamp(stampOf(x)); if (!d) return; ['today', 'yesterday', 'month'].forEach(k => { if (d >= r[k].from && d <= r[k].to) c[k]++; }); });
+  const c = { today: 0, yesterday: 0, month: 0, all: list.length, custom: 0 };
+  const r = { today: periodRange('today'), yesterday: periodRange('yesterday'), month: periodRange('month'), custom: periodRange('custom') };
+  list.forEach(x => { const d = ymdOfStamp(stampOf(x)); if (!d) return; ['today', 'yesterday', 'month', 'custom'].forEach(k => { if (d >= r[k].from && d <= r[k].to) c[k]++; }); });
   return c;
 }
 function timeAgo(ms) {
@@ -282,9 +339,11 @@ function can(btn) {
   return !!b[btn];
 }
 function canAny(list) { return list.some(can); }
+// v4.12: a switch the server may not know yet (older server) counts as ON, so nothing disappears before the paste
+function canOpt(btn) { const b = S.data && S.data.perms && S.data.perms.btns; if (!b) return false; return btn in b ? !!b[btn] : true; }
 // drop cached pages of the previous session (another person may sign in next)
 function resetUiCaches() {
-  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today' });
+  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '' });
   S.mine = [];
 }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
@@ -1120,7 +1179,9 @@ async function pollTick() {
     // first poll since the app opened: fetch the whole recent list (the page was empty after a reload before)
     const boot = !S.notif.loaded;
     const r = await api('notifications', { sinceMs: boot ? 0 : (S.notif.lastMs || 0) }, { bg: true });
-    if (Array.isArray(r.items) && !isAdminMgr()) r.items = r.items.filter(n => n.type !== 'DIGEST');   // v4.11: daily summary = Admin & Manager only
+    // daily summary: v4.12 server filters it by the role switch; an older server → Admin & Manager only
+    const ftr = (S.data && S.data.features) || {};
+    if (Array.isArray(r.items) && !('dailySummary' in ftr ? ftr.dailySummary : isAdminMgr())) r.items = r.items.filter(n => n.type !== 'DIGEST');
     const first = !S.notif.lastMs;   // never polled on this device: nothing to announce
     const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
     if (boot) { S.notif.items = r.items || []; S.notif.loaded = true; }
@@ -1362,7 +1423,7 @@ function navItems() {
   if (canAny(['phoneInv', 'phoneInvAdd', 'phoneInvManage', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged'])) items.push({ id: 'stock', ic: '📱', label: t('stock') });
   if (can('viewRoster')) items.push({ id: 'roster', ic: '📅', label: t('roster') });
   if (canAny(['viewDetailReport', 'exportBank', 'exportPhone', 'exportRoster', 'viewBanksReport'])) items.push({ id: 'reports', ic: '📊', label: t('reports') });
-  if (canAny(['viewBanksReport', 'viewDetailReport'])) items.push({ id: 'charts', ic: '📈', label: t('charts') });
+  if (canAny(['viewBanksReport', 'viewDetailReport']) && canOpt('viewCharts')) items.push({ id: 'charts', ic: '📈', label: t('charts') });
   items.push({ id: 'notifications', ic: '🔔', label: t('notifications'), badge: 'notif' });
   if (can('myLogs')) items.push({ id: 'mylogs', ic: '📜', label: t('myLogs') });
   if (can('auditLogs')) items.push({ id: 'logs', ic: '🛡️', label: t('logs') });
@@ -1548,6 +1609,8 @@ function renderShell(app, opts) {
   const name = allowed.indexOf(r.name) >= 0 ? r.name : 'dashboard';
   const cur = items.find(i => i.id === name) || { label: name === 'bank' ? t('banks') : t(name) };
   const mobileMain = mobileMainItems(items);
+  const mIdx = mobileMain.findIndex(i => i.id === name || (name === 'bank' && i.id === 'banks'));
+  const bnIdx = mIdx >= 0 ? mIdx : mobileMain.length;   // a page from "More" lights up More
   const p = S.profile || {};
   mount(app, html`<div class="shell">
     <aside class="sidebar">
@@ -1569,19 +1632,24 @@ function renderShell(app, opts) {
       </header>
       <main class="content" id="view"></main>
     </div>
-    <nav class="bottomnav">
-      ${mobileMain.map(i => html`<button class="bn ${name === i.id || (name === 'bank' && i.id === 'banks') ? 'on' : ''} ${NAV_POP === '#/' + i.id ? 'pop' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span>${i.label.split(' ')[0]}${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
-      <button class="bn ${mobileMain.some(i => i.id === name) || name === 'bank' ? '' : 'on'} ${$('#moreSheet') ? 'open' : ''}" data-act="moreMenu" aria-expanded="${$('#moreSheet') ? 'true' : 'false'}"><span class="ic">${$('#moreSheet') ? '✕' : '☰'}</span>${t('more')}<span class="badge n hidden" data-badge="notif"></span></button>
+    <nav class="bottomnav" style="--n:${mobileMain.length + 1};--i:${bnIdx}" aria-label="${L('ម៉ឺនុយ', 'Menu')}">
+      <span class="bn-ind" aria-hidden="true"><i></i></span>
+      ${mobileMain.map(i => html`<button class="bn ${name === i.id || (name === 'bank' && i.id === 'banks') ? 'on' : ''} ${NAV_POP === '#/' + i.id ? 'pop' : ''}" data-go="#/${i.id}" ${name === i.id || (name === 'bank' && i.id === 'banks') ? raw('aria-current="page"') : ''}><span class="ic">${i.ic}</span><span class="bn-l">${bnLabel(i)}</span>${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}
+      <button class="bn ${bnIdx === mobileMain.length ? 'on' : ''} ${$('#moreSheet') ? 'open' : ''}" data-act="moreMenu" aria-expanded="${$('#moreSheet') ? 'true' : 'false'}"><span class="ic">${$('#moreSheet') ? '✕' : '☰'}</span><span class="bn-l">${t('more')}</span><span class="badge n hidden" data-badge="notif"></span></button>
     </nav>
   </div>`);
   NAV_POP = '';
+  bnSlide(bnIdx);
   const view = $('#view');
   const routeKey = name + '/' + (r.arg || '');
   if (routeKey !== lastRouteKey && !(opts && opts.soft)) {
-    view.classList.add('view-enter');
+    // v4.12: on phones / tablets the new page slides in from the side it comes from (menu order), else it rises in
+    const dir = window.innerWidth > 960 ? 0 : NAV_DIR !== null ? NAV_DIR : navDir(lastRouteKey, routeKey);
+    view.classList.add(dir > 0 ? 'view-in-r' : dir < 0 ? 'view-in-l' : 'view-enter');
     // drop the entry animation once it has played, so filter/tab redraws inside the page do not flash
-    clearTimeout(viewEnterTimer); viewEnterTimer = setTimeout(() => view.classList.remove('view-enter'), 700);
+    clearTimeout(viewEnterTimer); viewEnterTimer = setTimeout(() => view.classList.remove('view-enter', 'view-in-r', 'view-in-l'), 700);
   }
+  NAV_DIR = null;
   if (lastRouteKey.split('/')[0] === 'notifications' && name !== 'notifications') ntLeave();
   lastRouteKey = routeKey;
   const views = { dashboard: viewDashboard, banks: viewBanks, bank: viewBank, approvals: viewApprovals, counter: viewCounter, stock: viewStock, roster: viewRoster, reports: viewReports, charts: viewCharts, notifications: viewNotifications, settings: viewSettings, logs: viewLogs, mylogs: viewLogs };
@@ -1592,6 +1660,47 @@ function renderShell(app, opts) {
 }
 
 let NAV_POP = '';
+let NAV_DIR = null;   // v4.12: set by a swipe (1 = next page, -1 = previous) so the new page slides in from that side
+// ---- v4.12: bottom bar — short labels, and the pill behind the icon slides from the old tab to the new one ----
+const BN_SHORT = { dashboard: ['ដើម', 'Home'], stock: ['ស្តុក', 'Stock'] };
+function bnLabel(i) { const s = BN_SHORT[i.id]; return s ? L(s[0], s[1]) : i.label; }
+let BN_LAST = -1;
+function bnSlide(idx) {
+  const ind = $('.bn-ind');
+  if (ind && BN_LAST >= 0 && BN_LAST !== idx && ind.animate && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    try { ind.animate([{ transform: `translateX(${(BN_LAST - idx) * 100}%)` }, { transform: 'translateX(0)' }], { duration: 340, easing: 'cubic-bezier(.3, 1.25, .45, 1)' }); } catch (e) {}
+  }
+  BN_LAST = idx;
+}
+// ---- v4.12: page order (the menu order) → which side a page comes from, and where a swipe goes ----
+function routePos(key) {
+  const parts = String(key || '').split('/'), name = parts[0], arg = parts[1] || '';
+  const order = navItems().map(i => i.id);
+  if (name === 'bank') return { i: order.indexOf('banks'), sub: 1 };
+  if (name === 'settings') { const tabs = settingsTabs().map(x => x.id); return { i: order.indexOf('settings'), sub: Math.max(0, tabs.indexOf(arg)) }; }
+  return { i: order.indexOf(name), sub: 0 };
+}
+function navDir(fromKey, toKey) {
+  if (!fromKey || fromKey === toKey) return 0;
+  const a = routePos(fromKey), b = routePos(toKey);
+  if (a.i < 0 || b.i < 0) return 0;
+  if (a.i !== b.i) return b.i > a.i ? 1 : -1;
+  return b.sub === a.sub ? 0 : (b.sub > a.sub ? 1 : -1);
+}
+// the page before / after this one: { hash, ic, label } or { back: true } on a bank page
+function swipeTargets() {
+  const r = route(), items = navItems(), order = items.map(i => i.id);
+  const name = r.name === 'bank' || order.indexOf(r.name) >= 0 ? r.name : 'dashboard';
+  const item = id => { const it = items.find(x => x.id === id); return it ? { hash: '#/' + id, ic: it.ic, label: it.id === 'dashboard' ? t('dashboard') : it.label } : null; };
+  if (name === 'bank') return { prev: { back: true, ic: '↩️', label: L('ត្រឡប់ក្រោយ', 'Back') }, next: null };
+  const i = order.indexOf(name);
+  if (name === 'settings') {
+    const tabs = settingsTabs(), j = Math.max(0, tabs.findIndex(x => x.id === r.arg));
+    const tab = x => ({ hash: '#/settings/' + x.id, ic: x.ic, label: x.label });
+    return { prev: j > 0 ? tab(tabs[j - 1]) : (i > 0 ? item(order[i - 1]) : null), next: j < tabs.length - 1 ? tab(tabs[j + 1]) : null };
+  }
+  return { prev: i > 0 ? item(order[i - 1]) : null, next: i < order.length - 1 ? item(order[i + 1]) : null };
+}
 function mobileMainItems(items) { return items.filter(i => ['dashboard', 'banks', 'approvals', 'counter', 'stock'].indexOf(i.id) >= 0).slice(0, 4); }
 // "More" on phones: a sheet that sits ABOVE the bottom bar (the bar stays visible);
 // tapping More again, the dark area, ✕, Esc or any page closes it.
@@ -2031,7 +2140,8 @@ function bankRow(b) {
     b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, rem, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark,
     b.missing && b.missing.length ? 'No ' + missingNames(b.missing) : ''].map(numOrBlank);
 }
-function fullReportSheets() {
+function fullReportSheets(r) { return r ? fullReportSheetsPeriod(r) : fullReportSheetsNow(); }
+function fullReportSheetsNow() {
   const d = S.data, all = d.banks, banks = all.filter(b => !b.isRejected);
   const showAg = agentVisible(), sheets = [];
   const money = canCol('shortFloat'), paidOk = canCol('amtPay');
@@ -2078,10 +2188,48 @@ function fullReportSheets() {
   if (can('exportPhone') && d.phones.length) sheets.push(phoneSheet());
   return sheets;
 }
+// v4.12: a report for From – To: one Excel file, only what happened in that range
+const PAY_HEAD = ['Log ID', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Pay Amount', 'Remaining Debt', 'Pay Date', 'Remark', 'Approved By'];
+const CNT_HEAD = ['Time', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Phone ID', 'Action', 'Model', 'Color', 'IMEI', 'Condition', 'Note', 'Handled By'];
+function fullReportSheetsPeriod(r) {
+  const d = S.data, banks = repBanks(), showAg = agentVisible(), sheets = [];
+  const money = canCol('shortFloat'), paidOk = canCol('amtPay'), dateOk = canCol('startDate') && canCol('stopDate');
+  const lab = r.from === r.to ? r.from : r.from + ' → ' + r.to;
+  if (!can('exportBank')) return can('exportPhone') && d.phones.length ? [phoneSheet()] : [];
+  const P = repPeriodData(r), s = P.sum;
+  const pre = [{ sec: '📅 ' + L('រយៈពេល', 'Period') + ': ' + lab }];
+  if (dateOk) pre.push([L('បានប្រើក្នុងរយៈពេល', 'Banks used in this period'), s.pUsed], [L('បាន Start', 'Started'), s.pStart], [L('បាន Stop', 'Stopped'), s.pStop]);
+  if (dateOk && money) pre.push([L('Short float (ធនាគារ Stop)', 'Short float (banks stopped)'), s.debt, 'vnd']);
+  if (paidOk) pre.push([L('បានសង', 'Paid back'), s.paid, 'vnd'], [L('ចំនួនដងសង', 'Payments'), s.nPaid]);
+  if (dateOk && money && paidOk) pre.push([L('នៅជំពាក់', 'Still owed (banks stopped in this period)'), s.owed, 'vnd']);
+  pre.push({ sec: '🏦 ' + (showAg ? L('តាម Agent', 'By agent') : L('តាមប្រភេទធនាគារ', 'By bank type')) });
+  const head = [showAg ? 'Agent' : 'Bank Type'].concat(dateOk ? ['Used', 'Started', 'Stopped'] : [], dateOk && money ? ['Short Float'] : [], paidOk ? ['Paid Back'] : []);
+  const rows = P.keys.map(k => { const o = P.by[k]; return [k].concat(dateOk ? [o.pUsed, o.pStart, o.pStop] : [], dateOk && money ? [o.debt] : [], paidOk ? [o.paid] : []); });
+  sheets.push({ name: L('សង្ខេប', 'Summary'), title: 'GO/7 Bank — ' + L('របាយការណ៍ ', 'Report ') + lab, sub: xlSub(lab), pre, header: head, rows, total: true, filter: false, tab: '1E3A8A' });
+  const bs = (name, list, tab) => sheets.push({ name, title: 'GO/7 Bank — ' + name + ' • ' + lab, sub: xlSub(list.length + ' ' + L('ធនាគារ', 'banks') + ' • ' + lab), header: BANK_HEAD, rows: list.map(bankRow), total: true, freezeCols: 4, tab });
+  if (dateOk) {
+    bs(L('បានប្រើ', 'Used in period'), banks.filter(b => REP_P.pUsed(b, r)), '2563EB');
+    bs(L('បាន Start', 'Started'), banks.filter(b => REP_P.pStart(b, r)), '059669');
+    bs(L('បាន Stop', 'Stopped'), banks.filter(b => REP_P.pStop(b, r)), 'DC2626');
+  }
+  if (money) {
+    const dr = REP_ROWS_P(r);
+    sheets.push({ name: L('បំណុល & ការសង', 'Debt & payback'), title: 'GO/7 Bank — ' + L('បំណុល & ការសង', 'Debt & payback') + ' • ' + lab, sub: xlSub(dr.length + ' ' + L('ធនាគារ', 'banks') + ' • ' + lab),
+      header: ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number'].concat(showAg ? ['Agent'] : [], ['Stop Date', 'Short Float'], paidOk ? ['Paid In Period', 'Paid In Total', 'Remaining'] : [], ['Payback Count', 'Status']),
+      rows: dr.map(x => { const b = x.b; return [b.recordId, b.bankType, b.bankName, b.bankNumber].concat(showAg ? [b.agent] : [], [b.stopDate, b.shortFloat], paidOk ? [x.paidIn, b.amtPay, typeof b.amtPay === 'number' ? Math.max(0, (b.shortFloat || 0) - b.amtPay) : null] : [], [b.payCount, b.status]).map(numOrBlank); }), total: true, freezeCols: 4, tab: 'F59E0B' });
+  }
+  if (P.pays.length) sheets.push({ name: 'Payback Log', title: 'GO/7 Bank — Payback Log • ' + lab, sub: xlSub(P.pays.length + ' ' + L('ដង', 'paybacks') + ' • ' + lab), header: PAY_HEAD,
+    rows: P.pays.map(p => [p.logId, p.recordId, p.bankType, p.bankName, p.bankNumber, p.agent, p.payAmount, p.remainingDebt, p.payDate, p.payRemark, p.approvedBy].map(numOrBlank)), total: true, tab: '7C3AED' });
+  const cl = (d.counterLogs || []).filter(c => inRange(c.date || c.timestamp, r));
+  if (cl.length) sheets.push({ name: 'Counter Log', title: 'GO/7 Bank — Counter Log • ' + lab, sub: xlSub(cl.length + ' ' + L('ដង', 'entries') + ' • ' + lab), header: CNT_HEAD,
+    rows: cl.map(c => [c.timestamp, c.recordId, c.bankType, c.bankName, c.bankNumber, c.agent, c.phoneId, c.action, c.model, c.color, c.imei, c.condition, c.note, c.handledBy].map(numOrBlank)), tab: '0891B2' });
+  return sheets;
+}
 ACTIONS.exportBanks = ACTIONS.exportReport = () => {
-  const sheets = fullReportSheets();
+  const r = route().name === 'reports' ? repRange() : null;
+  const sheets = fullReportSheets(r);
   if (!sheets.length) return toast(L('គ្មានសិទ្ធិទាញយក', 'No permission to download'), 'warn');
-  downloadBook(`GO7_Report_${todayYmd()}`, sheets, 'EXPORT_FULL_REPORT');
+  downloadBook(r ? `GO7_Report_${r.from}_to_${r.to}` : `GO7_Report_${todayYmd()}`, sheets, 'EXPORT_FULL_REPORT', r ? r.from + ' → ' + r.to + ': ' + sheets.map(x => x.name + ' ' + x.rows.length).join(', ') : '');
 };
 
 // ---------------------------------------------------------------------------
@@ -2206,7 +2354,8 @@ function viewApprovals(el, arg) {
     let bar = '';
     if (scope === 'history') {
       const per = S.ui.apPeriod || 'today', stamp = a => a.decidedAt || a.requestedAt;
-      bar = html`<div class="per-bar">${periodSeg('apPeriod', per, periodCounts(list, stamp))}<span class="xs muted">${periodNote(per)}</span></div>`;
+      const srv = apSrvRange(per);   // the list already holds only that range → count only it
+      bar = html`<div class="per-bar">${periodSeg('apPeriod', per, srv ? { custom: list.filter(a => inPeriod(stamp(a), per)).length } : periodCounts(list, stamp))}<span class="xs muted">${periodNote(per)}</span></div>`;
       list = list.filter(a => inPeriod(stamp(a), per));
       if (!list.length) return mount(box, html`${updating ? html`<div class="upd-row">${updatingTag()}</div>` : ''}${bar}${emptyPeriod(per, '', 'apPeriod')}`);
     }
@@ -2225,15 +2374,21 @@ function viewApprovals(el, arg) {
     S.notif.pendingApprovals = S.data.approvals.length;
     return draw(S.data.approvals, false);
   }
-  if (scope === 'history' && S.ui.apHist) draw(S.ui.apHist, true);
+  const hKey = apHistKey();
+  if (scope === 'history' && S.ui.apHist && S.ui.apHistKey === hKey) draw(S.ui.apHist, true);
   else mount(box, skelList(3));
   const my = ++apSeq;
-  api('approvals', { scope }, { bg: true }).then(r => {
+  const q = { scope };
+  if (scope === 'history') { const sr = apSrvRange(S.ui.apPeriod || 'today'); if (sr) { q.from = sr.from; q.to = sr.to; } }
+  api('approvals', q, { bg: true }).then(r => {
     if (my !== apSeq || !box.isConnected) return;
-    if (scope === 'pending') { S.notif.pendingApprovals = r.pendingCount; updateBadges(); } else S.ui.apHist = r.approvals;
+    if (scope === 'pending') { S.notif.pendingApprovals = r.pendingCount; updateBadges(); } else { S.ui.apHist = r.approvals; S.ui.apHistKey = hKey; }
     draw(r.approvals, false);
   }).catch(e => { if (box.isConnected && !(S.ui.apCache && S.ui.apCache.length)) mount(box, html`<div class="banner bad">${e.message}</div>`); });
 }
+// v4.12: From–To history comes from the server for exactly that range (older servers: the last 300, filtered here)
+function apSrvRange(per) { return per === 'custom' && S.data && S.data.features && S.data.features.apRange ? periodRange('custom') : null; }
+function apHistKey() { const r = apSrvRange(S.ui.apPeriod || 'today'); return r ? r.from + '|' + r.to : 'last'; }
 function apCard(a) {
   const bk = a.bank || {};
   const pend = a.status === 'Pending';
@@ -2350,9 +2505,10 @@ function viewCounter(el) {
 ACTIONS.counterTab = (b) => { S.ui.counterTab = b.dataset.t; render(); };
 ACTIONS.cnPeriod = (b) => { S.ui.cnPeriod = b.dataset.p; render(); };
 function periodNote(p) { const r = periodRange(p); return p === 'all' ? L('គ្រប់ពេល', 'all time') : (r.from === r.to ? r.from : r.from + ' → ' + r.to); }
+ACTIONS.rngQuick = (b) => { const q = quickRange(b.dataset.k); setCustomRange(q[0], q[1]); const box = b.closest('.rng'); if (box) rangeApply(box); };
 // empty list for a period: offer the next wider one
 function emptyPeriod(p, q, act) {
-  const wider = { today: 'yesterday', yesterday: 'month', month: 'all' }[p];
+  const wider = { today: 'yesterday', yesterday: 'month', month: 'all', custom: 'all' }[p];
   return html`<div class="empty"><div class="ic">🗓️</div><div>${q ? L('រកមិនឃើញ', 'Nothing found') : L('គ្មានទិន្នន័យ ', 'Nothing for ') + periodLabel(p).toLowerCase()}</div>
     ${wider ? html`<button type="button" class="btn ghost sm" style="margin-top:10px" data-act="${act}" data-p="${wider}">${L('មើល ', 'Show ')}${periodLabel(wider)} →</button>` : ''}</div>`;
 }
@@ -2537,8 +2693,53 @@ const REP_STATUS = { all: b => true, inUse: b => b.status === 'In Use', stopped:
 const REP_LABEL = { all: ['ធនាគារទាំងអស់', 'All banks'], inUse: ['កំពុងប្រើ', 'In use'], stopped: ['បានឈប់', 'Stopped'], waiting: ['រង់ចាំ', 'Waiting'], debt: ['មានបំណុល', 'With debt'], owed: ['នៅជំពាក់', 'Still owed'] };
 function repBanks() { return S.data.banks.filter(b => !b.isRejected); }
 function repGroupKey(b) { return agentVisible() ? (b.agent || '-') : (b.bankType || '-'); }
+// v4.12: Reports for a date range (From – To) — what happened between the two dates.
+//   All = the numbers right now (as before). Any other period = banks used / started / stopped,
+//   short float of the banks stopped, paybacks made, and what is still owed — in that range.
+function repPer() { const p = S.ui.repPer || 'all'; return PERIODS.some(x => x[0] === p) ? p : 'all'; }
+function repRange() { const p = repPer(); return p === 'all' ? null : periodRange(p); }
+ACTIONS.repPeriod = (b) => { S.ui.repPer = b.dataset.p; render({ soft: true }); };
+const REP_P = {
+  pUsed: (b, r) => isYmdStr(b.startDate) && b.startDate <= r.to && (!isYmdStr(b.stopDate) || b.stopDate >= r.from),
+  pStart: (b, r) => inRange(b.startDate, r),
+  pStop: (b, r) => inRange(b.stopDate, r),
+  pDebt: (b, r) => inRange(b.stopDate, r) && (b.shortFloat || 0) > 0,
+  pPaid: (b, r) => repPaidIn(b, r) > 0,
+  pOwed: (b, r) => inRange(b.stopDate, r) && (b.shortFloat || 0) - (b.amtPay || 0) > 0
+};
+Object.assign(REP_LABEL, { pUsed: ['បានប្រើក្នុងរយៈពេលនេះ', 'Used in this period'], pStart: ['បាន Start', 'Started'], pStop: ['បាន Stop', 'Stopped'],
+  pDebt: ['Short float', 'Short float'], pPaid: ['បានសង', 'Paid back'], pOwed: ['នៅជំពាក់', 'Still owed'] });
+function repPays(r) { return ((S.data && S.data.payLogs) || []).filter(p => inRange(p.payDate, r)); }
+function repPaidIn(b, r) { return ((S.data && S.data.payLogs) || []).filter(p => p.recordId === b.recordId && inRange(p.payDate, r)).reduce((s, p) => s + (Number(p.payAmount) || 0), 0); }
+function repPayKey(p) { return agentVisible() ? (p.agent || '-') : (p.bankType || '-'); }
+// numbers for a range, by agent (or bank type) and in total
+function repPeriodData(r) {
+  const banks = repBanks(), pays = repPays(r);
+  const by = {}, sum = { pUsed: 0, pStart: 0, pStop: 0, debt: 0, nDebt: 0, paid: 0, nPaid: pays.length, owed: 0, nOwed: 0 };
+  const g = k => (by[k] = by[k] || { pUsed: 0, pStart: 0, pStop: 0, debt: 0, paid: 0 });
+  banks.forEach(b => {
+    const k = repGroupKey(b), stop = REP_P.pStop(b, r);
+    if (REP_P.pUsed(b, r)) { g(k).pUsed++; sum.pUsed++; }
+    if (REP_P.pStart(b, r)) { g(k).pStart++; sum.pStart++; }
+    if (stop) { g(k).pStop++; sum.pStop++; }
+    if (stop && (b.shortFloat || 0) > 0) { g(k).debt += b.shortFloat || 0; sum.debt += b.shortFloat || 0; sum.nDebt++; }
+    if (REP_P.pOwed(b, r)) { sum.owed += Math.max(0, (b.shortFloat || 0) - (b.amtPay || 0)); sum.nOwed++; }
+  });
+  pays.forEach(p => { const a = Number(p.payAmount) || 0; g(repPayKey(p)).paid += a; sum.paid += a; });
+  return { by, sum, pays, keys: Object.keys(by).sort() };
+}
 function viewReports(el) {
-  const d = S.data, banks = repBanks();
+  const d = S.data, per = repPer(), r = repRange();
+  const canX = can('exportBank') || (can('exportPhone') && d.phones.length);
+  const sheets = canX ? fullReportSheets(r) : [];
+  mount(el, html`<div class="page-head"><div><h1>📊 ${t('reports')}</h1><p>${r ? html`📅 <b>${periodNote(per)}</b> • ` : html`${d.today} • `}${L('ចុចលើលេខណាមួយ ដើម្បីមើលធនាគារ និង Flow', 'Tap any number to see the banks and their flow')}</p></div>
+    <div class="actions">${canX ? html`<button class="btn rep-dl" data-act="exportReport">📥 ${r ? html`${L('ទាញយក Report (Excel) ', 'Download report (Excel) ')}<span class="nowrap">${periodNote(per)}</span>` : L('ទាញយក Report ទាំងអស់ (Excel)', 'Download full report (Excel)')}</button>` : ''}</div></div>
+    <div class="per-bar rep-per">${periodSeg('repPeriod', per, null)}<span class="xs muted">${r ? L('អ្វីដែលកើតឡើងក្នុងរយៈពេលនេះ', 'What happened in this period') : L('តួលេខឥឡូវនេះ', 'Numbers right now')}</span></div>
+    ${canX && sheets.length ? html`<div class="banner info rep-note">📗 ${L('ឯកសារ Excel តែមួយ មាន Sheet ដាច់ៗ៖ ', 'One Excel file with separate sheets: ')}<b>${sheets.map(x => x.name).join(' • ')}</b></div>` : ''}
+    ${r ? repPeriodBody(r) : repNowBody()}`);
+}
+function repNowBody() {
+  const banks = repBanks();
   const showAg = agentVisible();
   const by = {};
   banks.forEach(b => {
@@ -2554,10 +2755,7 @@ function viewReports(el) {
   const sumOwe = money && canCol('amtPay') ? banks.reduce((x, b) => x + Math.max(0, (b.shortFloat || 0) - (b.amtPay || 0)), 0) : null;
   const tile = (k, tone, ic, v, sub) => html`<button type="button" class="kpi tone-${tone}" data-act="repList" data-s="${k}" data-g=""><div class="k"><span class="ic">${ic}</span>${L(REP_LABEL[k][0], REP_LABEL[k][1])}</div><div class="v"${typeof v === 'string' ? raw(' style="font-size:20px"') : ''}>${v}</div><div class="s">${sub} <span class="rep-go">›</span></div></button>`;
   const cnt = (k, f, n) => n ? html`<button type="button" class="rep-n" data-act="repList" data-s="${f}" data-g="${k}">${n}</button>` : html`<span class="muted">0</span>`;
-  mount(el, html`<div class="page-head"><div><h1>📊 ${t('reports')}</h1><p>${d.today} • ${L('ចុចលើលេខណាមួយ ដើម្បីមើលធនាគារ និង Flow', 'Tap any number to see the banks and their flow')}</p></div>
-    <div class="actions">${can('exportBank') || (can('exportPhone') && d.phones.length) ? html`<button class="btn" data-act="exportReport">📥 ${L('ទាញយក Report ទាំងអស់ (Excel)', 'Download full report (Excel)')}</button>` : ''}</div></div>
-    ${can('exportBank') || (can('exportPhone') && d.phones.length) ? html`<div class="banner info rep-note">📗 ${L('ឯកសារ Excel តែមួយ មាន Sheet ដាច់ៗ៖ ', 'One Excel file with separate sheets: ')}<b>${fullReportSheets().map(x => x.name).join(' • ')}</b></div>` : ''}
-    ${can('viewBanksReport') ? html`<div class="kpis rep-kpis">
+  return html`${can('viewBanksReport') ? html`<div class="kpis rep-kpis">
       ${tile('all', 'info', '🏦', banks.length, L('ចុចមើលបញ្ជី', 'tap to list'))}
       ${tile('inUse', 'ok', '▶️', banks.filter(REP_STATUS.inUse).length, L('ធនាគារកំពុងប្រើ', 'banks in use'))}
       ${tile('waiting', 'warn', '⏳', banks.filter(REP_STATUS.waiting).length, L('រង់ចាំ Approve / Start', 'awaiting approval / start'))}
@@ -2570,14 +2768,48 @@ function viewReports(el) {
     ${can('viewDetailReport') && money ? html`<div class="section-title"><h3>💸 ${L('របាយការណ៍បំណុល / ការសង', 'Debt / payback report')}</h3><span class="small muted">${debtRows.length} • ${L('ចុចជួរ = Flow', 'tap a row = flow')}</span></div>
       ${debtRows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th><th class="r">${t('shortFloat')}</th><th class="r">${t('amtPay')}</th><th class="r">${t('payCount')}</th><th>${t('firstPay')}</th></tr></thead>
       <tbody>${debtRows.map(b => html`<tr data-act="bankQuick" data-rec="${b.recordId}" tabindex="0"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td><td class="r mono" style="color:var(--ok)">${hv(b.amtPay, vnd)}</td><td class="r mono">${hv(b.payCount)}</td><td class="mono">${hv(b.firstPay)}</td></tr>`)}</tbody></table></div>` : emptyBox('✨')}` : ''}
-    ${!can('viewBanksReport') && !can('viewDetailReport') ? emptyBox('📊', L('ប្រើប៊ូតុងខាងលើដើម្បីទាញយក', 'Use the buttons above to download')) : ''}`);
+    ${!can('viewBanksReport') && !can('viewDetailReport') ? emptyBox('📊', L('ប្រើប៊ូតុងខាងលើដើម្បីទាញយក', 'Use the buttons above to download')) : ''}`;
+}
+function repPeriodBody(r) {
+  const showAg = agentVisible(), money = canCol('shortFloat'), paidOk = canCol('amtPay');
+  const dateOk = canCol('startDate') && canCol('stopDate');
+  const P = repPeriodData(r), s = P.sum;
+  const tile = (k, tone, ic, v, sub) => html`<button type="button" class="kpi tone-${tone}" data-act="repList" data-s="${k}" data-g=""><div class="k"><span class="ic">${ic}</span>${L(REP_LABEL[k][0], REP_LABEL[k][1])}</div><div class="v"${typeof v === 'string' ? raw(' style="font-size:20px"') : ''}>${v}</div><div class="s">${sub} <span class="rep-go">›</span></div></button>`;
+  const cnt = (k, f, n) => n ? html`<button type="button" class="rep-n" data-act="repList" data-s="${f}" data-g="${k}">${n}</button>` : html`<span class="muted">0</span>`;
+  const rows = REP_ROWS_P(r);
+  return html`${!dateOk ? html`<div class="banner warn">🔒 ${L('Role របស់អ្នកមើល Start / Stop Date មិនបាន', 'Your role cannot see start / stop dates, so only paybacks are counted for a period.')}</div>` : ''}
+    ${can('viewBanksReport') ? html`<div class="kpis rep-kpis">
+      ${dateOk ? html`${tile('pUsed', 'info', '🏦', s.pUsed, L('ធនាគារកំពុងប្រើនៅពេលណាមួយ', 'in use at some time in it'))}
+      ${tile('pStart', 'ok', '▶️', s.pStart, L('Start Date ក្នុងរយៈពេល', 'start date in this period'))}
+      ${tile('pStop', 'violet', '🛑', s.pStop, L('Stop Date ក្នុងរយៈពេល', 'stop date in this period'))}
+      ${money ? tile('pDebt', 'bad', '💸', vnd(s.debt), s.nDebt + L(' ធនាគារ Stop', s.nDebt === 1 ? ' stopped bank' : ' stopped banks')) : ''}` : ''}
+      ${paidOk ? tile('pPaid', 'ok', '✅', vnd(s.paid), s.nPaid + L(' ដង', s.nPaid === 1 ? ' payment' : ' payments')) : ''}
+      ${dateOk && money && paidOk ? tile('pOwed', 'gold', '⚠️', vnd(s.owed), s.nOwed + L(' ធនាគារនៅជំពាក់', s.nOwed === 1 ? ' bank still owes' : ' banks still owe')) : ''}</div>
+    <div class="card"><div class="card-h"><h3>🏦 ${showAg ? L('សង្ខេបតាម Agent', 'Summary by agent') : L('សង្ខេបតាមប្រភេទធនាគារ', 'Summary by bank type')}</h3><span class="xs muted">${periodNote(repPer())}</span></div>
+      ${P.keys.length ? html`<div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl rep-tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th>${dateOk ? html`<th class="r">${L('បានប្រើ', 'Used')}</th><th class="r">Start</th><th class="r">Stop</th>${money ? html`<th class="r">${t('shortFloat')}</th>` : ''}` : ''}${paidOk ? html`<th class="r">${L('បានសង', 'Paid back')}</th>` : ''}</tr></thead>
+      <tbody>${P.keys.map(k => { const o = P.by[k]; return html`<tr class="rep-row" data-act="repList" data-s="pUsed" data-g="${k}" tabindex="0"><td class="b">${k} <span class="rep-go">›</span></td>${dateOk ? html`<td class="r mono">${cnt(k, 'pUsed', o.pUsed)}</td><td class="r mono">${cnt(k, 'pStart', o.pStart)}</td><td class="r mono">${cnt(k, 'pStop', o.pStop)}</td>${money ? html`<td class="r mono">${o.debt ? html`<button type="button" class="rep-n" data-act="repList" data-s="pDebt" data-g="${k}">${vnd(o.debt)}</button>` : vnd(0)}</td>` : ''}` : ''}${paidOk ? html`<td class="r mono">${o.paid ? html`<button type="button" class="rep-n" data-act="repList" data-s="pPaid" data-g="${k}">${vnd(o.paid)}</button>` : vnd(0)}</td>` : ''}</tr>`; })}</tbody></table></div>` : html`<div class="card-b">${emptyBox('🗓️', L('គ្មានអ្វីក្នុងរយៈពេលនេះ', 'Nothing in this period'))}</div>`}</div>` : ''}
+    ${can('viewDetailReport') && money ? html`<div class="section-title"><h3>💸 ${L('បំណុល / ការសង ក្នុងរយៈពេល', 'Debt / payback in this period')}</h3><span class="small muted">${rows.length} • ${L('ចុចជួរ = Flow', 'tap a row = flow')}</span></div>
+      ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th><th class="r">${t('shortFloat')}</th>${paidOk ? html`<th class="r">${L('សងក្នុងរយៈពេល', 'Paid in period')}</th><th class="r">${L('សងសរុប', 'Paid in total')}</th><th class="r">${L('នៅសល់', 'Remaining')}</th>` : ''}</tr></thead>
+      <tbody>${rows.map(x => { const b = x.b; return html`<tr data-act="bankQuick" data-rec="${b.recordId}" tabindex="0"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td>${paidOk ? html`<td class="r mono" style="color:var(--ok)">${vnd(x.paidIn)}</td><td class="r mono">${hv(b.amtPay, vnd)}</td><td class="r mono">${vnd(Math.max(0, (b.shortFloat || 0) - (b.amtPay || 0)))}</td>` : ''}</tr>`; })}</tbody></table></div>` : emptyBox('✨', L('គ្មានបំណុល ឬការសងក្នុងរយៈពេលនេះ', 'No debt or payback in this period'))}` : ''}
+    ${paidOk && P.pays.length && (can('viewDetailReport') || can('viewBanksReport')) ? html`<div class="section-title"><h3>💰 ${L('ការសងក្នុងរយៈពេល', 'Paybacks in this period')}</h3><span class="small muted">${P.pays.length} • ${vnd(s.paid)}</span></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('ថ្ងៃសង', 'Pay date')}</th><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th class="r">${L('ទឹកប្រាក់', 'Amount')}</th><th class="r">${L('នៅសល់', 'Remaining')}</th><th>${L('Approve ដោយ', 'Approved by')}</th></tr></thead>
+      <tbody>${P.pays.slice().sort((a, b) => String(b.payDate).localeCompare(String(a.payDate))).slice(0, 300).map(p => html`<tr data-act="bankQuick" data-rec="${p.recordId}" tabindex="0"><td class="mono">${p.payDate}</td><td class="mono">${p.recordId}</td><td>${p.bankType}</td><td class="mono">${p.bankNumber}</td>${showAg ? html`<td>${hv(p.agent)}</td>` : ''}<td class="r mono" style="color:var(--ok)">${vnd(p.payAmount)}</td><td class="r mono">${vnd(p.remainingDebt)}</td><td class="small">${p.approvedBy || '-'}</td></tr>`)}</tbody></table></div>
+      ${P.pays.length > 300 ? html`<div class="xs muted" style="text-align:center;margin-top:8px">${L('បង្ហាញ 300 — ទាញយក Excel ដើម្បីមើលទាំងអស់', 'Showing 300 — download the Excel file for all')}</div>` : ''}` : ''}
+    ${!can('viewBanksReport') && !can('viewDetailReport') ? emptyBox('📊', L('ប្រើប៊ូតុងខាងលើដើម្បីទាញយក', 'Use the buttons above to download')) : ''}`;
+}
+// debt / payback rows for a range: banks stopped in it with debt, or paid something in it
+function REP_ROWS_P(r) {
+  return repBanks().map(b => ({ b, paidIn: repPaidIn(b, r) })).filter(x => REP_P.pDebt(x.b, r) || x.paidIn > 0)
+    .sort((a, b) => (b.b.shortFloat || 0) - (a.b.shortFloat || 0));
 }
 // a list of the banks behind a number (popup) — tap one to see its flow
 ACTIONS.repList = (el, e) => {
   if (e && e.target.closest('.rep-n') && e.target.closest('.rep-n') !== el) return;
-  const f = REP_STATUS[el.dataset.s] || REP_STATUS.all, g = el.dataset.g || '';
+  const sk = el.dataset.s, rr = REP_P[sk] ? repRange() : null;
+  if (REP_P[sk] && !rr) return;
+  const f = rr ? (b => REP_P[sk](b, rr)) : (REP_STATUS[sk] || REP_STATUS.all), g = el.dataset.g || '';
   const list = repBanks().filter(b => f(b) && (!g || repGroupKey(b) === g));
-  const title = (g ? g + ' • ' : '') + L(REP_LABEL[el.dataset.s] ? REP_LABEL[el.dataset.s][0] : '', REP_LABEL[el.dataset.s] ? REP_LABEL[el.dataset.s][1] : '') + ' (' + list.length + ')';
+  const title = (g ? g + ' • ' : '') + L(REP_LABEL[sk] ? REP_LABEL[sk][0] : '', REP_LABEL[sk] ? REP_LABEL[sk][1] : '') + (rr ? ' • ' + periodNote(repPer()) : '') + ' (' + list.length + ')';
   openModal({ title: '📊 ' + title, size: 'lg', render(m) {
     const draw = (q) => {
       const rows = list.filter(b => matchQ(q, [b.recordId, b.bankNumber, b.bankName, b.bankType, b.agent || '', b.staffInUse || '']));
@@ -2613,7 +2845,8 @@ ACTIONS.exportCounter = () => downloadSheet(`GO7_Counter_${todayYmd()}`, 'Counte
 //   palette: validated categorical slots 1-4 (light + dark), thin marks,
 //   one tooltip layer, and a table view for every chart
 // ---------------------------------------------------------------------------
-const CH_MONTHS = [[3, ['3 ខែ', '3 months']], [6, ['6 ខែ', '6 months']], [12, ['12 ខែ', '12 months']]];
+const CH_MONTHS = [[3, ['3 ខែ', '3 months']], [6, ['6 ខែ', '6 months']], [12, ['12 ខែ', '12 months']], ['custom', ['📅 ជ្រើសថ្ងៃ', '📅 From–To']]];
+function monthsBetween(a, b) { const out = []; let y = +a.slice(0, 4), m = +a.slice(5, 7); const ey = +b.slice(0, 4), em = +b.slice(5, 7); while ((y < ey || (y === ey && m <= em)) && out.length < 36) { out.push(y + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; y++; } } return out; }
 function chartState() { if (!S.ui.ch) S.ui.ch = { months: 6, by: '', table: {} }; return S.ui.ch; }
 const isYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 function ymdOf(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -2761,7 +2994,9 @@ function viewCharts(el) {
   const banks = d.banks.filter(b => !b.isRejected);
   const showAg = agentVisible();
   if (!st.by || (st.by === 'agent' && !showAg)) st.by = showAg ? 'agent' : 'type';
-  const months = lastMonths(st.months);
+  const cr = st.months === 'custom' ? periodRange('custom') : null;   // v4.12: From–To
+  const months = cr ? monthsBetween(cr.from, cr.to) : lastMonths(st.months);
+  const usedIn = b => isYmd(b.startDate) && b.startDate <= cr.to && (!isYmd(b.stopDate) || b.stopDate >= cr.from);
   const dateOk = canCol('startDate') && canCol('stopDate');
   const debtOk = canCol('shortFloat'), paidOk = canCol('amtPay');
   const n = s => Number(s || 0);
@@ -2769,14 +3004,15 @@ function viewCharts(el) {
   const inUse = banks.filter(b => b.status === 'In Use').length;
   const waiting = banks.filter(b => ['Pending', 'Approved', 'Pending Start'].indexOf(b.status) >= 0).length;
   const curM = months[months.length - 1];
-  const stopsNow = dateOk ? banks.filter(b => String(b.stopDate).slice(0, 7) === curM).length : null;
+  const stopsNow = dateOk ? banks.filter(b => cr ? inRange(b.stopDate, cr) : String(b.stopDate).slice(0, 7) === curM).length : null;
   const debt = debtOk ? banks.reduce((s, b) => s + n(b.shortFloat), 0) : null;
   const paid = paidOk ? banks.reduce((s, b) => s + n(b.amtPay), 0) : null;
   const cards = [];
   // 1) banks in use per day
   let daily = null;
   if (dateOk) {
-    const days = Math.min(365, st.months * 30), end = new Date(nowMs()); end.setHours(12, 0, 0, 0);
+    const days = cr ? Math.min(366, daysBetween(cr.from, cr.to)) : Math.min(365, st.months * 30);
+    const end = cr ? new Date(cr.to + 'T12:00:00') : new Date(nowMs()); end.setHours(12, 0, 0, 0);
     const first = new Date(end.getTime() - (days - 1) * 86400000), firstY = ymdOf(first.getTime());
     const diff = new Array(days + 1).fill(0);
     const idx = ymd => Math.round((new Date(ymd + 'T12:00:00').getTime() - first.getTime()) / 86400000);
@@ -2790,7 +3026,7 @@ function viewCharts(el) {
     });
     let run = 0; daily = [];
     for (let i = 0; i < days; i++) { run += diff[i]; const ms = first.getTime() + i * 86400000; const y = ymdOf(ms); daily.push({ v: run, lab: y.slice(8, 10) + '/' + y.slice(5, 7), full: y }); }
-    cards.push({ id: 'daily', wide: true, title: '📈 ' + L('ធនាគារកំពុងប្រើ ប្រចាំថ្ងៃ', 'Banks in use per day'), sub: L(days + ' ថ្ងៃចុងក្រោយ • គណនាពី Start / Stop Date', 'Last ' + days + ' days • from start / stop dates'),
+    cards.push({ id: 'daily', wide: true, title: '📈 ' + L('ធនាគារកំពុងប្រើ ប្រចាំថ្ងៃ', 'Banks in use per day'), sub: cr ? firstY + ' → ' + ymdOf(end.getTime()) + ' • ' + days + L(' ថ្ងៃ', ' days') : L(days + ' ថ្ងៃចុងក្រោយ • គណនាពី Start / Stop Date', 'Last ' + days + ' days • from start / stop dates'),
       chart: box => drawLine(box, daily, L('កំពុងប្រើ', 'In use'), v => v + L(' ធនាគារ', ' banks')),
       table: () => vizTable([L('ថ្ងៃ', 'Day'), L('កំពុងប្រើ', 'In use')], daily.slice().reverse().map(p => [p.full, p.v])) });
   }
@@ -2806,21 +3042,21 @@ function viewCharts(el) {
   // 3) banks by agent / bank type (stacked status)
   {
     const by = {};
-    banks.forEach(b => { const k = (st.by === 'agent' ? b.agent : b.bankType) || '-'; const o = by[k] = by[k] || [0, 0, 0]; if (b.status === 'In Use') o[0]++; else if (b.status === 'Stopped') o[2]++; else o[1]++; });
+    (cr && dateOk ? banks.filter(usedIn) : banks).forEach(b => { const k = (st.by === 'agent' ? b.agent : b.bankType) || '-'; const o = by[k] = by[k] || [0, 0, 0]; if (b.status === 'In Use') o[0]++; else if (b.status === 'Stopped') o[2]++; else o[1]++; });
     let rows = Object.keys(by).map(k => ({ name: k, v: by[k] })).sort((a, b) => (b.v[0] + b.v[1] + b.v[2]) - (a.v[0] + a.v[1] + a.v[2]));
     if (rows.length > 10) { const rest = rows.slice(9).reduce((o, r) => [o[0] + r.v[0], o[1] + r.v[1], o[2] + r.v[2]], [0, 0, 0]); rows = rows.slice(0, 9).concat([{ name: L('ផ្សេងៗ', 'Other'), v: rest }]); }
     const parts = [stLabel('In Use'), L('រង់ចាំ', 'Waiting'), stLabel('Stopped')];
-    cards.push({ id: 'by', title: '🏦 ' + (st.by === 'agent' ? L('ធនាគារតាម Agent', 'Banks by agent') : L('ធនាគារតាមប្រភេទ', 'Banks by bank type')), legend: legend(parts),
+    cards.push({ id: 'by', title: '🏦 ' + (st.by === 'agent' ? L('ធនាគារតាម Agent', 'Banks by agent') : L('ធនាគារតាមប្រភេទ', 'Banks by bank type')), legend: legend(parts), sub: cr && dateOk ? L('ធនាគារដែលបានប្រើ ', 'Banks used ') + rangeLabel() + L(' • ស្ថានភាពឥឡូវ', ' • status now') : '',
       chart: box => mount(box, rows.length ? hbars(rows, parts, v => String(v)) : emptyBox('📊')),
       table: () => vizTable([st.by === 'agent' ? t('agent') : t('bankType')].concat(parts, [L('សរុប', 'Total')]), rows.map(r => [r.name, r.v[0], r.v[1], r.v[2], r.v[0] + r.v[1] + r.v[2]])) });
   }
   // 4) debt remaining vs paid by agent / type
   if (debtOk) {
     const by = {};
-    banks.forEach(b => { if (!n(b.shortFloat) && !n(b.amtPay)) return; const k = (st.by === 'agent' ? b.agent : b.bankType) || '-'; const o = by[k] = by[k] || [0, 0]; o[0] += n(b.shortFloat); o[1] += paidOk ? n(b.amtPay) : 0; });
+    (cr && dateOk ? banks.filter(b => inRange(b.stopDate, cr)) : banks).forEach(b => { if (!n(b.shortFloat) && !n(b.amtPay)) return; const k = (st.by === 'agent' ? b.agent : b.bankType) || '-'; const o = by[k] = by[k] || [0, 0]; o[0] += n(b.shortFloat); o[1] += paidOk ? n(b.amtPay) : 0; });
     const rows = Object.keys(by).map(k => ({ name: k, v: paidOk ? by[k] : [by[k][0]] })).sort((a, b) => b.v[0] - a.v[0]).slice(0, 10);
     const parts = paidOk ? [L('បំណុលនៅសល់', 'Debt remaining'), L('បានសង', 'Paid')] : [L('បំណុលនៅសល់', 'Debt remaining')];
-    cards.push({ id: 'debt', title: '💸 ' + L('បំណុល និងការសង', 'Debt and paybacks') + (st.by === 'agent' ? ' • Agent' : ''), legend: parts.length > 1 ? legend(parts) : '', sub: parts.length > 1 ? '' : L('ទឹកប្រាក់ VND', 'Amounts in VND'),
+    cards.push({ id: 'debt', title: '💸 ' + L('បំណុល និងការសង', 'Debt and paybacks') + (st.by === 'agent' ? ' • Agent' : ''), legend: parts.length > 1 ? legend(parts) : '', sub: (cr && dateOk ? L('ធនាគារដែល Stop ', 'Banks stopped ') + rangeLabel() + ' • ' : '') + (parts.length > 1 ? '' : L('ទឹកប្រាក់ VND', 'Amounts in VND')),
       chart: box => mount(box, rows.length ? hbars(rows, parts, v => compact(v) + ' ₫', { grouped: true }) : emptyBox('✨', L('គ្មានបំណុល', 'No debt'))),
       table: () => vizTable([st.by === 'agent' ? t('agent') : t('bankType')].concat(parts), rows.map(r => [r.name].concat(r.v.map(v => vnd(v))))) });
   }
@@ -2854,10 +3090,11 @@ function viewCharts(el) {
     <div class="actions"><button class="btn ghost" data-go="#/reports">📊 ${t('reports')}</button></div></div>
     <div class="toolbar viz-filters"><div class="seg">${CH_MONTHS.map(([m, lb]) => html`<button class="${st.months === m ? 'on' : ''}" data-act="chMonths" data-m="${m}">${L(lb[0], lb[1])}</button>`)}</div>
       ${showAg ? html`<div class="seg">${[['agent', '🕵️ Agent'], ['type', '🏦 ' + L('ប្រភេទធនាគារ', 'Bank type')]].map(([v, lb]) => html`<button class="${st.by === v ? 'on' : ''}" data-act="chBy" data-v="${v}">${lb}</button>`)}</div>` : ''}</div>
+    ${cr ? html`<div class="per-bar ch-rng">${rangePick('chMonths', '')}</div>` : ''}
     <div class="kpis kpis-sm">
       ${tile('info', '🏦', L('កំពុងប្រើ', 'In use'), inUse, L('សរុប ', 'of ') + banks.length)}
       ${tile('warn', '⏳', L('រង់ចាំ', 'Waiting'), waiting, L('Approve / Start', 'approval / start'))}
-      ${stopsNow !== null ? tile('violet', '🛑', L('Stop ខែនេះ', 'Stopped this month'), stopsNow, monthLabel(curM)) : ''}
+      ${stopsNow !== null ? tile('violet', '🛑', cr ? L('Stop ក្នុងរយៈពេល', 'Stopped in range') : L('Stop ខែនេះ', 'Stopped this month'), stopsNow, cr ? rangeLabel() : monthLabel(curM)) : ''}
       ${debt !== null ? tile('bad', '💸', L('បំណុលនៅសល់', 'Debt remaining'), compact(debt) + ' ₫', paid !== null ? L('បានសង ', 'Paid ') + compact(paid) + ' ₫' : usd(debt)) : ''}</div>
     <div class="viz-grid">${cards.map(c => html`<section class="card viz-card ${c.wide ? 'wide' : ''}" data-card="${c.id}"><div class="card-h"><div class="grow"><h3>${c.title}</h3>${c.sub ? html`<div class="xs muted">${c.sub}</div>` : ''}</div>
       <button class="chip" data-act="chTable" data-id="${c.id}" aria-pressed="${st.table[c.id] ? 'true' : 'false'}">${st.table[c.id] ? L('📈 ក្រាប', '📈 Chart') : L('📋 តារាង', '📋 Table')}</button></div>
@@ -2866,7 +3103,7 @@ function viewCharts(el) {
   S.ui.chCards = cards;
   cards.forEach(c => { const box = $(`[data-plot="${c.id}"]`, el); if (!box) return; if (st.table[c.id]) mount(box, c.table()); else c.chart(box); });
 }
-ACTIONS.chMonths = (b) => { chartState().months = Number(b.dataset.m); render({ soft: true }); };
+ACTIONS.chMonths = (b) => { chartState().months = b.dataset.m === 'custom' ? 'custom' : (Number(b.dataset.m) || 6); render({ soft: true }); };
 ACTIONS.chBy = (b) => { chartState().by = b.dataset.v; render({ soft: true }); };
 ACTIONS.chTable = (b) => { const st = chartState(); st.table[b.dataset.id] = !st.table[b.dataset.id]; render({ soft: true }); };
 let chResize = null;
@@ -3003,8 +3240,9 @@ function viewLogs(el) {
     <div id="lgSum"></div>
     <div class="toolbar lg-tools"><div class="search"><span class="ic">🔍</span><input class="input" id="lgQ" type="search" placeholder="${all ? L('ស្វែងរក ឈ្មោះ លេខគណនី Record ឬព័ត៌មាន…', 'Search name, bank number, record or detail…') : L('ស្វែងរក លេខគណនី Record ឬព័ត៌មាន…', 'Search bank number, record or detail…')}" value="${st.q}"></div>
       ${all ? html`<select class="input lg-user" id="lgUser" aria-label="${L('អ្នកប្រើ', 'User')}"><option value="">👥 ${L('អ្នកប្រើទាំងអស់', 'All users')}</option>${(st.users || (st.user ? [{ username: st.user, role: '' }] : [])).map(u => html`<option value="${u.username}" ${u.username === st.user ? raw('selected') : ''}>${u.username}${u.role ? ' • ' + u.role : ''}</option>`)}</select>` : ''}
-      <div class="seg">${MY_RANGES.map(([id, lb]) => html`<button class="${st.range === id ? 'on' : ''}" data-act="logRange" data-mode="${mode}" data-r="${id}">${L(lb[0], lb[1])}</button>`)}</div>
+      ${periodSeg('logRange', st.range, null, `data-mode="${mode}"`, true)}
       ${all ? html`<div class="seg hide-m">${[['timeline', '🕒 Timeline'], ['table', L('📋 តារាង', '📋 Table')]].map(([v, lb]) => html`<button class="${st.view === v ? 'on' : ''}" data-act="logView" data-v="${v}">${lb}</button>`)}</div>` : ''}</div>
+    ${st.range === 'custom' ? html`<div class="per-bar lg-rng">${rangePick('logRange', `data-mode="${mode}"`)}</div>` : ''}
     <div class="chips" id="lgCats" style="margin-bottom:12px"></div>
     <div id="lgBody"></div>`);
   const qi = $('#lgQ', el); let tmr;
@@ -3013,7 +3251,7 @@ function viewLogs(el) {
   if (us) us.addEventListener('change', () => { st.user = us.value; loadLogs(mode, false); });
   loadLogs(mode, false, true);
 }
-function logKey(st) { return st.range + '|' + st.q + '|' + (st.user || ''); }
+function logKey(st) { return st.range + '|' + st.q + '|' + (st.user || '') + (st.range === 'custom' ? '|' + rangeLabel() : ''); }
 let logSeq = 0;
 function loadLogs(mode, more, fromView) {
   const st = logState(mode);
@@ -3033,6 +3271,13 @@ function loadLogs(mode, more, fromView) {
     st.key = key; st.at = Date.now();
     st.logs = more && st.logs ? st.logs.concat(r.logs) : r.logs;
     st.next = r.nextBefore || 0;
+    // v4.12: a From–To range further back — the server looks through a few thousand rows per call, so keep going by itself
+    if (!more) st.auto = 0;
+    if (!st.logs.length && st.next && st.range === 'custom' && st.auto < 10) {
+      st.auto++;
+      const b = $('#lgBody'); if (b) mount(b, html`<div class="empty"><div class="ic">🔎</div><div>${L('កំពុងស្វែងរកក្នុង Logs ចាស់…', 'Looking through older logs…')}</div></div>`);
+      return loadLogs(mode, true);
+    }
     if (r.users && !st.users) {
       st.users = r.users;
       const us = $('#lgUser');
@@ -3055,21 +3300,20 @@ function drawLogs(mode, updating) {
   all.forEach(x => { const c = logCat(x.type); counts[c] = (counts[c] || 0) + 1; if (LOG_DANGER.test(String(x.type))) counts.security++; });
   const today = ymdAgo(0);
   const nToday = all.filter(x => String(x.time).slice(0, 10) === today).length;
-  const rangeLb = MY_RANGES.find(r => r[0] === st.range)[1];
   const kpi = (tone, ic, k, v, s, cat) => html`<${raw(cat ? 'button' : 'div')} class="kpi tone-${tone}" ${cat ? raw(`data-act="logCat" data-mode="${mode}" data-c="${cat}"`) : ''}><div class="k"><span class="ic">${ic}</span>${k}</div><div class="v">${v}</div><div class="s">${s}</div></${raw(cat ? 'button' : 'div')}>`;
   if (isAll) {
     const people = {}; all.forEach(x => { if (x.username) people[x.username] = (people[x.username] || 0) + 1; });
     const top = Object.keys(people).sort((a, b) => people[b] - people[a])[0];
     mount($('#lgSum'), html`<div class="kpis kpis-sm">
       ${kpi('info', '📅', L('ថ្ងៃនេះ', 'Today'), nToday, L('សកម្មភាព', 'actions'))}
-      ${kpi('ok', '✅', 'Approve / Reject', counts.approve || 0, L(rangeLb[0], rangeLb[1]), 'approve')}
+      ${kpi('ok', '✅', 'Approve / Reject', counts.approve || 0, periodLabel(st.range), 'approve')}
       ${kpi('violet', '👥', L('អ្នកប្រើសកម្ម', 'Active users'), Object.keys(people).length, top ? L('ច្រើនជាងគេ: ', 'Most: ') + top : '-')}
       ${kpi('bad', '🚨', L('សុវត្ថិភាព', 'Security'), counts.security, L('Login ខុស / គ្មានសិទ្ធិ', 'Failed sign-ins / denied'), 'security')}</div>`);
   } else {
     const lastLogin = all.find(x => x.type === 'LOGIN_SUCCESS');
     mount($('#lgSum'), html`<div class="kpis kpis-sm">
       ${kpi('info', '📅', L('ថ្ងៃនេះ', 'Today'), nToday, L('សកម្មភាព', 'actions'))}
-      ${kpi('ok', '✅', 'Approve / Reject', counts.approve || 0, L(rangeLb[0], rangeLb[1]), 'approve')}
+      ${kpi('ok', '✅', 'Approve / Reject', counts.approve || 0, periodLabel(st.range), 'approve')}
       ${kpi('violet', '🏦', L('ការងារធនាគារ', 'Bank work'), (counts.bank || 0) + (counts.phone || 0), L('ធនាគារ + ទូរស័ព្ទ', 'banks + phones'), 'bank')}
       <div class="kpi tone-warn"><div class="k"><span class="ic">🔐</span>${L('Login ចុងក្រោយ', 'Last sign-in')}</div><div class="v" style="font-size:16px">${lastLogin ? String(lastLogin.time).slice(5, 16) : '-'}</div><div class="s">${lastLogin ? logDevice(lastLogin) : ''}</div></div></div>`);
   }
@@ -3096,7 +3340,12 @@ function drawLogs(mode, updating) {
       <div class="small muted ml-det">${x.details}</div><div class="xs muted" style="margin-top:3px">${logDevice(x)}</div></div></div>`; })}</div></div>`)}
     ${moreBtn}`);
 }
-ACTIONS.logRange = (b) => { const st = logState(b.dataset.mode); st.range = b.dataset.r; $$('[data-act="logRange"]').forEach(x => x.classList.toggle('on', x === b)); loadLogs(st.mode, false); };
+ACTIONS.logRange = (b) => {
+  const st = logState(b.dataset.mode), r = b.dataset.p || b.dataset.r, was = st.range;
+  st.range = PERIODS.some(x => x[0] === r) ? r : 'today';
+  if (st.range === 'custom' || was === 'custom') return render({ soft: true });   // show / hide the two date boxes
+  $$('[data-act="logRange"]').forEach(x => x.classList.toggle('on', x === b)); loadLogs(st.mode, false);
+};
 ACTIONS.logCat = (b) => { const st = logState(b.dataset.mode); st.cat = st.cat === b.dataset.c && b.classList.contains('kpi') ? 'all' : b.dataset.c; drawLogs(st.mode, false); };
 ACTIONS.logView = (b) => { const st = logState('all'); st.view = b.dataset.v; $$('[data-act="logView"]').forEach(x => x.classList.toggle('on', x === b)); drawLogs('all', false); };
 ACTIONS.logUser = (b) => {
@@ -3110,11 +3359,12 @@ ACTIONS.exportLogs = (b) => {
   const mode = b.dataset.mode, st = logState(mode);
   const list = (st.logs || []).filter(x => logMatchesCat(x, st.cat));
   if (!list.length) return toast(L('គ្មានទិន្នន័យសម្រាប់ទាញយក', 'Nothing to download'), 'warn');
+  const pr = st.range === 'custom' ? periodRange('custom') : null, tag = pr ? pr.from + '_to_' + pr.to : todayYmd();   // v4.12: the range in the file name
   if (mode === 'all') {
-    downloadSheet(`GO7_AuditLogs_${st.user || 'ALL'}_${todayYmd()}`, 'Audit logs', ['Time', 'User', 'Role', 'Action', 'Type', 'Details', 'Device'],
+    downloadSheet(`GO7_AuditLogs_${st.user || 'ALL'}_${tag}`, 'Audit logs', ['Time', 'User', 'Role', 'Action', 'Type', 'Details', 'Device'],
       list.map(x => [x.time, x.username, x.role, logLabel(x.type), x.type, x.details, x.device]), 'EXPORT_AUDIT_LOGS');
   } else {
-    downloadSheet(`GO7_MyLogs_${(S.profile || {}).username}_${todayYmd()}`, 'My logs', ['Time', 'Action', 'Type', 'Details', 'Device'],
+    downloadSheet(`GO7_MyLogs_${(S.profile || {}).username}_${tag}`, 'My logs', ['Time', 'Action', 'Type', 'Details', 'Device'],
       list.map(x => [x.time, logLabel(x.type), x.type, x.details, x.device]), 'EXPORT_MY_LOGS');
   }
 };
@@ -3140,16 +3390,21 @@ const PERM_BTN_LABELS = {
   phoneInvAdd: '➕ Add Phone to Stock', invReturnAgent: '📤 Return to Agent (Phone Stock)', invToStaff: '🔵 To Staff Stock', invOffset: '🔄 Offset Old Phone Stock',
   invDamaged: '🔴 Mark Phone Damaged', phoneInvManage: '🛠️ Available / Restore Phone', viewBanksReport: '🏦 Banks Data Explorer', viewDetailReport: '📊 Detailed Debt/Pay Report',
   viewRoster: '📅 Monthly Roster', exportBank: '📥 Export Bank Report', exportPhone: '📥 Export Phone Stock', exportRoster: '📥 Export Roster',
-  myLogs: '📜 My Logs (own actions)', changeOwnPwd: '🔑 Change Own Password', roleSettings: '⚙️ Role & Account Settings', auditLogs: '🛡️ Audit Logs (all users)', saveExchangeRate: '💾 Save Exchange Rate'
+  myLogs: '📜 My Logs (own actions)', changeOwnPwd: '🔑 Change Own Password', roleSettings: '⚙️ Role & Account Settings', auditLogs: '🛡️ Audit Logs (all users)', saveExchangeRate: '💾 Save Exchange Rate',
+  // v4.12: key features (used to be fixed to Admin & Manager)
+  onlineKick: '🟢 Online now & Kick out (only roles below)', addOldBank: '🗂️ Add Old Bank (already in use)', skipBankPhotos: '📷 Add Bank without Photos / IMEI / Model (fill in later)',
+  dailySummary: '📊 Daily Summary Notification', viewCharts: '📈 Charts & Statistics Page'
 };
 const PERM_GROUPS = [
   { t: '⚡ 1. Operating', keys: ['viewOperating', 'opCardStartUse', 'opCardStopUse', 'opCardReuse', 'opCardPayback', 'opCardWaiting', 'opCardPendingCounter', 'opCardReturnedAgent'] },
   { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove', 'tgApprove'] },
   { t: '🏢 3. Counter', keys: ['viewCounterHistory', 'counterRec', 'counterRet'] },
   { t: '📱 4. Phone stock', keys: ['phoneInv', 'phoneInvAdd', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged', 'phoneInvManage'] },
-  { t: '📊 5. Reports & export', keys: ['viewBanksReport', 'viewDetailReport', 'viewRoster', 'exportBank', 'exportPhone', 'exportRoster'] },
-  { t: '⚙️ 6. System', keys: ['refreshData', 'changeOwnPwd', 'myLogs', 'roleSettings', 'auditLogs', 'saveExchangeRate'] }
+  { t: '📊 5. Reports & export', keys: ['viewBanksReport', 'viewDetailReport', 'viewCharts', 'viewRoster', 'exportBank', 'exportPhone', 'exportRoster'] },
+  { t: '⚙️ 6. System', keys: ['refreshData', 'changeOwnPwd', 'myLogs', 'roleSettings', 'auditLogs', 'saveExchangeRate'] },
+  { t: '⭐ 7. Key features', note: 'Default: Admin & Manager only. Turn one on for another role when you need it.', keys: ['onlineKick', 'addOldBank', 'skipBankPhotos', 'dailySummary'] }
 ];
+const PERM_NEW = ['onlineKick', 'addOldBank', 'skipBankPhotos', 'dailySummary', 'viewCharts'];   // need server v4.12
 const LINKED_PAIRS = {
   startUse: ['opCardStartUse'], opCardStartUse: ['startUse'], stopUse: ['opCardStopUse'], opCardStopUse: ['stopUse'],
   reuse: ['opCardReuse'], opCardReuse: ['reuse'], payback: ['opCardPayback'], opCardPayback: ['payback'],
@@ -3292,16 +3547,17 @@ function setUsers() {
     <div class="card"><div id="usersBox">${S.ui.usersHtml ? raw(S.ui.usersHtml) : skelTable(6)}</div></div>`;
 }
 
-// 🟢 Online now (Admin & Manager)
+// 🟢 Online now (v4.12: role switch "Online now & Kick out", default Admin & Manager)
 function setOnline() {
   const me = S.profile || {};
-  const mgr = String(me.role || '').toLowerCase() === 'manager';
+  const adm = String(me.role || '').toLowerCase() === 'admin';
   return html`${setHead('🟢', L('កំពុង Online', 'Online now'), L('អ្នកដែលកំពុង Login ឥឡូវនេះ។ Kick out = Logout គណនីនោះភ្លាមៗ', 'Who is logged in right now. Kick out logs that account out at once'), html`<button class="btn ghost" data-act="olRefresh">⟳ ${L('ផ្ទុកថ្មី', 'Refresh')}</button>`)}
     <div class="card"><div class="card-h"><h3>👥 ${L('គណនីដែល Login', 'Logged-in accounts')}</h3><span class="xs muted" id="olSub"></span></div><div class="card-b"><div id="olBox">${S.ui.olHtml ? raw(S.ui.olHtml) : html`<div class="ol-list">${[1, 2, 3].map(() => html`<div class="ol-row sk"><div class="sk-av"></div><div class="grow">${skelLines(2)}</div></div>`)}</div>`}</div></div></div>
     <div class="card"><div class="card-b ol-rules">
       <div>⎋ <b>${L('Kick out', 'Kick out')}</b> — ${L('គណនីនោះនឹងត្រូវ Logout លើទូរស័ព្ទ ឬកុំព្យូទ័ររបស់គេ ក្នុងរយៈពេលប្រហែល 15 វិនាទី។ គេអាច Login ម្តងទៀតបាន។', 'the account is logged out on its phone or computer within about 15 seconds. They can log in again.')}</div>
       <div>⛔ ${L('ដើម្បីកុំឱ្យ Login ទៀត សូមប្រើ', 'To stop someone logging in again, use')} ${can('roleSettings') ? html`<a href="#/settings/users">${L('អ្នកប្រើ → បិទគណនី', 'Users → Deactivate')}</a>` : L('អ្នកប្រើ → បិទគណនី', 'Users → Deactivate')}.</div>
-      <div>🔒 ${mgr ? L('Manager អាច Kick out គ្រប់ Role លើកលែងតែ Admin និង Manager ផ្សេងទៀត។', 'A Manager can kick out every role except the Admin and other Managers.') : L('Admin អាច Kick out គ្រប់គណនី។ Manager មិនអាច Kick out Admin ឬ Manager ផ្សេងទៀតទេ។', 'The Admin can kick out any account. Managers cannot kick out the Admin or another Manager.')}</div>
+      <div>🔒 ${adm ? L('Admin អាច Kick out គ្រប់គណនី។ Role ផ្សេង Kick out បានតែ Role ទាបជាងខ្លួន។', 'The Admin can kick out any account. Every other role can kick out only roles below its own (Manager → Executive → Senior Controller → Controller → Counter).') : L('អ្នកអាច Kick out បានតែ Role ទាបជាង ' + me.role, 'You can kick out only roles below ' + me.role + ' (Manager → Executive → Senior Controller → Controller → Counter). Never the Admin.')}</div>
+      ${adm && can('roleSettings') ? html`<div>🛡️ ${L('Role ណាឃើញទំព័រនេះ', 'Which roles see this page:')} <a href="#/settings/roles">${L('សិទ្ធិ Role → 7', 'Role permissions → 7. Key features')}</a></div>` : ''}
       <div>🔐 ${L('ត្រូវវាយ Password របស់អ្នកដើម្បីបញ្ជាក់ ហើយវាត្រូវកត់ក្នុង Audit Logs។', 'You confirm with your password, and it is written to the Audit Logs.')}</div></div></div>`;
 }
 let PNH_HM = null;
@@ -3320,7 +3576,7 @@ function olRow(s, now) {
       <div class="ol-meta"><span class="ol-role">${s.role || '-'}</span>${s.device ? html`<span>${devIc(s.device)} ${s.device}</span>` : ''}<span>🕘 ${L('Login ពី', 'In since')} ${sinceText(s.since)}</span><span class="${live ? 'ok-t' : ''}">${live ? '● ' + L('សកម្ម', 'Active now') : L('សកម្មចុងក្រោយ ', 'Last active ') + agoShort(idle)}</span></div></div>
     <div class="ol-act">${s.canKick ? html`<button type="button" class="btn sm bad-ghost" data-act="kickUser" data-u="${s.username}">⎋ Kick out</button>`
       : s.me ? html`<span class="xs muted">${L('ឧបករណ៍នេះ', 'This device')}</span>`
-      : html`<span class="ol-lock" title="${L('Manager មិនអាច Kick out Admin ឬ Manager ផ្សេងបានទេ', 'A Manager cannot kick out the Admin or another Manager')}">🔒 ${L('មិនអាច Kick', 'Cannot kick out')}</span>`}</div></div>`;
+      : html`<span class="ol-lock" title="${L('អាច Kick out បានតែ Role ទាបជាងអ្នក', 'You can kick out only roles below yours')}">🔒 ${L('មិនអាច Kick', 'Cannot kick out')}</span>`}</div></div>`;
 }
 async function loadOnline(btn, quiet) {
   const box = $('#olBox'); if (!box) return;
@@ -3363,6 +3619,8 @@ function setRoles() {
   return html`${setHead('🛡️', L('សិទ្ធិ Role', 'Role permissions'), L('ជួរឈរ និងប៊ូតុងដែល Role នីមួយៗអាចប្រើ', 'The columns and buttons each role can use'), html`<button class="btn" data-act="saveRoles">💾 ${t('save')}</button>`)}
     <div class="banner info">👆 ${L('ជ្រើស Role ម្តងមួយ → បើក/បិទ សិទ្ធិនីមួយៗ → ចុច 💾 រក្សាទុក។ ការកែមិនទាន់រក្សាទុក មានសញ្ញា ● ហើយអាចចុច ↩️ មិនយក បាន។', 'Pick one role → switch each permission on/off → press 💾 Save. Unsaved changes are marked ● and can be undone with ↩️.')}
       <details class="perm-more"><summary>${L('ព័ត៌មានបន្ថែម', 'More info')}</summary>✈️ ${L('"Telegram Group Approve" = អ្នកណាអាចភ្ជាប់ Telegram ហើយចុច Approve/Reject ក្នុង Group។ "In-App Approve" = Approve ក្នុង App។', '"Telegram Group Approve" = who can link Telegram and press Approve/Reject in the group. "In-App Approve" = approve inside the app.')}<br>⚠️ ${L('កំឡុងពេលប្រើប្រព័ន្ធចាស់ និង v4 ស្របគ្នា សូមកែសិទ្ធិនៅកន្លែងតែមួយ (v4)។', 'While the old system and v4 run side by side, edit permissions in one place only (v4).')}</details></div>
+    ${permSrvNew() ? html`<div class="banner ok perm-new">⭐ ${L('ចំណុចសំខាន់ៗ (Online now, Add old bank, …) នៅផ្នែក 7', 'Key features (Online now, Add old bank, add without photos, daily summary) are in section 7. Charts is in section 5.')}</div>`
+      : html`<div class="banner warn perm-new">⭐ ${L('សូម Paste Server v4.12 សិន', 'Paste server v4.12 to set Online now, Add old bank, add without photos, daily summary and Charts per role. Until then they stay Admin & Manager only.')}</div>`}
     <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>`;
 }
 
@@ -3534,17 +3792,20 @@ function askPersist() { try { if (navigator.storage && navigator.storage.persist
 
 // ---- Role permissions: one role at a time, grouped switches, sticky save bar ----
 const PERM_SECTIONS = [{ t: '👁️ ' + 'Visible columns', km: '👁️ ជួរឈរដែលអាចមើល', kind: 'cols', keys: Object.keys(PERM_COL_LABELS) }]
-  .concat(PERM_GROUPS.map(g => ({ t: g.t, km: g.t, kind: 'btns', keys: g.keys })));
-const PERM_TOTAL = PERM_SECTIONS.reduce((n, g) => n + g.keys.length, 0);
+  .concat(PERM_GROUPS.map(g => ({ t: g.t, km: g.t, kind: 'btns', keys: g.keys, note: g.note })));
+// v4.12: the new switches show only when the server knows them (else saving would turn them off for Manager)
+function permSrvNew() { const rp = S.data && S.data.settings && S.data.settings.rolePermissions; return !!(rp && rp.Manager && rp.Manager.btns && typeof rp.Manager.btns.onlineKick === 'boolean'); }
+function permSecs() { const nw = permSrvNew(); return PERM_SECTIONS.map(g => nw ? g : Object.assign({}, g, { keys: g.keys.filter(k => PERM_NEW.indexOf(k) < 0) })).filter(g => g.keys.length); }
+function permTotal() { return permSecs().reduce((n, g) => n + g.keys.length, 0); }
 function permClone(o) { return JSON.parse(JSON.stringify(o || {})); }
 function permVal(rp, role, kind, key) { return !!(((rp[role] || {})[kind] || {})[key]); }
 function permLabel(kind, key) { return kind === 'cols' ? PERM_COL_LABELS[key] : (PERM_BTN_LABELS[key] || key); }
 function permDiff(role) {   // [{kind,key,on}] changed but not saved
   const out = [], d = S.ui.permDraft || {}, o = S.ui.permOrig || {};
-  PERM_SECTIONS.forEach(g => g.keys.forEach(k => { const a = permVal(d, role, g.kind, k); if (a !== permVal(o, role, g.kind, k)) out.push({ kind: g.kind, key: k, on: a }); }));
+  permSecs().forEach(g => g.keys.forEach(k => { const a = permVal(d, role, g.kind, k); if (a !== permVal(o, role, g.kind, k)) out.push({ kind: g.kind, key: k, on: a }); }));
   return out;
 }
-function permOnCount(role) { const d = S.ui.permDraft || {}; let n = 0; PERM_SECTIONS.forEach(g => g.keys.forEach(k => { if (permVal(d, role, g.kind, k)) n++; })); return n; }
+function permOnCount(role) { const d = S.ui.permDraft || {}; let n = 0; permSecs().forEach(g => g.keys.forEach(k => { if (permVal(d, role, g.kind, k)) n++; })); return n; }
 function permLocked(role) { return role === 'Manager' && !(S.profile || {}).isPrimaryAdmin; }
 function permMatrix(rp) {
   // keep unsaved switches when the page refreshes in the background
@@ -3556,19 +3817,19 @@ function permMatrix(rp) {
   const lock = permLocked(role);
   const q = String(S.ui.permQ || '').toLowerCase();
   return html`<div class="perm-ed" id="permEd">
-    <div class="perm-roles" role="tablist" aria-label="Role">${ROLES_CFG.map(r => html`<button type="button" role="tab" aria-selected="${r === role ? 'true' : 'false'}" class="pr-tab ${r === role ? 'on' : ''} ${permDiff(r).length ? 'dirty' : ''}" data-act="permRole" data-r="${r}"><span class="pr-n">${r}</span><span class="pr-c" data-pc="${r}">${permOnCount(r)}/${PERM_TOTAL}</span></button>`)}</div>
+    <div class="perm-roles" role="tablist" aria-label="Role">${ROLES_CFG.map(r => html`<button type="button" role="tab" aria-selected="${r === role ? 'true' : 'false'}" class="pr-tab ${r === role ? 'on' : ''} ${permDiff(r).length ? 'dirty' : ''}" data-act="permRole" data-r="${r}"><span class="pr-n">${r}</span><span class="pr-c" data-pc="${r}">${permOnCount(r)}/${permTotal()}</span></button>`)}</div>
     <div class="perm-tools"><div class="search grow"><span class="ic">🔍</span><input class="input" id="permQ" type="search" placeholder="${L('ស្វែងរកសិទ្ធិ… ឧ. Stop, Export, Telegram', 'Find a permission… e.g. Stop, Export, Telegram')}" value="${S.ui.permQ || ''}" autocomplete="off"></div>
       <div class="perm-who">${L('កំពុងកែ', 'Editing')} <b>${role}</b>${lock ? html` <span class="badge st-Pending">🔒 ${L('មើលតែប៉ុណ្ណោះ', 'view only')}</span>` : ''}</div></div>
     ${lock ? html`<div class="banner warn">🔒 ${L('មានតែ ADMIN ទេដែលកែសិទ្ធិ Manager បាន', 'Only ADMIN can change the Manager permissions')}</div>` : ''}
-    <div class="perm-groups">${PERM_SECTIONS.map((g, gi) => {
+    <div class="perm-groups">${permSecs().map((g, gi) => {
       const keys = g.keys.filter(k => !q || permLabel(g.kind, k).toLowerCase().indexOf(q) >= 0 || k.toLowerCase().indexOf(q) >= 0);
       if (!keys.length) return '';
       const on = g.keys.filter(k => permVal(draft, role, g.kind, k)).length;
-      return html`<section class="pg" data-g="${gi}"><div class="pg-h"><span class="pg-no">${gi + 1}</span><h4>${gi === 0 ? L(g.km, g.t) : g.t}</h4><span class="pg-c" data-gc="${gi}">${on}/${g.keys.length}</span><span class="pg-m" aria-hidden="true"><i data-gm="${gi}" style="width:${Math.round(on / g.keys.length * 100)}%"></i></span></div><div class="pg-b">
+      return html`<section class="pg" data-g="${gi}"><div class="pg-h"><span class="pg-no">${gi + 1}</span><h4>${gi === 0 ? L(g.km, g.t) : g.t}</h4><span class="pg-c" data-gc="${gi}">${on}/${g.keys.length}</span><span class="pg-m" aria-hidden="true"><i data-gm="${gi}" style="width:${Math.round(on / g.keys.length * 100)}%"></i></span></div>${g.note ? html`<div class="pg-note">${g.note}</div>` : ''}<div class="pg-b">
         ${keys.map(k => { const v = permVal(draft, role, g.kind, k), chg = v !== permVal(S.ui.permOrig, role, g.kind, k);
           return html`<label class="pr ${chg ? 'chg' : ''} ${v ? 'is-on' : ''}" data-row="${g.kind}|${k}"><span class="pr-l">${permLabel(g.kind, k)}</span><span class="pr-st">${chg ? '●' : ''}</span><span class="tsw"><input type="checkbox" data-perm="${role}|${g.kind}|${k}" ${v ? raw('checked') : ''} ${lock ? raw('disabled') : ''} aria-label="${role}: ${permLabel(g.kind, k)}"><i aria-hidden="true"></i></span></label>`; })}</div></section>`;
     })}</div>
-    ${q && !PERM_SECTIONS.some(g => g.keys.some(k => permLabel(g.kind, k).toLowerCase().indexOf(q) >= 0 || k.toLowerCase().indexOf(q) >= 0)) ? emptyBox('🔍', L('រកមិនឃើញសិទ្ធិនេះ', 'No permission matches')) : ''}
+    ${q && !permSecs().some(g => g.keys.some(k => permLabel(g.kind, k).toLowerCase().indexOf(q) >= 0 || k.toLowerCase().indexOf(q) >= 0)) ? emptyBox('🔍', L('រកមិនឃើញសិទ្ធិនេះ', 'No permission matches')) : ''}
     <div class="perm-bar ${S.ui.permDirty ? '' : 'hidden'}" id="permBar"><span class="grow" id="permBarTxt">${permBarText()}</span><button type="button" class="btn ghost sm" data-act="permUndo">↩️ ${L('មិនយក', 'Undo')}</button><button type="button" class="btn sm" data-act="saveRoles">💾 ${t('save')}</button></div>
   </div>`;
 }
@@ -3587,8 +3848,8 @@ function permRedraw(keepFocus) {
 // update counts, ● marks and the save bar without redrawing (keeps the scroll and the finger in place)
 function permMeta() {
   const role = S.ui.permRole, draft = S.ui.permDraft;
-  ROLES_CFG.forEach(r => { const tab = document.querySelector(`.pr-tab[data-r="${r}"]`); if (tab) tab.classList.toggle('dirty', permDiff(r).length > 0); const c = document.querySelector(`[data-pc="${r}"]`); if (c) c.textContent = permOnCount(r) + '/' + PERM_TOTAL; });
-  PERM_SECTIONS.forEach((g, gi) => { const on = g.keys.filter(k => permVal(draft, role, g.kind, k)).length; const c = document.querySelector(`[data-gc="${gi}"]`); if (c) c.textContent = on + '/' + g.keys.length; const m = document.querySelector(`[data-gm="${gi}"]`); if (m) m.style.width = Math.round(on / g.keys.length * 100) + '%'; });
+  ROLES_CFG.forEach(r => { const tab = document.querySelector(`.pr-tab[data-r="${r}"]`); if (tab) tab.classList.toggle('dirty', permDiff(r).length > 0); const c = document.querySelector(`[data-pc="${r}"]`); if (c) c.textContent = permOnCount(r) + '/' + permTotal(); });
+  permSecs().forEach((g, gi) => { const on = g.keys.filter(k => permVal(draft, role, g.kind, k)).length; const c = document.querySelector(`[data-gc="${gi}"]`); if (c) c.textContent = on + '/' + g.keys.length; const m = document.querySelector(`[data-gm="${gi}"]`); if (m) m.style.width = Math.round(on / g.keys.length * 100) + '%'; });
   $$('.perm-ed .pr').forEach(row => {
     const [kind, key] = row.dataset.row.split('|');
     const v = permVal(draft, role, kind, key), chg = v !== permVal(S.ui.permOrig, role, kind, key);
@@ -4410,7 +4671,7 @@ ACTIONS.offsetPhone = (el) => {
 // Admin & Manager only (the server checks the role again). Phone details are
 // optional; usually the phone is already back with the agent.
 // ---------------------------------------------------------------------------
-function canOldBank() { const r = String((S.profile || {}).role || '').toLowerCase(); return !!(S.data && S.data.features && S.data.features.addOldBank) && (r === 'admin' || r === 'manager'); }
+function canOldBank() { return !!(S.data && S.data.features && S.data.features.addOldBank); }   // v4.12: role permission (server decides)
 // v4.11: VND boxes follow the one choice Admin sets for everyone — Full (type 1,500,000) or
 // Cut 000 (type 1,500 = 1,500,000, with a faded ",000 ₫" after it). The app always sends the full number.
 function moneyCur(u) { return u === 'k' ? raw('<i>,000</i> ₫') : '₫'; }
@@ -4614,6 +4875,98 @@ document.addEventListener('pointerdown', (e) => {
   setTimeout(() => { s.remove(); if (w.isConnected && !w.children.length) w.remove(); }, 620);
 }, { passive: true });
 document.addEventListener('touchstart', () => {}, { passive: true });   // lets iPhone show the pressed state
+
+// ---------------------------------------------------------------------------
+// v4.12: swipe ← → between pages on a phone. The page follows the finger, a label at
+// the edge says where it goes, and the next page slides in from that side.
+//   • order = the menu order (Home, Banks, Approvals, Counter, Stock, … Settings)
+//   • Settings: moves between its sub-pages • a bank page: swipe → = back
+//   • not on text boxes, rows / tables that scroll sideways, charts, dialogs, or when zoomed in
+// ---------------------------------------------------------------------------
+const SW = { on: false, lock: '' };
+function swipeOk(e) {
+  if (window.innerWidth > 960 || !e.touches || e.touches.length !== 1) return false;
+  if (!S.data || !S.token || $('#moreSheet') || modalStack.length || $('.gal')) return false;
+  const vv = window.visualViewport; if (vv && vv.scale > 1.02) return false;
+  const tg = e.target;
+  if (!tg || !tg.closest || !tg.closest('#view')) return false;
+  if (tg.closest('input, textarea, select, [contenteditable="true"], .no-swipe, .viz-plot, .rng, .perm-bar')) return false;
+  for (let n = tg; n && n.id !== 'view'; n = n.parentElement) {
+    if (n.scrollWidth > n.clientWidth + 2) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return false; }
+  }
+  // Safari tab (not the Home Screen app): the screen edges are Safari's own back / forward swipe
+  const x = e.touches[0].clientX;
+  if (!isStandalone() && (x < 24 || x > window.innerWidth - 24)) return false;
+  return true;
+}
+function swHint() {
+  let h = document.getElementById('swHint');
+  if (!h) { h = document.createElement('div'); h.id = 'swHint'; h.setAttribute('aria-hidden', 'true'); document.body.appendChild(h); }
+  return h;
+}
+function swDraw() {
+  const v = SW.view; if (!v) return;
+  const target = SW.dx < 0 ? SW.tg.next : SW.tg.prev;
+  const x = target ? SW.dx : SW.dx / 4;   // nothing on that side → it resists
+  v.style.transform = `translate3d(${Math.round(x)}px,0,0)`;
+  v.style.opacity = String(1 - Math.min(0.3, Math.abs(x) / SW.w * 0.45));
+  const h = swHint(), side = SW.dx < 0 ? 'r' : 'l', p = target ? Math.min(1, Math.abs(SW.dx) / (SW.w * 0.26)) : 0;
+  if (target && h.dataset.k !== side + target.label) { h.dataset.k = side + target.label; h.innerHTML = rv(side === 'r' ? html`<span class="sh-l">${target.label}</span><span class="sh-ic">${target.ic}</span><span class="sh-ar">›</span>` : html`<span class="sh-ar">‹</span><span class="sh-ic">${target.ic}</span><span class="sh-l">${target.label}</span>`); }
+  h.className = side + (p >= 1 ? ' ready' : '');
+  h.style.opacity = String(p);
+  h.style.transform = `translateY(-50%) translateX(${(side === 'r' ? 1 : -1) * (1 - p) * 36}px) scale(${0.9 + 0.1 * p})`;
+}
+function swEnd(cancel) {
+  if (!SW.on) return;
+  SW.on = false;
+  if (SW.lock !== 'x') return;
+  SW.lock = '';
+  const v = SW.view, w = SW.w, dx = SW.dx, target = dx < 0 ? SW.tg.next : SW.tg.prev;
+  const fast = Math.abs(dx) > 48 && Math.abs(dx) / Math.max(1, Date.now() - SW.t) > 0.45;
+  const goNow = !cancel && target && (Math.abs(dx) > w * 0.26 || fast);
+  const h = document.getElementById('swHint');
+  if (h) { h.style.transition = 'opacity .22s, transform .22s'; h.style.opacity = '0'; setTimeout(() => { if (h.isConnected) { h.style.transition = ''; h.className = ''; } }, 240); }
+  if (!v || !v.isConnected) return;
+  if (!goNow) {   // spring back
+    v.style.transition = 'transform .34s cubic-bezier(.2, .9, .3, 1.12), opacity .25s ease';
+    v.style.transform = ''; v.style.opacity = '';
+    setTimeout(() => { if (v.isConnected) { v.style.transition = ''; v.style.willChange = ''; } }, 380);
+    return;
+  }
+  const dir = dx < 0 ? 1 : -1;
+  v.style.transition = 'transform .16s cubic-bezier(.4, 0, 1, 1), opacity .16s ease';
+  v.style.transform = `translate3d(${Math.round(-dir * w * 0.6)}px,0,0)`; v.style.opacity = '0';
+  setTimeout(() => {
+    NAV_DIR = dir;
+    closeAllModals();
+    if (target.back) ACTIONS.back(); else go(target.hash);
+    // history.back() may not change the page (e.g. opened from a link) — never leave it hidden
+    setTimeout(() => { NAV_DIR = null; if (v.isConnected) { v.style.transition = ''; v.style.transform = ''; v.style.opacity = ''; v.style.willChange = ''; } }, 400);
+  }, 140);
+}
+document.addEventListener('touchstart', (e) => {
+  SW.on = false; SW.lock = '';
+  if (!swipeOk(e)) return;
+  const p = e.touches[0];
+  Object.assign(SW, { on: true, x: p.clientX, y: p.clientY, t: Date.now(), dx: 0, view: $('#view'), w: window.innerWidth });
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!SW.on) return;
+  if (e.touches.length !== 1) { swEnd(true); return; }
+  const p = e.touches[0], dx = p.clientX - SW.x, dy = p.clientY - SW.y;
+  if (!SW.lock) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    if (Math.abs(dx) > Math.abs(dy) * 1.4) {
+      SW.lock = 'x'; SW.tg = swipeTargets(); SW.x = p.clientX - (dx > 0 ? 10 : -10); SW.t = Date.now();
+      if (SW.view) { SW.view.style.transition = 'none'; SW.view.style.willChange = 'transform, opacity'; }
+    } else { SW.on = false; return; }   // an up / down scroll: leave it alone
+  }
+  if (e.cancelable) e.preventDefault();
+  SW.dx = p.clientX - SW.x;
+  swDraw();
+}, { passive: false });
+document.addEventListener('touchend', () => swEnd(false), { passive: true });
+document.addEventListener('touchcancel', () => swEnd(true), { passive: true });
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.bottomnav .bn[data-go]'); if (b) NAV_POP = b.getAttribute('data-go'); }, true);
 
 // keyboard access for non-button rows (e.g. table rows)
