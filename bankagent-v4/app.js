@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.13.2';
+const APP_VERSION = '4.14.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -199,7 +199,8 @@ function bankLogoUrl(b) { return b && b.logo ? 'https://cdn.vietqr.io/img/' + b.
 function bankIcon(type, cls, style, pick) {
   const b = bankIconInfo(type, pick), url = bankLogoUrl(b);
   const useImg = url && !BANK_LOGO.bad[url];
-  return html`<span class="bk-ic ${cls || ''} ${useImg && BANK_LOGO.ok[url] ? 'lg-ok' : ''}" style="background:${b ? b.c : bankColor(type)};${style || ''}" title="${b ? b.n : String(type || '')}">${String(type || '?').slice(0, 4)}${useImg ? html`<img class="bk-logo" src="${url}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false">` : ''}</span>`;
+  // v4.14: a bank with a logo gets a wider tile (bank logos are wide) so the logo is big and clear
+  return html`<span class="bk-ic ${cls || ''} ${useImg ? 'has-lg' : ''} ${useImg && BANK_LOGO.ok[url] ? 'lg-ok' : ''}" style="background:${b ? b.c : bankColor(type)};${style || ''}" title="${b ? b.n : String(type || '')}">${String(type || '?').slice(0, 4)}${useImg ? html`<img class="bk-logo" src="${url}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false">` : ''}</span>`;
 }
 document.addEventListener('load', (e) => { const el = e.target; if (el && el.classList && el.classList.contains('bk-logo')) { BANK_LOGO.ok[el.getAttribute('src')] = 1; if (el.parentNode) el.parentNode.classList.add('lg-ok'); } }, true);
 document.addEventListener('error', (e) => { const el = e.target; if (el && el.classList && el.classList.contains('bk-logo')) { BANK_LOGO.bad[el.getAttribute('src')] = 1; if (el.parentNode) el.parentNode.classList.add('lg-bad'); } }, true);
@@ -568,13 +569,14 @@ function workOverlay(m, o) {
   if (nPh) steps.push(['📷', L('បញ្ជូនរូបថត ' + nPh + ' សន្លឹក', 'Uploading ' + nPh + ' photo' + (nPh > 1 ? 's' : ''))]);
   steps.push(['💾', L('រក្សាទុកក្នុងប្រព័ន្ធ', 'Saving to the system')], ['🔔', L('ជូនដំណឹង & Telegram', 'Notifying & Telegram')]);
   const at = [0, 650]; if (nPh) at.push(650 + nPh * 1100); at.push(at[at.length - 1] + 1400);
-  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0, lastCur = -1;
+  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0, lastCur = -1, sp = null;
   const build = () => {
     if (el) return el;
     el = document.createElement('div');
     el.className = 'work-ov' + (host ? '' : ' full');
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
     el.innerHTML = rv(html`<div class="wo-card"><div class="wo-ring">${ringSvg('wo-arc', 40)}<span class="wo-spin" aria-hidden="true"></span><span class="wo-ic">${steps[0][0]}</span></div>
+      <div class="wo-pct" aria-hidden="true"><b>0</b>%</div>
       <div class="wo-t">${L('កំពុងដំណើរការ…', 'Working on it…')}</div>${opt.title ? html`<div class="wo-s">${opt.title}</div>` : ''}
       <ol class="wo-steps">${steps.map((x, i) => html`<li class="${i === 0 ? 'on' : ''}"><span class="wo-st"></span><span class="wo-si">${x[0]}</span><span class="wo-l">${x[1]}</span></li>`)}</ol>
       <div class="wo-hint">${L('សូមកុំបិទ App — ជាធម្មតា 2–6 វិនាទី', 'Please keep the app open — usually 2–6 seconds')}</div></div>`);
@@ -596,12 +598,14 @@ function workOverlay(m, o) {
     // ring: each step fills its share; inside the last step it keeps creeping (never 100% before the answer)
     const span = cur < at.length - 1 ? at[cur + 1] - at[cur] : 4000;
     const part = Math.min(0.9, (ms - at[cur]) / span);
-    setRing($('.wo-arc', el), Math.min(96, Math.round((cur + part) / steps.length * 100)));
+    // v4.14: the ring and the % number count up smoothly (frame by frame) toward this point
+    if (!sp) { const arc = $('.wo-arc', el), num = $('.wo-pct b', el); sp = smoothPct(v => { if (!arc || !arc.isConnected) return sp.stop(); setRing(arc, v); if (num) num.textContent = String(Math.floor(v)); }); }
+    sp.to(Math.min(96, (cur + part) / steps.length * 100));
     if (ms > 9000) { const h = $('.wo-hint', el); if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច (អ៊ីនធឺណិតយឺត?) — កុំចុចម្តងទៀត', '⏳ Taking longer than usual (slow internet?) — no need to press again'); } }
   };
   const show = () => { if (shown || done) return; shown = true; build(); paint(); tick = setInterval(paint, 120); };
   const later = setTimeout(show, 160);   // quick checks that fail at once never flash the panel
-  const stop = () => { clearTimeout(later); clearInterval(tick); };
+  const stop = () => { clearTimeout(later); clearInterval(tick); if (sp) sp.stop(); };
   return {
     ok(text, sub) {
       stop(); done = true; build();
@@ -1491,43 +1495,67 @@ function ringSvg(cls, r) {
   return html`<svg class="${cls}" viewBox="0 0 ${2 * r + 12} ${2 * r + 12}" aria-hidden="true" style="--c:${c}"><circle class="rg-t" cx="${r + 6}" cy="${r + 6}" r="${r}"></circle><circle class="rg-f" cx="${r + 6}" cy="${r + 6}" r="${r}"></circle></svg>`;
 }
 function setRing(el, pct) { const f = el && el.querySelector('.rg-f'); if (!f) return; const c = parseFloat(el.style.getPropertyValue('--c')) || 0; f.style.strokeDashoffset = String(c * (1 - pct / 100)); }
+// v4.14: the % counts up smoothly, one by one, on every screen frame, toward where the work is now
+// (never jumps 14 → 42 → 68, never goes back). paint(v) draws the number and the ring.
+function smoothPct(paint) {
+  let shown = 0, target = 0, raf = 0, last = 0, off = false;
+  const frame = (ts) => {
+    raf = 0; if (off) return;
+    const dt = last ? Math.min(64, ts - last) : 16; last = ts;
+    const gap = target - shown;
+    if (gap > 0.01) { shown = Math.min(target, shown + Math.min(dt / 16, Math.max(dt * 0.004, gap * dt / 300))); paint(shown); }
+    if (target - shown > 0.01) raf = requestAnimationFrame(frame); else last = 0;
+  };
+  return {
+    to(v) { if (off) return; target = Math.max(target, Math.min(100, v)); if (!raf && target - shown > 0.01) raf = requestAnimationFrame(frame); },
+    now() { return shown; },
+    stop() { off = true; if (raf) cancelAnimationFrame(raf); raf = 0; }
+  };
+}
+// boot: fast at first, then slower; never 100% before the data is here
+function bootTarget(sec) { return Math.min(97, 92 * (1 - Math.exp(-sec / 2.2)) + Math.min(5, sec * 0.25)); }
+let bootSp = null;
 function renderBoot(app) {
   const p = S.profile || {};
   mount(app, html`<div class="boot" role="status" aria-live="polite"><div class="boot-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="boot-card">
     <div class="boot-logo">${ringSvg('boot-arc', 58)}<span class="boot-halo"></span><img src="icons/logo.svg" alt="" width="64" height="64"></div>
     <div class="boot-title">GO/7 Bank <span class="boot-ver">v${APP_VERSION}</span></div>
     <div class="boot-sub">${p.username ? L('សួស្តី ', 'Hello ') + (p.staffName || p.username) + ' 👋' : L('សូមរង់ចាំបន្តិច…', 'One moment…')}</div>
-    <div class="boot-now"><b id="bootPct">${BOOT_PCT[0]}%</b><span id="bootNow">${L('ជំហាន 1 / ' + BOOT_STEPS.length, 'Step 1 of ' + BOOT_STEPS.length)}</span></div>
+    <div class="boot-now"><b id="bootPct">0%</b><span id="bootNow">${L('ជំហាន 1 / ' + BOOT_STEPS.length, 'Step 1 of ' + BOOT_STEPS.length)}</span></div>
     <ol class="boot-steps">${BOOT_STEPS.map((s, i) => html`<li data-step="${i}" class="${i === 0 ? 'on' : ''}"><span class="bs-st"></span><span class="bs-ic">${s[0]}</span><span class="bs-l">${L(s[1], s[2])}</span></li>`)}</ol>
     <div class="boot-tip" id="bootTip"><span class="bt-ic">💡</span><span id="bootTipT">${L(BOOT_TIPS[0][0], BOOT_TIPS[0][1])}</span></div>
     <div class="boot-err hidden" id="bootErr"></div></div></div>`);
   const t0 = Date.now();
   let tip = 0, last = -1;
-  const arc = $('.boot-arc', app);
-  requestAnimationFrame(() => setRing(arc, BOOT_PCT[0]));
+  const arc = $('.boot-arc', app), pc = $('#bootPct', app);
+  if (bootSp) bootSp.stop();
+  // v4.14: number + ring move together, frame by frame; the steps follow the number
+  const sp = bootSp = smoothPct((v) => {
+    if (!arc.isConnected) { sp.stop(); return; }
+    setRing(arc, v);
+    pc.textContent = Math.floor(v) + '%';
+    const step = v < BOOT_PCT[1] - 22 ? 0 : v < BOOT_PCT[2] - 20 ? 1 : v < BOOT_PCT[3] - 14 ? 2 : 3;
+    if (step !== last) {
+      last = step;
+      $$('.boot-steps li', app).forEach((li, i) => { li.classList.toggle('done', i < step); li.classList.toggle('on', i === step); });
+      const now = $('#bootNow', app); if (now) now.textContent = L('ជំហាន ' + (step + 1) + ' / ' + BOOT_STEPS.length, 'Step ' + (step + 1) + ' of ' + BOOT_STEPS.length);
+    }
+  });
   clearInterval(bootTimer);
   bootTimer = setInterval(() => {
     const root = $('.boot');
-    if (!root) { clearInterval(bootTimer); return; }
+    if (!root) { clearInterval(bootTimer); sp.stop(); return; }
     if (root.classList.contains('failed')) return;
     const sec = (Date.now() - t0) / 1000;
-    const step = sec < 0.8 ? 0 : sec < 2 ? 1 : sec < 3.6 ? 2 : 3;
-    // creep inside the last step so the ring never looks stuck
-    const pct = step < 3 ? BOOT_PCT[step] : Math.min(97, BOOT_PCT[3] + Math.floor((sec - 3.6) * 0.9));
-    if (step !== last) {
-      last = step;
-      $$('.boot-steps li', root).forEach((li, i) => { li.classList.toggle('done', i < step); li.classList.toggle('on', i === step); });
-      const now = $('#bootNow'); if (now) now.textContent = L('ជំហាន ' + (step + 1) + ' / ' + BOOT_STEPS.length, 'Step ' + (step + 1) + ' of ' + BOOT_STEPS.length);
-    }
-    setRing(arc, pct);
-    const pc = $('#bootPct'); if (pc) pc.textContent = pct + '%';
+    sp.to(bootTarget(sec));
     if (Math.floor(sec / 3.5) !== tip) {
       tip = Math.floor(sec / 3.5);
       const tp = $('#bootTip'), tt = $('#bootTipT'); const x = BOOT_TIPS[tip % BOOT_TIPS.length];
       if (tp && tt) { tp.classList.remove('swap'); void tp.offsetWidth; tp.classList.add('swap'); tt.textContent = L(x[0], x[1]); }
     }
     if (sec > 14) { const sub = $('.boot-sub', root); if (sub && !sub.dataset.slow) { sub.dataset.slow = '1'; sub.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច… សូមរង់ចាំ', '⏳ Taking a little longer than usual… please wait'); } }
-  }, 250);
+  }, 120);
+  sp.to(bootTarget(0.25));
 }
 function bootError(text) {
   const root = $('.boot'); if (!root) return toast(text, 'bad');
@@ -1729,7 +1757,7 @@ function moreMenu() {
       <div class="ms-head"><div class="avatar">${initials(p.username)}</div><div class="grow"><div class="b ellipsis">${p.staffName || p.username}</div><div class="xs muted">${p.username} • ${p.role} • v${APP_VERSION}</div></div>
         <button type="button" class="icon-btn" data-act="closeMore" aria-label="${t('close')}">✕</button></div>
       <div class="ms-grid">${rest.map(i => html`<button type="button" class="ms-it ${cur === i.id ? 'on' : ''}" data-go="#/${i.id}"><span class="ic">${i.ic}</span><span class="lb">${i.label}</span>${i.badge ? html`<span class="badge n hidden" data-badge="${i.badge}"></span>` : ''}</button>`)}</div>
-      <div class="ms-foot">${langThemeTools()}<button type="button" class="chip" data-act="logout">⎋ ${t('logout')}</button></div>
+      <div class="ms-foot">${(() => { const dk = document.documentElement.dataset.theme === 'dark'; return html`<button type="button" class="ms-btn" data-act="toggleTheme" aria-label="${t('theme')}"><span class="ic">${dk ? '☀️' : '🌙'}</span><span>${dk ? 'Light' : 'Dark'}</span></button>`; })()}<button type="button" class="ms-btn out" data-act="logout"><span class="ic">⎋</span><span>${t('logout')}</span></button></div>
     </div>`);
   document.body.appendChild(wrap);
   const bn = $('.bottomnav [data-act="moreMenu"]');
@@ -2688,7 +2716,7 @@ ACTIONS.rosterBank = (el) => {
   const DL = { B: 'Big Bill', S: 'Small Bill', X: L('ថ្ងៃ Stop', 'Stop day'), XS: L('ថ្ងៃ Stop (Small)', 'Stop day (small)') };
   openModal({ title: '📅 ' + x.bankType + ' • ' + x.bankNumber, size: 'lg', render(m) {
     mount(m.body, html`<div class="rs-pop">
-      <div class="bank-pill">${bankIcon(x.bankType, 'logo', 'width:44px;height:44px')}
+      <div class="bank-pill">${bankIcon(x.bankType, 'logo')}
         <div class="grow"><div class="b">${x.bankName}</div><div class="small muted mono">${x.bankNumber} • ${x.recordId}</div></div>${b && b.statusVisible ? stBadge(b.status) : ''}${b && b.billType ? billBadge(b.billType) : ''}</div>
       ${b ? html`<div class="flow-wrap">${bankFlow(b)}</div>` : ''}
       <div class="rs-stats">
@@ -4128,6 +4156,11 @@ async function loadUsers() {
     const n = $('[data-set-n="users"]'); if (n) { n.textContent = String(r.users.length); n.classList.remove('hidden'); }
   } catch (e) { mount(box, html`<div class="banner bad">${e.message}</div>`); }
 }
+// v4.14 (user's choice): a temporary password may be anything, even 1 character; at the first sign-in the
+// owner must set a new one that follows the full rules (8+ characters, letters and numbers…)
+function tempPwdHint(reset) {
+  return html`ℹ️ ${L('អ្វីក៏បាន សូម្បីតែ 1 តួ', 'Anything, even 1 character')} • ${reset ? L('ពេល Login លើកក្រោយ', 'At the next sign-in') : L('ពេល Login លើកដំបូង', 'At the first sign-in')} ${L('អ្នកប្រើត្រូវដាក់ Password ថ្មីដែលខ្លាំងដោយខ្លួនឯង', 'they must set their own strong password')} (${t('pwdRule')})`;
+}
 ACTIONS.userEdit = (b) => {
   const u = (S.ui.users || []).find(x => x.username === b.dataset.u);
   const roles = ROLES_CFG.filter(r => r !== 'Manager' || (S.profile || {}).isPrimaryAdmin || (u && u.role === 'Manager'));
@@ -4136,14 +4169,13 @@ ACTIONS.userEdit = (b) => {
       <div class="grid2"><div class="field"><label class="req" for="uStaff">${L('ឈ្មោះពេញ', 'Full name')}</label><input class="input" id="uStaff" value="${u ? u.staffName : ''}"></div>
       <div class="field"><label class="req" for="uId">Staff ID</label><input class="input upper mono" id="uId" value="${u ? u.staffId : ''}"></div></div>
       <div class="field"><label class="req" for="uRole">Role</label><select class="input" id="uRole">${roles.map(r => html`<option ${u && u.role === r ? raw('selected') : ''}>${r}</option>`)}</select></div>
-      ${u ? '' : html`${pwdField('uPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', meter: true, gen: true })}<div class="hint" style="margin:-8px 0 12px">${L('អ្នកប្រើត្រូវប្តូរ Password ខ្លួនឯង ពេល Login លើកដំបូង', 'They must set their own password at first sign-in')}</div>`}
+      ${u ? '' : pwdField('uPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', gen: true, hint: tempPwdHint(false) })}
       ${actionPwdField()}`);
-    if (!u) { const nm = $('#uName', m.body), pw = $('#uPass', m.body); nm.addEventListener('input', () => { pw.dataset.user = nm.value.trim(); updateMeter(pw); }); }
     submitFoot(m, t('save'), '', async () => {
       if (!u) {
         const name = val('uName', m.body).toUpperCase();
         if (!/^[A-Z0-9_.-]{3,30}$/.test(name)) throw new Error(L('ឈ្មោះគណនីត្រូវមាន 3–30 តួ (A-Z, 0-9, _ . -)', 'Account login must be 3–30 characters (A-Z, 0-9, _ . -)'));
-        const pp = pwdProblem($('#uPass', m.body).value, name); if (pp) throw new Error(L('Password បណ្តោះអាសន្ន: ', 'Temporary password: ') + pp);
+        if (!$('#uPass', m.body).value.trim()) throw new Error(L('សូមបញ្ចូល Password បណ្តោះអាសន្ន', 'Please enter a temporary password'));
       }
       const r = await api('saveUser', { username: val('uName', m.body), staffName: val('uStaff', m.body), staffId: val('uId', m.body), role: val('uRole', m.body), password: u ? '' : $('#uPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
       doneMsg(m, r); loadUsers();
@@ -4152,9 +4184,9 @@ ACTIONS.userEdit = (b) => {
 };
 ACTIONS.userReset = (b) => openModal({ title: '🔑 Reset • ' + b.dataset.u, render(m) {
   mount(m.body, html`<div class="banner warn">${L('អ្នកប្រើនឹងត្រូវ Logout ហើយត្រូវប្តូរ Password ពេល Login', 'The user will be logged out and must change the password at login')}</div>
-    ${pwdField('rsPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', meter: true, gen: true, user: b.dataset.u })}${actionPwdField()}`);
+    ${pwdField('rsPass', L('Password បណ្តោះអាសន្ន', 'Temporary password'), { ac: 'new-password', gen: true, hint: tempPwdHint(true) })}${actionPwdField()}`);
   submitFoot(m, 'Reset', 'warn', async () => {
-    const pp = pwdProblem($('#rsPass', m.body).value, b.dataset.u); if (pp) throw new Error(L('Password បណ្តោះអាសន្ន: ', 'Temporary password: ') + pp);
+    if (!$('#rsPass', m.body).value.trim()) throw new Error(L('សូមបញ្ចូល Password បណ្តោះអាសន្ន', 'Please enter a temporary password'));
     const r = await api('resetPassword', { username: b.dataset.u, newPassword: $('#rsPass', m.body).value, actionPassword: $('#f_actionPwd', m.body).value });
     doneMsg(m, r); loadUsers();
   });
@@ -4403,6 +4435,7 @@ ACTIONS.addBank = () => {
         <div class="lbl" style="margin-bottom:8px">📷 ${t('photos')} <span id="abPhNote" class="xs muted"></span></div>
         <div class="photo-in">${photoSlot('phonePhoto', 'photoPhone', !canSkipPhotos())}${photoSlot('imeiPhoto', 'photoImei', !canSkipPhotos())}</div>
         <div id="abPhWarn" class="hidden"></div>
+        <div style="margin-top:14px">${txt('abRemark', '📝 ' + t('remark') + ' (' + L('ស្រេចចិត្ត', 'optional') + ')', '', { ph: L('ឧ. កំណត់ចំណាំសម្រាប់អ្នក Approve…', 'e.g. a note for the approver…') })}</div>
         <div class="hint" style="margin-top:12px">🔐 ${L('ចុច "បញ្ចូលធនាគារថ្មី" → ផ្ទាំងវាយ Password បញ្ជាក់នឹងលោតឡើង', 'Press "Add new bank" → a password box pops up to confirm')}</div></div>`);
     upperOnInput(m.body); digitsOnly($('#abNum', m.body));
     // what the bank would still miss (a stock phone brings its own photos / IMEI, if it has them)
@@ -4466,7 +4499,7 @@ ACTIONS.addBank = () => {
           bankType: val('abType', m.body), bankName: val('abName', m.body), bankNumber: val('abNum', m.body), staffInUse: val('abStaff', m.body), billType: val('abBill', m.body),
           sparePhoneId: spareId, offsetPhoneId: spareId === 'NEW' ? val('abOffset', m.body) : 'NONE',
           phoneModel: val('abModel', m.body), phoneColor: val('abColor', m.body), phoneImei: val('abImei', m.body),
-          phonePhoto: ph.phonePhoto || '', imeiPhoto: ph.imeiPhoto || ''
+          phonePhoto: ph.phonePhoto || '', imeiPhoto: ph.imeiPhoto || '', remark: val('abRemark', m.body)   // v4.14: optional remark
         };
         const sp = phoneById(spareId);
         confirmPwd('🔐 ' + L('បញ្ជាក់ការបញ្ចូលធនាគារ', 'Confirm the new bank'), async (pwd, cm) => {
@@ -4478,7 +4511,7 @@ ACTIONS.addBank = () => {
           note: gap.length ? missingNote(gap) : '', tone: 'warn',
           summary: confirmSummary([['🏦 ' + t('bankType'), data.bankType.toUpperCase()], [t('bankName'), data.bankName.toUpperCase()], [t('bankNumber'), data.bankNumber, true],
             ['👤 ' + t('staffInUse'), data.staffInUse ? data.staffInUse.toUpperCase() : '—'], ['💵 ' + t('billType'), data.billType],
-            ['📱 ' + t('phone'), sp ? `[${sp.phoneId}] ${sp.model} (${sp.color})` : `${data.phoneModel.toUpperCase()} (${data.phoneColor.toUpperCase()})`], [t('imei'), data.phoneImei || '— ' + L('មិនទាន់មាន', 'not entered yet'), !!data.phoneImei]], ph)
+            ['📱 ' + t('phone'), sp ? `[${sp.phoneId}] ${sp.model} (${sp.color})` : `${data.phoneModel.toUpperCase()} (${data.phoneColor.toUpperCase()})`], [t('imei'), data.phoneImei || '— ' + L('មិនទាន់មាន', 'not entered yet'), !!data.phoneImei], ['📝 ' + t('remark'), data.remark]], ph)
         });
       });
     };
