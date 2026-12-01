@@ -1396,3 +1396,26 @@ html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; t
 /* Role permissions: a short note under a section title (7. Key features) */
 .pg-note { padding: 8px 14px 0; font-size: 12.5px; color: var(--muted); }
 .perm-new { margin-top: 0; }
+
+/* ===== v4.14 ===== */
+/* smooth %: the ring follows the counting number frame by frame (no CSS delay) */
+.boot-arc .rg-f, .wo-arc .rg-f { transition: none; }
+.boot-now b, .wo-pct { font-variant-numeric: tabular-nums; }
+.wo-pct { font-family: var(--num); font-size: 26px; font-weight: 800; color: var(--primary-2); line-height: 1; margin: -2px 0 2px; letter-spacing: -.02em; }
+.wo-pct b { font-weight: 800; }
+.work-ov.ok .wo-pct { display: none; }
+/* bank logos: bigger tiles; a bank with a logo gets a wider tile (logos are wide) and a thinner white edge */
+.logo, .item .logo { width: 46px; height: 46px; font-size: 12.5px; }
+.bk-ic.has-lg .bk-logo { padding: 2px; }
+.bk-ic.logo.has-lg:not(.lg-bad) { width: 69px; height: 46px; }
+.rs-ch .bk-ic.logo.has-lg:not(.lg-bad) { width: 57px; height: 38px; }
+.detail-head .bk-ic.logo { width: 56px; height: 56px; font-size: 14px; }
+.detail-head .bk-ic.logo.has-lg:not(.lg-bad) { width: 90px; height: 60px; border-radius: 14px; }
+.bk-ic.bk-mini.has-lg:not(.lg-bad) { width: 51px; height: 34px; }
+.bk-ic.bk-chip.has-lg:not(.lg-bad) { width: 33px; height: 22px; }
+/* More (phones): Light / Dark and Log out are big buttons, easy to tap */
+.ms-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ms-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer; transition: transform .08s; }
+.ms-btn .ic { font-size: 22px; line-height: 1; }
+.ms-btn:active { transform: scale(.97); }
+.ms-btn.out { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--border)); background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
