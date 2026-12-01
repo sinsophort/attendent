@@ -347,7 +347,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 48, LUPD = false;
+  var LAUNCHER_V = 49, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -1321,6 +1321,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     $('cvAskNo').onclick = function () { cvAskHide(); no(); };
     $('cvAskYes').onclick = function () { cvAskHide(); yes(); };
     a.classList.remove('hidden');
+    /* 2.2.5: a chime (not for the iPhone app's own call: the iPhone app plays it there) */
+    var my = a.__n = (a.__n || 0) + 1;
+    if (!NC) { cvChime(); setTimeout(function () { if (a.__n === my && cvAskOpen() && !NC) cvChime(); }, 4000); }
   }
   function cvAskHide() { var a = $('cvAsk'); if (a) a.classList.add('hidden'); }
   function cvAskOpen() { var a = $('cvAsk'); return !!a && !a.classList.contains('hidden'); }
@@ -1354,6 +1357,51 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (RCV.id) { go(RCV.id); return; }
     rcvFind(true).then(function (id) { if (id) go(id); });
   }
+  /* 2.2.5: the pictures (my camera, their picture) are shown from picture-only streams. They were shown from the whole
+     stream (muted): on the iPhone WebKit then had more players of the call's sound, and the "Receiver" chosen for the
+     voice (rcvSet) was let go again a moment later — the call sound log (2.2.4) showed the earpiece for 0.3 s, then the
+     loudspeaker again */
+  function cvVidOnly(st) { try { return new MediaStream(st.getVideoTracks()); } catch (e) { return st; } }
+  /* 2.2.5: a short chime with the video question (asked for: the other person should hear that the camera is asked for),
+     once more after 4 s while the question is still open; a short buzz on Android. The iPhone app plays it itself for its
+     own call (this page's sound is held then) */
+  var CHIME = { url: '' };
+  function cvChimeUrl() {
+    if (CHIME.url) return CHIME.url;
+    var rate = 16000, notes = [[784, 0], [1047, 0.16]], len = 0.42, n = Math.floor(rate * len), pcm = new Int16Array(n);
+    notes.forEach(function (nt) {
+      var f = nt[0], t0 = nt[1], dur = 0.24;
+      for (var i = Math.floor(t0 * rate); i < Math.min(n, Math.floor((t0 + dur) * rate)); i++) {
+        var t = i / rate - t0, env = Math.min(1, t / 0.012) * Math.exp(-t * 9);
+        pcm[i] = Math.max(-32767, Math.min(32767, pcm[i] + Math.round(9000 * env * Math.sin(2 * Math.PI * f * t))));
+      }
+    });
+    var buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf), w = function (o, str) { for (var k = 0; k < str.length; k++) dv.setUint8(o + k, str.charCodeAt(k)); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
+    for (var j = 0; j < n; j++) dv.setInt16(44 + j * 2, pcm[j], true);
+    var bin = '', u8 = new Uint8Array(buf);
+    for (var b = 0; b < u8.length; b += 8192) bin += String.fromCharCode.apply(null, u8.subarray(b, b + 8192));
+    return (CHIME.url = 'data:audio/wav;base64,' + btoa(bin));
+  }
+  function cvChime() {
+    try { var a = new Audio(cvChimeUrl()); a.volume = 0.7; a.play().catch(function () {}); CHIME.n = (CHIME.n || 0) + 1; } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate([60, 80, 60]); } catch (e) {}
+  }
+  /* 2.2.5: how the call is connected, for the iPhone's call sound log: directly or through the call relay (TURN), and when
+     the connection was lost / failed (some calls between different networks took long or broke off) */
+  function cvPathLog(p, what) {
+    if (!rcvOn() || !p || !p.pc || !p.pc.getStats) return;
+    if (what !== 'connected') { rcvLog('connection ' + what); return; }
+    p.pc.getStats().then(function (r) {
+      var pair = null, loc = {};
+      r.forEach(function (x) { if (x.type === 'transport' && x.selectedCandidatePairId) pair = r.get(x.selectedCandidatePairId) || pair; });
+      if (!pair) r.forEach(function (x) { if (x.type === 'candidate-pair' && x.state === 'succeeded' && (x.nominated || x.selected) && !pair) pair = x; });
+      if (pair) loc = r.get(pair.localCandidateId) || {};
+      var typ = loc.candidateType || '?', how = typ === 'relay' ? 'through the relay (TURN' + (loc.relayProtocol ? ' ' + loc.relayProtocol : '') + ')' : typ === 'host' ? 'directly (same network)' : typ === 'srflx' || typ === 'prflx' ? 'directly (over the internet)' : 'by an unknown path';
+      rcvLog('connected ' + how + (pair && pair.currentRoundTripTime ? ', ' + Math.round(pair.currentRoundTripTime * 1000) + ' ms' : ''));
+    }).catch(function () {});
+  }
   function cvHint(t) {
     var v = $('callView'), h = $('cvHint');
     if (!h) { h = document.createElement('div'); h.id = 'cvHint'; h.className = 'cv-hint'; v.appendChild(h); }
@@ -1372,7 +1420,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (CV !== c) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
       var vt = st.getVideoTracks()[0];
       c.local.addTrack(vt); c.video = true; c.camOff = false; c.facing = 'user';
-      var lv = $('cvLocal'); lv.srcObject = c.local; lv.classList.remove('off', 'back'); lv.play().catch(function () {});
+      var lv = $('cvLocal'); lv.srcObject = cvVidOnly(c.local); lv.classList.remove('off', 'back'); lv.play().catch(function () {});
       var tr = p.pc.getTransceivers().filter(function (t) { return t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && !(t.sender && t.sender.track); })[0];
       if (tr) { tr.sender.replaceTrack(vt); try { tr.direction = 'sendrecv'; } catch (e) {} } else p.pc.addTrack(vt, c.local);
       /* like a video call: the loudspeaker (Android: also the loudspeaker's microphone device) */
@@ -1409,7 +1457,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       var vt = st.getVideoTracks()[0];
       if (CV !== c || c.camOff || !vt) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
       c.local.addTrack(vt);
-      var lv = $('cvLocal'); lv.srcObject = c.local; lv.classList.toggle('back', c.facing === 'environment'); lv.play().catch(function () {});
+      var lv = $('cvLocal'); lv.srcObject = cvVidOnly(c.local); lv.classList.toggle('back', c.facing === 'environment'); lv.play().catch(function () {});
       cvPeerList().forEach(function (p) {
         var snd = vidSnd(p);
         if (snd) { snd.__vid = true; snd.replaceTrack(vt).catch(function () {}); var tr = p.pc.getTransceivers().filter(function (x) { return x.sender === snd; })[0]; if (tr && tr.direction !== 'sendrecv') { try { tr.direction = 'sendrecv'; cvRenego(p); } catch (e) {} } }
@@ -1669,7 +1717,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (CV !== c) { st.getTracks().forEach(function (t) { t.stop(); }); throw new Error('gone'); }
       c.local = st;
       st.getAudioTracks().forEach(function (t) { try { t.contentHint = 'speech'; } catch (e) {} });
-      if (c.video) { var lv = $('cvLocal'); lv.srcObject = st; lv.play().catch(function () {}); }
+      if (c.video) { var lv = $('cvLocal'); lv.srcObject = cvVidOnly(st); lv.play().catch(function () {}); }
       return st;
     });
     c.mediaP.catch(function (e) { if (CV === c && e && e.message !== 'gone') { cvSend({ type: 'tem-call-fail', err: 'media' }); cvStop(ct('nomedia')); } });
@@ -1703,7 +1751,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         p.hasVideo = true;
         /* the picture only — the sound plays once, from its own player (playing it twice made an echo / hiss) */
         var rv = c.group ? (function () { cvPeerUi(); var t = $('cvt_' + id); return t && t.querySelector('video'); })() : $('cvRemote');
-        if (rv) { rv.muted = true; rv.srcObject = st; rv.play().catch(function () {}); }
+        if (rv) { rv.muted = true; rv.srcObject = new MediaStream([e.track]); rv.play().catch(function () {}); }
         /* 2.2.4: the clear question instead of a short note */
         if (!c.group && !c.video && c.st === 'live' && !cvAskOpen()) {
           cvAskShow($('cvName').textContent || '', function () { if (CV === c) cvToVideo(); }, function () { if (CV === c) { try { p.dc.send('vid:no'); } catch (er) {} } });
@@ -1723,13 +1771,14 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (CV !== c || c.peers[id] !== p) return;
       var s = p.pc.connectionState;
       if (s !== 'connecting') { clearTimeout(p.connT); p.connT = 0; }
-      if (s === 'connected') { p.connected = true; cvVoiceFirst(p); cvLive(); cvPeerUi(); }
+      if (s === 'connected') { p.connected = true; cvVoiceFirst(p); cvLive(); cvPeerUi(); if (!p.pathSaid) { p.pathSaid = 1; setTimeout(function () { cvPathLog(p, 'connected'); }, 1500); } }
       else if (s === 'connecting' && !c.group && !p.connT) {
         /* both phones answered and look for a way to each other: not found within 25 s, it will not come */
-        p.connT = setTimeout(function () { if (CV === c && c.peers[id] === p && !p.connected && p.pc.connectionState === 'connecting') { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); } }, 25000);
+        p.connT = setTimeout(function () { if (CV === c && c.peers[id] === p && !p.connected && p.pc.connectionState === 'connecting') { cvPathLog(p, 'not found in 25 s' + (noRelay ? ' (no call relay set up)' : '')); cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); } }, 25000);
       }
-      else if (s === 'disconnected') { if (!c.group) cvStatus(ct('reconnecting')); p.connected = false; cvPeerUi(); }
+      else if (s === 'disconnected') { if (!c.group) cvStatus(ct('reconnecting')); p.connected = false; cvPeerUi(); cvPathLog(p, 'lost: reconnecting'); }
       else if (s === 'failed') {
+        cvPathLog(p, 'failed' + (noRelay ? ' (no call relay set up)' : ' (the relay did not help either)'));
         if (!c.group) { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); }
         else { cvSend({ type: 'tem-call-peer-fail', peer: id }); cvPeerGone(id); }
       }
@@ -2017,7 +2066,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       Promise.all(cvPeerList().map(function (p) { var snd = p.pc.getSenders().filter(function (s) { return s.track && s.track.kind === 'video'; })[0]; return snd ? snd.replaceTrack(nt) : null; })).then(function () {
         if (old) { c.local.removeTrack(old); old.stop(); }
         c.local.addTrack(nt); c.facing = want; nt.enabled = !c.camOff;
-        var lv = $('cvLocal'); lv.srcObject = c.local; lv.classList.toggle('back', want !== 'user'); lv.play().catch(function () {});
+        var lv = $('cvLocal'); lv.srcObject = cvVidOnly(c.local); lv.classList.toggle('back', want !== 'user'); lv.play().catch(function () {});
       });
     }).catch(function () {});
   }
