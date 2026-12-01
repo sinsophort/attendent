@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.12.0';
+const APP_VERSION = '4.13.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -1137,7 +1137,7 @@ function bindPhotoSlots(root, store, onChange) {
 // ---------------------------------------------------------------------------
 // Data loading & polling
 //   • bootstrap is re-rendered only when the data really changed (no flicker)
-//   • poll every 15 s while visible (60 s in background), plus right after
+//   • poll every 10 s while visible (60 s in background), plus right after
 //     your own actions, when the app comes back to the foreground, and when a
 //     Web Push arrives
 // ---------------------------------------------------------------------------
@@ -1169,7 +1169,7 @@ function loadData(quiet) {
   return loadPromise;
 }
 let pollTimer = null, pollBusy = false, pollQueued = false;
-function pollDelay() { return document.visibilityState === 'visible' ? 15000 : 60000; }
+function pollDelay() { return document.visibilityState === 'visible' ? 10000 : 60000; }   // v4.13: 15 → 10 s
 function schedulePoll(ms) { clearTimeout(pollTimer); if (S.token) pollTimer = setTimeout(pollTick, ms === undefined ? pollDelay() : ms); }
 function pollNow() { if (pollBusy) { pollQueued = true; return; } schedulePoll(0); }
 async function pollTick() {
@@ -1263,8 +1263,9 @@ function removeApCards(ids) {
 }
 
 // ---------------------------------------------------------------------------
-// Web Push (works when the app is closed). The server only sends a wake-up
-// signal; the service worker then fetches the notification text itself.
+// Web Push (works when the app is closed). v4.13: the message comes inside the
+// push, encrypted for this device, so the phone shows it at once. With an older
+// server the push is an empty wake-up and the service worker fetches the text.
 // ---------------------------------------------------------------------------
 function b64uToBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
 function isIosBrowser() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)); }
@@ -1287,6 +1288,10 @@ async function pushSubscription(create) {
   if (!sub && create) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
   return sub;
 }
+// v4.13: the device's push keys → the server can put the message itself in the push (encrypted for this device)
+// once a day, and again after each login (v4.13: a kick-out removes the device on the server)
+function pushRegTag(sub) { return sub.endpoint + '|' + todayYmd() + '|' + (S.profile || {}).username + '|k' + String(S.token || '').slice(-6); }
+function pushSubData(sub) { let k = {}; try { k = (sub.toJSON && sub.toJSON().keys) || {}; } catch (e) {} return { endpoint: sub.endpoint, p256dh: k.p256dh || '', auth: k.auth || '' }; }
 async function enablePush() {
   const st = pushState();
   if (st === 'ios-install') return toast(L('នៅលើ iPhone: ចុច Share → Add to Home Screen រួចបើក App ពី Home Screen ដើម្បីបើក Push', 'On iPhone: tap Share → Add to Home Screen, then open the app from the Home Screen to enable push'), 'warn');
@@ -1297,8 +1302,8 @@ async function enablePush() {
     const sub = await pushSubscription(true);
     await syncPushAuth();
     await idbSet('pushLastMs', Date.now());
-    await api('pushSubscribe', { endpoint: sub.endpoint });
-    LS.set('pushOn', true); LS.set('pushKey', S.data.pushKey); LS.set('pushReg', sub.endpoint + '|' + todayYmd());
+    await api('pushSubscribe', pushSubData(sub));
+    LS.set('pushOn', true); LS.set('pushKey', S.data.pushKey); LS.set('pushReg', pushRegTag(sub));
     toast(L('បានបើក Push ✅ ការជូនដំណឹងនឹងមកដល់ ទោះបិទ App ក៏ដោយ', 'Push enabled ✅ you will be notified even when the app is closed'), 'ok');
   } catch (e) { toast(L('បើក Push មិនបាន: ', 'Could not enable push: ') + e.message, 'bad'); }
   render({ soft: true });
@@ -1317,9 +1322,9 @@ async function ensurePush() {
     if (pushState() !== 'on') return;
     await syncPushAuth();
     const sub = await pushSubscription(true);
-    const tag = sub.endpoint + '|' + todayYmd() + '|' + (S.profile || {}).username;
+    const tag = pushRegTag(sub);
     if (LS.get('pushReg', '') === tag) return;
-    await api('pushSubscribe', { endpoint: sub.endpoint }, { bg: true });
+    await api('pushSubscribe', pushSubData(sub), { bg: true });
     LS.set('pushReg', tag); LS.set('pushKey', S.data.pushKey);
   } catch (e) {}
 }
