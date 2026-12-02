@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.19.0';
+const APP_VERSION = '4.19.1';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -329,7 +329,7 @@ const S = {
   lastSync: 0,
   online: navigator.onLine,
   notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {}, readIds: {} },
-  ui: { bankFilter: 'all', bankQuery: '', bankType: '', bankAgent: '', bankPg: 1, stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null, cnPeriod: 'today', apPeriod: 'today' },
+  ui: { bankFilter: 'all', bankQuery: '', bankType: '', bankAgent: '', bankDraft: null, bankPg: 1, stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null, cnPeriod: 'today', apPeriod: 'today' },
   clockOff: 0, lastPoll: 0,
   mine: []   // my own recent writes: their notifications are not toasted back to me
 };
@@ -2140,7 +2140,7 @@ function missingStrip() {
   return html`<button type="button" class="miss-strip" data-act="showMissing"><span class="ic">⚠️</span><span class="grow"><b>${list.length} ${list.length > 1 ? L('ធនាគារ', 'banks') : L('ធនាគារ', 'bank')} ${L('ខ្វះព័ត៌មាន', 'with missing info')}</b>
     <span class="small">${L('មិនទាន់មានរូប ឬព័ត៌មានទូរស័ព្ទ — ចុចដើម្បីបំពេញ', 'Photos or phone details not added yet — tap to complete')}</span></span><span class="go">→</span></button>`;
 }
-ACTIONS.showMissing = () => { S.ui.bankFilter = 'missing'; S.ui.bankQuery = ''; S.ui.bankPg = 1; go('#/banks'); };
+ACTIONS.showMissing = () => { S.ui.bankFilter = 'missing'; S.ui.bankQuery = ''; S.ui.bankDraft = null; S.ui.bankPg = 1; go('#/banks'); };
 function dashBottom() {
   const d = S.data, cards = [];
   const by = d.stock.byAgent || {};
@@ -2158,7 +2158,7 @@ function stockByAgentCard() {
     ${keys.map(k => html`<div class="stock-row"><div class="b ellipsis">${k}</div><div class="n" style="color:var(--info)">${by[k].staff}</div><div class="n" style="color:var(--violet)">${by[k].agent}</div><div class="n" style="color:var(--ok)">${by[k].inUse}</div><div class="n" style="color:var(--bad)">${by[k].damaged}</div></div>`)}
   </div></div>`;
 }
-ACTIONS.opFilter = (b) => { S.ui.bankFilter = 'op:' + b.dataset.op; S.ui.bankQuery = ''; S.ui.bankPg = 1; go('#/banks'); };
+ACTIONS.opFilter = (b) => { S.ui.bankFilter = 'op:' + b.dataset.op; S.ui.bankQuery = ''; S.ui.bankDraft = null; S.ui.bankPg = 1; go('#/banks'); };
 
 // ---------------------------------------------------------------------------
 // Banks list
@@ -2227,6 +2227,12 @@ function viewBanks(el) {
   // v4.19: an Agent picker (only for a role that may see the agent)
   const agents = agentVisible() ? bankAgentList(every) : [];
   if (S.ui.bankAgent && !agents.some(a => a.toLowerCase() === S.ui.bankAgent.toLowerCase())) S.ui.bankAgent = '';
+  // v4.19.1: what is picked or typed but not searched yet stays after a background refresh
+  const dr = S.ui.bankDraft || {};
+  const dType = typeof dr.type === 'string' && (!dr.type || types.some(x => x.tp === dr.type)) ? dr.type : (S.ui.bankType || '');
+  const dAgent = typeof dr.agent === 'string' && (!dr.agent || agents.some(a => a.toLowerCase() === dr.agent.toLowerCase())) ? dr.agent : (S.ui.bankAgent || '');
+  const dQ = typeof dr.q === 'string' ? dr.q : (S.ui.bankQuery || '');
+  const notYet = dType !== (S.ui.bankType || '') || dAgent.toLowerCase() !== String(S.ui.bankAgent || '').toLowerCase() || dQ.trim() !== (S.ui.bankQuery || '');
   const all = banksOfAgent(banksOfType(every, S.ui.bankType), S.ui.bankAgent);
   let filters = bankFilters(all);
   if (!filters.some(f => f.id === S.ui.bankFilter)) { S.ui.bankFilter = 'all'; filters = bankFilters(all); }
@@ -2235,11 +2241,11 @@ function viewBanks(el) {
     <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${canOldBank() ? html`<button class="btn ghost" data-act="addOldBank">📜 Add old bank</button>` : ''}${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('export')}</button>` : ''}</div></div>
     <div class="toolbar bank-find ${agents.length ? 'with-ag' : ''}">
       <label class="bt-sel ${S.ui.bankType ? 'on' : ''}" for="bankTypeSel">${S.ui.bankType ? bankIcon(S.ui.bankType, 'bk-chip') : html`<span class="bt-sel-ic" aria-hidden="true">🏦</span>`}
-        <select class="input" id="bankTypeSel" aria-label="${L('ប្រភេទធនាគារ', 'Bank type')}"><option value="">${L('ប្រភេទធនាគារទាំងអស់', 'All bank types')}</option>${types.map(x => html`<option value="${x.tp}" ${x.tp === S.ui.bankType ? raw('selected') : ''}>${x.tp}</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>
+        <select class="input" id="bankTypeSel" aria-label="${L('ប្រភេទធនាគារ', 'Bank type')}"><option value="">${L('ធនាគារទាំងអស់', 'All banks')}</option>${types.map(x => html`<option value="${x.tp}" ${x.tp === dType ? raw('selected') : ''}>${x.tp}</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>
       ${agents.length ? html`<label class="bt-sel ag-sel ${S.ui.bankAgent ? 'on' : ''}" for="bankAgentSel"><span class="bt-sel-ic" aria-hidden="true">👥</span>
-        <select class="input" id="bankAgentSel" aria-label="${t('agent')}"><option value="">${L('Agent ទាំងអស់', 'All agents')}</option>${agents.map(a => html`<option value="${a}" ${a.toLowerCase() === String(S.ui.bankAgent || '').toLowerCase() ? raw('selected') : ''}>${a}</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>` : ''}
-      <div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" enterkeyhint="search" placeholder="${t('search')}" value="${S.ui.bankQuery}"></div>
-      <button class="btn bank-go" id="bankGo" type="button">🔍 ${L('ស្វែងរក', 'Search')}</button>
+        <select class="input" id="bankAgentSel" aria-label="${t('agent')}"><option value="">${L('Agent ទាំងអស់', 'All agents')}</option>${agents.map(a => html`<option value="${a}" ${a.toLowerCase() === dAgent.toLowerCase() ? raw('selected') : ''}>${a}</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>` : ''}
+      <div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" enterkeyhint="search" placeholder="${t('search')}" value="${dQ}"></div>
+      <button class="btn bank-go ${notYet ? 'pulse' : ''}" id="bankGo" type="button">🔍 ${L('ស្វែងរក', 'Search')}</button>
     </div>
     <div id="bankFound" class="bank-found hidden" aria-live="polite"></div>
     ${bankChips(filters)}
@@ -2250,7 +2256,7 @@ function viewBanks(el) {
     if (!S.ui.bankType && !S.ui.bankAgent && !S.ui.bankQuery) { box.className = 'bank-found hidden'; return; }
     box.className = 'bank-found';
     mount(box, html`<span class="bf-t">🔎 <b>${n}</b> ${L('ធនាគារ', n === 1 ? 'bank' : 'banks')}${S.ui.bankType ? html` • <b>${S.ui.bankType}</b>` : ''}${S.ui.bankAgent ? html` • <b>${S.ui.bankAgent}</b>` : ''}${S.ui.bankQuery ? html` • “${S.ui.bankQuery}”` : ''}</span><button type="button" class="chip" id="bankClr">✕ ${L('សម្អាត', 'Clear')}</button>`);
-    $('#bankClr', box).addEventListener('click', () => { S.ui.bankType = ''; S.ui.bankAgent = ''; S.ui.bankQuery = ''; S.ui.bankPg = 1; render(); });
+    $('#bankClr', box).addEventListener('click', () => { S.ui.bankType = ''; S.ui.bankAgent = ''; S.ui.bankQuery = ''; S.ui.bankDraft = null; S.ui.bankPg = 1; render(); });
   };
   const draw = () => {
     const q = S.ui.bankQuery;
@@ -2262,13 +2268,13 @@ function viewBanks(el) {
     const size = bankPageSize(), pages = Math.max(1, Math.ceil(list.length / size));
     const pg = Math.min(Math.max(1, parseInt(S.ui.bankPg, 10) || 1), pages); S.ui.bankPg = pg;
     const from = (pg - 1) * size, shown = list.slice(from, from + size);
-    const pager = (where) => html`<div class="bk-pager ${where}" role="navigation" aria-label="${L('ទំព័រ', 'Pages')}">
+    const pager = () => html`<div class="bk-pager bottom" role="navigation" aria-label="${L('ទំព័រ', 'Pages')}">
       <label class="bp-size">${L('បង្ហាញ', 'Show')} <select class="input" data-bp="size" aria-label="${L('ជួរក្នុងមួយទំព័រ', 'Rows per page')}">${BANK_PAGE_SIZES.map(n => html`<option value="${n}" ${n === size ? raw('selected') : ''}>${n}</option>`)}</select></label>
       <span class="bp-info">${from + 1}–${from + shown.length} ${L('នៃ', 'of')} <b>${list.length}</b></span>
-      <span class="bp-nav"><button type="button" class="btn ghost sm" data-bp="prev" ${pg <= 1 ? raw('disabled') : ''} aria-label="${L('ទំព័រមុន', 'Previous page')}">‹ ${L('មុន', 'Prev')}</button>
+      ${pages > 1 ? html`<span class="bp-nav"><button type="button" class="btn ghost sm" data-bp="prev" ${pg <= 1 ? raw('disabled') : ''} aria-label="${L('ទំព័រមុន', 'Previous page')}">‹ ${L('មុន', 'Prev')}</button>
       <span class="bp-pg">${L('ទំព័រ', 'Page')} <b>${pg}</b> / ${pages}</span>
-      <button type="button" class="btn ghost sm" data-bp="next" ${pg >= pages ? raw('disabled') : ''} aria-label="${L('ទំព័របន្ទាប់', 'Next page')}">${L('បន្ទាប់', 'Next')} ›</button></span></div>`;
-    mount(box, html`${pages > 1 ? pager('top') : ''}<div class="hide-d list">${shown.map((b, i) => bankItem(b, false, from + i + 1))}</div>
+      <button type="button" class="btn ghost sm" data-bp="next" ${pg >= pages ? raw('disabled') : ''} aria-label="${L('ទំព័របន្ទាប់', 'Next page')}">${L('បន្ទាប់', 'Next')} ›</button></span>` : ''}</div>`;
+    mount(box, html`<div class="hide-d list">${shown.map((b, i) => bankItem(b, false, from + i + 1))}</div>
       <div class="hide-m tbl-wrap"><table class="tbl tbl-banks"><thead><tr><th class="r bk-no-h">Nº</th><th>${L('ធនាគារ', 'Bank')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('status')}</th><th>${L('ថ្ងៃ Start / Stop', 'Start / Stop')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}</tr></thead>
       <tbody>${shown.map((b, i) => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" tabindex="0" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
         <td class="r mono muted bk-no-c">${from + i + 1}</td>
@@ -2279,7 +2285,7 @@ function viewBanks(el) {
         <td class="mono xs nowrap"><div>▶ ${hv(b.startDate, fmtDate)}</div><div class="muted">■ ${hv(b.stopDate, fmtDate)}</div></td>
         <td class="r">${useCell(b.totalUse)}</td>
         ${canCol('shortFloat') ? html`<td class="r mono nowrap">${b.shortFloat ? vnd(b.shortFloat) : '-'}</td>` : ''}</tr>`)}</tbody></table></div>
-      ${pager('bottom')}`);
+      ${pager()}`);
     $$('[data-bp="size"]', box).forEach(sel => sel.addEventListener('change', (e) => { LS.set('bankPage', parseInt(e.target.value, 10) || 30); S.ui.bankPg = 1; draw(); }));
     const turn = (d) => { S.ui.bankPg = pg + d; draw(); const top = $('#bankList', el); if (top) { try { top.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} } };
     $$('[data-bp="prev"]', box).forEach(b => b.addEventListener('click', () => turn(-1)));
@@ -2289,7 +2295,7 @@ function viewBanks(el) {
   const go = () => {
     S.ui.bankType = $('#bankTypeSel', el).value; S.ui.bankQuery = $('#bankQ', el).value.trim();
     const ag = $('#bankAgentSel', el); S.ui.bankAgent = ag ? ag.value : '';
-    S.ui.bankPg = 1;
+    S.ui.bankDraft = null; S.ui.bankPg = 1;
     try { $('#bankQ', el).blur(); } catch (e) {}
     render();
     setTimeout(() => { const f = $('#bankFound'); if (f) { f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop'); try { f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} } }, 30);
@@ -2300,6 +2306,7 @@ function viewBanks(el) {
   const dirty = () => {
     const ag = $('#bankAgentSel', el);
     const changed = $('#bankTypeSel', el).value !== (S.ui.bankType || '') || (ag && ag.value.toLowerCase() !== String(S.ui.bankAgent || '').toLowerCase()) || $('#bankQ', el).value.trim() !== (S.ui.bankQuery || '');
+    S.ui.bankDraft = changed ? { type: $('#bankTypeSel', el).value, agent: ag ? ag.value : '', q: $('#bankQ', el).value } : null;
     $('#bankGo', el).classList.toggle('pulse', !!changed);
   };
   ['#bankTypeSel', '#bankAgentSel'].forEach(id => { const x = $(id, el); if (x) x.addEventListener('change', dirty); });
