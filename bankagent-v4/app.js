@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.19.1';
+const APP_VERSION = '4.19.2';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -2816,12 +2816,19 @@ function monthOptions() {
   (S.data.rosterMonths || []).forEach(n => { const m = n.match(/^Roster_(\d{4})_(\d{2})$/); if (m) set[m[1] + '-' + m[2]] = true; });
   return Object.keys(set).sort().reverse();
 }
+// v4.19.2: pick a year, then a month of that year ("12 · December")
+const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function rosterMonthLabel(ym) { const n = parseInt(String(ym).slice(5, 7), 10); return String(ym).slice(5, 7) + ' · ' + (MONTH_FULL[n - 1] || ''); }
 let rosterSeq = 0;
 function viewRoster(el) {
   const months = monthOptions();
-  if (!S.ui.rosterMonth) S.ui.rosterMonth = months[0];
+  if (!S.ui.rosterMonth || months.indexOf(S.ui.rosterMonth) < 0) S.ui.rosterMonth = months[0];
+  const years = months.map(m => m.slice(0, 4)).filter((y, i, a) => a.indexOf(y) === i);
+  const year = S.ui.rosterMonth.slice(0, 4);
+  const inYear = months.filter(m => m.slice(0, 4) === year);
   mount(el, html`<div class="page-head"><div><h1>📅 ${t('roster')}</h1><p>${L('គណនាផ្ទាល់ពីទិន្នន័យ • ចុចលើធនាគារ ដើម្បីមើលព័ត៌មាន', 'Calculated live • tap a bank to see its details')}</p></div>
-    <div class="actions"><select class="input" id="rsMonth" style="width:auto;min-width:150px">${months.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${m}</option>`)}</select>
+    <div class="actions rs-pick"><select class="input rs-year" id="rsYear" aria-label="${L('ឆ្នាំ', 'Year')}">${years.map(y => html`<option value="${y}" ${y === year ? raw('selected') : ''}>${y}</option>`)}</select>
+    <select class="input rs-month" id="rsMonth" aria-label="${L('ខែ', 'Month')}">${inYear.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${rosterMonthLabel(m)}</option>`)}</select>
     ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}</div></div>
     <div class="rs-tools"><div class="search grow"><span class="ic">🔍</span><input class="input" id="rsQ" type="search" placeholder="${L('ស្វែងរក ធនាគារ លេខ ឈ្មោះ Agent…', 'Search bank, number, name, agent…')}" value="${S.ui.rosterQ || ''}"></div>
       <div class="seg"><button type="button" class="${rosterView() === 'cards' ? 'on' : ''}" data-act="rosterView" data-v="cards">🗂️ ${L('កាត', 'Cards')}</button><button type="button" class="${rosterView() === 'table' ? 'on' : ''}" data-act="rosterView" data-v="table">🗓️ ${L('តារាង', 'Table')}</button></div></div>
@@ -2830,6 +2837,11 @@ function viewRoster(el) {
   let rsT;
   $('#rsQ', el).addEventListener('input', (e) => { clearTimeout(rsT); rsT = setTimeout(() => { S.ui.rosterQ = e.target.value.trim(); if (S.ui.rosterData) drawRoster($('#rsBody', el), S.ui.rosterData, false); }, 150); });
   $('#rsMonth', el).addEventListener('change', (e) => { S.ui.rosterMonth = e.target.value; S.ui.rosterScroll = undefined; render(); });
+  // another year → the same month there if it is in the list, else that year's newest month
+  $('#rsYear', el).addEventListener('change', (e) => {
+    const y = e.target.value, list = months.filter(m => m.slice(0, 4) === y), same = y + S.ui.rosterMonth.slice(4);
+    S.ui.rosterMonth = list.indexOf(same) >= 0 ? same : list[0]; S.ui.rosterScroll = undefined; render();
+  });
   const box = $('#rsBody', el);
   const month = S.ui.rosterMonth;
   const cached = S.ui.rosterCache[month];

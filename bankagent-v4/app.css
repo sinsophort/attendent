@@ -1545,3 +1545,10 @@ button.sh-chip:hover { border-color: var(--violet); }
 .bn-badge { background: var(--violet-soft); color: var(--violet); font-variant-numeric: tabular-nums; }
 .cb-t .bn-badge { margin-top: 4px; display: inline-flex; }
 .bn-left { text-align: right; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+/* v4.19.2: Monthly roster — year + month pickers */
+.rs-pick { align-items: center; }
+.rs-pick select.input { width: auto; font-weight: 700; }
+.rs-pick .rs-year { min-width: 92px; }
+.rs-pick .rs-month { min-width: 158px; }
+@media (max-width: 640px) { .rs-pick { width: 100%; } .rs-pick .rs-year { flex: 0 0 104px; } .rs-pick .rs-month { flex: 1 1 auto; min-width: 0; } }
