@@ -5,7 +5,7 @@
  *   still works: this worker then fetches the user's own notifications and shows them
  * - Shows notifications and opens the right screen on click
  */
-const V = '4.14.0';
+const V = '4.15.0';
 const VERSION = 'go7-v4-' + V;
 const ICON = './icons/icon-192.png';
 const SHELL = ['./', './index.html', './app.css?v=' + V, './app.js?v=' + V, './config.js?v=' + V, './manifest.json',
