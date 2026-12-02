@@ -1533,3 +1533,16 @@ button.sh-chip:hover { border-color: var(--violet); }
   .bk-pager .bp-nav { width: 100%; justify-content: space-between; }
 }
 @media (prefers-reduced-motion: reduce) { .bank-go.pulse { animation: none; } }
+
+/* v4.19: notes on a bank */
+.bn-card { margin-top: var(--gap); }
+.bn-card .card-h h3 { display: flex; align-items: center; gap: 8px; }
+.bn-n { background: var(--violet-soft); color: var(--violet); font-family: var(--num); }
+.bn-list { display: flex; flex-direction: column; gap: 10px; }
+.bn-item { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); border-left: 3px solid var(--violet); background: var(--surface-2); }
+.bn-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; color: var(--text); }
+.bn-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.bn-del { min-height: 30px; padding: 2px 10px; font-size: 12px; }
+.bn-badge { background: var(--violet-soft); color: var(--violet); font-variant-numeric: tabular-nums; }
+.cb-t .bn-badge { margin-top: 4px; display: inline-flex; }
+.bn-left { text-align: right; margin-top: 4px; font-variant-numeric: tabular-nums; }

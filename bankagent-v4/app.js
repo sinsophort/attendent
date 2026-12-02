@@ -2082,13 +2082,27 @@ function useCell(v) {
   const m = String(v).match(/^(.*?)\s*\((.*)\)\s*$/);
   return m ? html`<div class="mono b nowrap">${m[1]}</div><div class="xs muted nowrap">${m[2].replace(/\s*\|\s*/g, ' • ')}</div>` : html`<span class="mono nowrap">${v}</span>`;
 }
+// v4.19: notes on a bank — they follow the bank (type + number) through Reuse
+function notesOn() { return !!(S.data && S.data.features && S.data.features.bankNotes); }
+function notesOf(b) { return notesOn() && b && b.nk ? ((S.data.bankNotes || {})[b.nk] || []) : []; }
+function noteBadge(b) { const n = notesOf(b).length; return n ? html`<span class="badge bn-badge" title="${L('កំណត់ចំណាំ', 'Notes')}">📝 ${n}</span>` : ''; }
+function notesCard(b) {
+  if (!notesOn()) return '';
+  const list = notesOf(b), canAdd = can('bankNotes') && !b.isRejected;
+  if (!list.length && !canAdd) return '';
+  const me = String((S.profile || {}).username || '').toUpperCase(), boss = isAdminMgr() && can('bankNotes');
+  return html`<div class="card bn-card"><div class="card-h"><h3>📝 ${L('កំណត់ចំណាំ', 'Notes')}${list.length ? html` <span class="badge bn-n">${list.length}</span>` : ''}</h3>${canAdd ? html`<button type="button" class="btn sm" data-act="addBankNote" data-rec="${b.recordId}">➕ ${L('បន្ថែម Note', 'Add note')}</button>` : ''}</div>
+    <div class="card-b">${list.length ? html`<div class="bn-list">${list.map(n => html`<div class="bn-item"><div class="bn-text">${n.text}</div>
+      <div class="bn-meta"><span>🕒 ${n.at} • 👤 ${n.by}${n.rec && n.rec !== b.recordId ? html` • <span class="mono">${n.rec}</span>` : ''}</span>${(n.by === me && can('bankNotes')) || boss ? html`<button type="button" class="chip bn-del" data-act="delBankNote" data-id="${n.id}" aria-label="${L('លុប Note', 'Delete note')}">🗑️ ${L('លុប', 'Delete')}</button>` : ''}</div></div>`)}</div>`
+      : html`<div class="muted small">${L('មិនទាន់មាន Note ទេ — សរសេរអ្វីដែលត្រូវតាមដាន', 'No notes yet — write down anything to follow up')}</div>`}</div></div>`;
+}
 function bankItem(b, quick, no) {
   const stripe = b.reuseColor ? html`<span class="stripe" style="background:${b.reuseColor}"></span>` : '';
   const pend = b.pending && b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : '';
-  return html`<button type="button" class="item" ${quick === true ? raw(`data-act="bankQuick" data-rec="${esc(b.recordId)}"`) : raw(`data-go="#/bank/${esc(encodeURIComponent(b.recordId))}"`)}>${stripe}${no ? html`<span class="bk-no" aria-label="Nº ${no}">${no}</span>` : ''}${bankLogo(b)}
+  return html`<button type="button" class="item" ${quick === true ? raw(`data-act="bankQuick" data-rec="${esc(b.recordId)}"`) : raw(`data-go="#/bank/${esc(encodeURIComponent(b.recordId))}"`)}>${stripe}${typeof no === 'number' && no > 0 ? html`<span class="bk-no" aria-label="Nº ${no}">${no}</span>` : ''}${bankLogo(b)}
     <div class="grow"><div class="t1 ellipsis">${b.bankName}</div>
     <div class="t2 ellipsis"><span class="mono">${b.bankNumber}</span> • ${b.bankType}${agentVisible() && b.agent ? ' • ' + b.agent : ''}${b.staffInUse && b.staffInUse !== '-' ? ' • 👤 ' + b.staffInUse : ''}</div></div>
-    <div class="right">${b.statusVisible ? stBadge(b.status) : ''}${b.phoneShared > 1 ? html`<span class="badge sh-badge" title="${L('ទូរស័ព្ទរួម', 'Shared phone')} ${b.phoneId}">📱×${b.phoneShared}</span>` : ''}${pend}${missingBadge(b)}<span class="xs muted mono">${daysNum(b)}${b.counterStatus && b.counterStatus !== '-' && b.status === 'Stopped' ? ' • ' + stLabel(b.counterStatus) : ''}</span></div></button>`;
+    <div class="right">${b.statusVisible ? stBadge(b.status) : ''}${b.phoneShared > 1 ? html`<span class="badge sh-badge" title="${L('ទូរស័ព្ទរួម', 'Shared phone')} ${b.phoneId}">📱×${b.phoneShared}</span>` : ''}${pend}${missingBadge(b)}${noteBadge(b)}<span class="xs muted mono">${daysNum(b)}${b.counterStatus && b.counterStatus !== '-' && b.status === 'Stopped' ? ' • ' + stLabel(b.counterStatus) : ''}</span></div></button>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -2240,7 +2254,7 @@ function viewBanks(el) {
   };
   const draw = () => {
     const q = S.ui.bankQuery;
-    const list = filterBanks(all, S.ui.bankFilter).filter(b => matchQ(q, [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent || '', b.imei || '', b.phoneId || '', b.staffInUse || '', b.phoneModel || ''])).slice().reverse();
+    const list = filterBanks(all, S.ui.bankFilter).filter(b => matchQ(q, [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent || '', b.imei || '', b.phoneId || '', b.staffInUse || '', b.phoneModel || '', notesOf(b).map(n => n.text).join(' ')])).slice().reverse();
     found(list.length);
     const box = $('#bankList', el);
     if (!list.length) return mount(box, emptyBox('🔍'));
@@ -2258,7 +2272,7 @@ function viewBanks(el) {
       <div class="hide-m tbl-wrap"><table class="tbl tbl-banks"><thead><tr><th class="r bk-no-h">Nº</th><th>${L('ធនាគារ', 'Bank')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('status')}</th><th>${L('ថ្ងៃ Start / Stop', 'Start / Stop')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}</tr></thead>
       <tbody>${shown.map((b, i) => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" tabindex="0" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
         <td class="r mono muted bk-no-c">${from + i + 1}</td>
-        <td><div class="cell-bank">${bankIcon(b.bankType, 'bk-mini')}<div class="cb-t"><div class="b ellipsis">${b.bankName}</div><div class="mono xs muted">${b.bankType} • ${b.bankNumber}</div></div></div></td>
+        <td><div class="cell-bank">${bankIcon(b.bankType, 'bk-mini')}<div class="cb-t"><div class="b ellipsis">${b.bankName}</div><div class="mono xs muted">${b.bankType} • ${b.bankNumber}</div>${noteBadge(b)}</div></div></td>
         ${agentVisible() ? html`<td class="nowrap">${hv(b.agent)}</td>` : ''}
         <td><div class="ellipsis" style="max-width:160px">${hv(b.staffInUse)}</div>${b.billType ? html`<div style="margin-top:3px">${billBadge(b.billType)}</div>` : ''}</td>
         <td><div class="cell-st">${b.statusVisible ? stBadge(b.status) : html`<span class="lock">${t('hiddenCol')}</span>`}${b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : ''}${missingBadge(b)}</div>${b.counterStatus && b.counterStatus !== '-' ? html`<div class="xs muted nowrap" style="margin-top:4px">🏢 ${stLabel(b.counterStatus)}</div>` : ''}</td>
@@ -2505,8 +2519,9 @@ function viewBank(el, rec) {
           ${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor}) • ${b.phoneId}`, true)}${kvBox(t('imei'), b.imei, v => html`<span class="mono">${v}</span>`, true)}
           ${kvBox(t('condition'), b.phoneCondition)}${kvBox(t('dateReturn'), b.dateReturn)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}</div></div>
       ${can('viewBillPeriods') && b.billPeriodsText ? html`<div class="banner info" style="margin:12px 0 0">💵 ${b.billPeriodsText}${b.billDaysSummary ? html`<br><b>${b.billDaysSummary}</b>` : ''}</div>` : ''}
-      ${b.remark !== null && b.remark && b.remark !== '-' ? html`<div style="margin-top:12px"><div class="lbl">📝 ${t('remark')}</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${can('viewRemarkDetail') ? b.remark : String(b.remark).slice(0, 160) + (String(b.remark).length > 160 ? '…' : '')}</div></div>` : ''}
+      ${b.remark !== null && b.remark && b.remark !== '-' ? html`<div style="margin-top:12px"><div class="lbl">🗒️ ${t('remark')}</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${can('viewRemarkDetail') ? b.remark : String(b.remark).slice(0, 160) + (String(b.remark).length > 160 ? '…' : '')}</div></div>` : ''}
       </div></div>
+      ${notesCard(b)}
     </div>
     <div class="bd-side"><div class="card"><div class="card-h"><h3>🕒 ${t('timeline')}</h3></div><div class="card-b">${bankTimeline(b)}</div></div></div>
     <div class="bd-more">
@@ -3604,11 +3619,12 @@ const PERM_BTN_LABELS = {
   myLogs: '📜 My Logs (own actions)', changeOwnPwd: '🔑 Change Own Password', roleSettings: '⚙️ Role & Account Settings', auditLogs: '🛡️ Audit Logs (all users)', saveExchangeRate: '💾 Save Exchange Rate',
   // v4.12: key features (used to be fixed to Admin & Manager)
   onlineKick: '🟢 Online now & Kick out (only roles below)', addOldBank: '🗂️ Add Old Bank (already in use)', skipBankPhotos: '📷 Add Bank without Photos / IMEI / Model (fill in later)',
-  dailySummary: '📊 Daily Summary Notification', viewCharts: '📈 Charts & Statistics Page'
+  dailySummary: '📊 Daily Summary Notification', viewCharts: '📈 Charts & Statistics Page',
+  bankNotes: '📝 Write Notes on a Bank (own notes can be deleted)'   // v4.19
 };
 const PERM_GROUPS = [
   { t: '⚡ 1. Operating', keys: ['viewOperating', 'opCardStartUse', 'opCardStopUse', 'opCardReuse', 'opCardPayback', 'opCardWaiting', 'opCardPendingCounter', 'opCardReturnedAgent'] },
-  { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove', 'tgApprove'] },
+  { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'bankNotes', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove', 'tgApprove'] },
   { t: '🏢 3. Counter', keys: ['viewCounterHistory', 'counterRec', 'counterRet'] },
   { t: '📱 4. Phone stock', keys: ['phoneInv', 'phoneInvAdd', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged', 'phoneInvManage'] },
   { t: '📊 5. Reports & export', keys: ['viewBanksReport', 'viewDetailReport', 'viewCharts', 'viewRoster', 'exportBank', 'exportPhone', 'exportRoster'] },
@@ -5093,6 +5109,28 @@ ACTIONS.editStart = (el) => bankModal(el.dataset.rec, '✏️ ' + t('editStart')
 ACTIONS.editStop = (el) => bankModal(el.dataset.rec, '✏️ ' + t('editStop'), (b) => html`<div class="banner warn">${L('ការកែ Stop Date នឹងគណនាថ្ងៃប្រើ និង Roster ឡើងវិញ', 'Changing the stop date recalculates usage days and the roster')}</div>
   ${inp('etDate', t('stopDate'), { req: true, type: 'date', value: b.stopDate && b.stopDate !== '-' ? String(b.stopDate).slice(0, 10) : '', max: todayYmd(), hint: L('បច្ចុប្បន្ន៖ ', 'Current: ') + (b.stopDate || '-') })}`,
   t('save'), '', (b, m) => api('editStopDate', { recordId: b.recordId, newStopDate: val('etDate', m.body), actionPassword: pwdOf(m) }));
+// v4.19: a note on a bank (kept with the bank type + number, so it is still there after Reuse)
+const NOTE_MAX = 500;
+ACTIONS.addBankNote = (el) => bankModal(el.dataset.rec, '📝 ' + L('បន្ថែម Note', 'Add note'), (b) => html`<div class="field"><label for="bnText" class="req">${L('Note', 'Note')}</label>
+    <textarea class="input" id="bnText" rows="4" maxlength="${NOTE_MAX}" placeholder="${L('ឧ. ម្ចាស់នឹងយក SIM មកថ្ងៃសុក្រ', 'e.g. the owner will bring the SIM on Friday')}"></textarea>
+    <div class="xs muted bn-left" id="bnLeft">0 / ${NOTE_MAX}</div></div>
+    <div class="xs muted" style="margin:-4px 0 12px">🕒 ${L('កត់ឈ្មោះអ្នកសរសេរ និងម៉ោង • នៅជាប់នឹង', 'Saved with your name and the time • stays with')} <b>${b.bankType} ${b.bankNumber}</b> ${L('ទោះ Reuse ក៏ដោយ', 'even after Reuse')}</div>`,
+  '💾 ' + L('រក្សាទុក Note', 'Save note'), 'ok', (b, m) => {
+    const text = val('bnText', m.body).trim();
+    if (!text) throw new Error(L('សូមវាយ Note', 'Please type the note'));
+    return api('addBankNote', { recordId: b.recordId, text, actionPassword: pwdOf(m) });
+  }, null);
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'bnText') { const n = $('#bnLeft'); if (n) n.textContent = e.target.value.length + ' / ' + NOTE_MAX; } });
+ACTIONS.delBankNote = (el) => {
+  const id = el.dataset.id;
+  let note = null;
+  Object.keys((S.data && S.data.bankNotes) || {}).forEach(k => { (S.data.bankNotes[k] || []).forEach(n => { if (n.id === id) note = n; }); });
+  if (!note) return;
+  confirmPwd('🗑️ ' + L('លុប Note', 'Delete note'), (pwd) => api('deleteBankNote', { noteId: id, actionPassword: pwd }), {
+    label: '🗑️ ' + L('លុប', 'Delete'), kind: 'bad',
+    summary: confirmSummary([['📝 Note', note.text], ['👤 ' + L('អ្នកសរសេរ', 'Written by'), note.by + ' • ' + note.at]])
+  });
+};
 ACTIONS.editStaffBill = (el) => {
   bankModal(el.dataset.rec, '✏️ ' + t('editStaffBill'), (b) => html`<div class="grid2">${inp('ebStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}
     ${sel('ebBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}
