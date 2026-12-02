@@ -621,7 +621,7 @@ function workOverlay(m, o) {
   if (nPh) steps.push(['📷', L('បញ្ជូនរូបថត ' + nPh + ' សន្លឹក', 'Uploading ' + nPh + ' photo' + (nPh > 1 ? 's' : ''))]);
   steps.push(['💾', L('រក្សាទុកក្នុងប្រព័ន្ធ', 'Saving to the system')], ['🔔', L('ជូនដំណឹង & Telegram', 'Notifying & Telegram')]);
   const at = [0, 650]; if (nPh) at.push(650 + nPh * 1100); at.push(at[at.length - 1] + 1400);
-  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0, lastCur = -1, sp = null, secs = false, noteText = '';
+  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0, lastCur = -1, sp = null, noteText = '';
   const build = () => {
     if (el) return el;
     el = document.createElement('div');
@@ -651,16 +651,10 @@ function workOverlay(m, o) {
     const span = cur < at.length - 1 ? at[cur + 1] - at[cur] : 4000;
     const part = Math.min(0.9, (ms - at[cur]) / span);
     // v4.14: the ring and the % number count up smoothly (frame by frame) toward this point
-    if (!sp) { const arc = $('.wo-arc', el), num = $('.wo-pct b', el); sp = smoothPct(v => { if (!arc || !arc.isConnected) return sp.stop(); setRing(arc, v); if (num && !secs) num.textContent = String(Math.floor(v)); }); }
+    if (!sp) { const arc = $('.wo-arc', el), num = $('.wo-pct b', el); sp = smoothPct(v => { if (!arc || !arc.isConnected) return sp.stop(); setRing(arc, v); if (num) num.textContent = String(Math.floor(v)); }); }
     sp.to(Math.min(96, (cur + part) / steps.length * 100));
-    if (ms > 9000) {
-      // v4.18: past 9 s the big number counts the real seconds (it never sits on 96% with no sign of life)
-      const pc = $('.wo-pct', el), num = pc && $('b', pc), sec = String(Math.floor(ms / 1000));
-      if (pc && !secs) { secs = true; pc.classList.add('sec'); if (pc.lastChild && pc.lastChild.nodeType === 3) pc.lastChild.textContent = ' s'; }
-      if (num && num.textContent !== sec) num.textContent = sec;
-      const h = $('.wo-hint', el);
-      if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = noteText || L('⏳ ចំណាយពេលយូរជាងធម្មតា — កុំចុចម្តងទៀត ប្រព័ន្ធនឹងព្យាយាមម្តងទៀតដោយខ្លួនឯង', '⏳ Taking longer than usual — no need to press again, it retries by itself'); }
-    }
+    // (v4.18: the user prefers the % — it stays; a save with no answer is sent again by itself after ~20 s)
+    if (ms > 9000) { const h = $('.wo-hint', el); if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = noteText || L('⏳ ចំណាយពេលយូរជាងធម្មតា — កុំចុចម្តងទៀត ប្រព័ន្ធនឹងព្យាយាមម្តងទៀតដោយខ្លួនឯង', '⏳ Taking longer than usual — no need to press again, it retries by itself'); } }
   };
   const show = () => { if (shown || done) return; shown = true; build(); paint(); tick = setInterval(paint, 120); };
   const later = setTimeout(show, 160);   // quick checks that fail at once never flash the panel

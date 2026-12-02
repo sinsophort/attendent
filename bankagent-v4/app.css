@@ -1509,6 +1509,3 @@ button.sh-chip:hover { border-color: var(--violet); }
   .mb-no { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .mb-row { animation: none; } }
-
-/* v4.18: a slow save counts real seconds instead of sitting on 96% */
-.wo-pct.sec { color: var(--warn); }
