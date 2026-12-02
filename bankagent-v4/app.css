@@ -1475,3 +1475,37 @@ button.sh-chip:hover { border-color: var(--violet); }
   .sh-h { font-size: 13.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .sh-meter i { transition: none; } }
+
+/* ===== v4.17 ===== */
+/* Add bank: more banks with the same name, one phone */
+.mb-box { margin: 2px 0 14px; padding: 12px 14px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--violet) 45%, var(--border)); background: color-mix(in srgb, var(--violet) 4%, var(--surface)); }
+.mb-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.mb-hint { margin: 4px 0 10px; }
+.mb-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.mb-pick { min-height: 40px; padding: 5px 12px 5px 8px; }
+.mb-pick.on { background: var(--violet); color: #fff; border-color: var(--violet); }
+.mb-pick.on::before { content: '✓'; font-weight: 800; }
+.mb-pick.on .bk-chip { box-shadow: 0 0 0 2px var(--surface); }
+.mb-other { padding-left: 12px; border-style: dashed; }
+.mb-rows { display: grid; gap: 8px; }
+.mb-rows:not(:empty) { margin-top: 12px; }
+.mb-row { display: grid; grid-template-columns: 20px auto minmax(70px, .7fr) minmax(0, 1.3fr) auto; grid-template-areas: "no ic type num x" "warn warn warn warn warn"; align-items: center; gap: 6px 8px; padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); animation: mbIn .2s ease both; }
+.mb-row.bad { border-color: color-mix(in srgb, var(--warn) 55%, var(--border)); background: color-mix(in srgb, var(--warn) 5%, var(--surface)); }
+.mb-no { grid-area: no; font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.mb-ic { grid-area: ic; display: inline-flex; }
+.mb-row .mb-type { grid-area: type; min-width: 0; }
+.mb-row .mb-num { grid-area: num; min-width: 0; }
+.mb-x { grid-area: x; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 15px; cursor: pointer; }
+.mb-x:hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--border)); }
+.mb-warn { grid-area: warn; color: var(--warn); font-weight: 600; }
+@keyframes mbIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.nm-hint { display: grid; gap: 6px; }
+.nm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nm-row .chip { min-height: 40px; padding: 8px 14px; }
+.nm-row .chip.on { background: var(--info); border-color: var(--info); color: #fff; }
+.ap-grp { display: grid; gap: 4px; margin: 2px 0 6px; }
+@media (max-width: 560px) {
+  .mb-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic type x" "num num num" "warn warn warn"; }
+  .mb-no { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .mb-row { animation: none; } }
