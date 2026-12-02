@@ -116,6 +116,19 @@
   .cv-b svg { width: 28px; height: 28px; } .cv-b small { font-size: 12.5px; opacity: .92; }
   .cv-b.on span { background: #fff; color: #0b1220; }
   .cv-b.red span { background: #ef4444; } .cv-b.green span { background: #22c55e; }
+  /* 2.2.7: the route menu (Phone / Speaker / Bluetooth / the car) */
+  .cv-b.rt small { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-rt { position: absolute; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .45); padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
+  .cv-rt.hidden { display: none; }
+  .cv-rt-box { width: 100%; max-width: 420px; background: #1f2937; color: #fff; border-radius: 18px; padding: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .4); animation: cvRtUp .22s ease-out; }
+  .cv-rt-box > b { display: block; font-size: 13px; font-weight: 600; opacity: .75; padding: 8px 10px; }
+  .cv-rt-o { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; color: inherit; font: inherit; padding: 12px 10px; border-radius: 12px; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .cv-rt-o:active { background: rgba(255, 255, 255, .08); } .cv-rt-o.on { background: rgba(37, 99, 235, .35); }
+  .cv-rt-o span { width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .14); display: grid; place-items: center; flex: none; }
+  .cv-rt-o svg { width: 20px; height: 20px; }
+  .cv-rt-o em { font-style: normal; flex: 1; min-width: 0; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-rt-o i { font-style: normal; color: #60a5fa; font-weight: 700; }
+  @keyframes cvRtUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
   #callView.incoming .cv-btns { gap: 84px; }
   #callView.incoming .cv-b.green span { animation: cvRing 1.3s ease-in-out infinite; }
   @keyframes cvRing { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
@@ -245,6 +258,14 @@
   @keyframes cvAskIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
   .cv-tile { transition: box-shadow .15s; }
   .cv-tile.speaking { box-shadow: inset 0 0 0 3px #22c55e, 0 0 18px rgba(34, 197, 94, .45); }
+  /* 2.2.7 Ride Talk */
+  #callView.talk .cv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #callView.talk .cv-grid[data-n="1"] { grid-template-columns: minmax(0, 200px); justify-content: center; }
+  #callView.talk .cv-tile { aspect-ratio: 1; }
+  .cv-topts { width: 100%; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+  .cv-chip { border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 99px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .cv-chip.on { background: #fff; color: #0b1220; border-color: #fff; }
+  .cv-b.talking span { box-shadow: 0 0 0 4px rgba(34, 197, 94, .9), 0 0 18px rgba(34, 197, 94, .5); }
   /* 1.1.35: a chat video, full screen, playing while it downloads */
   #vpView { position: fixed; inset: 0; z-index: 6; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; touch-action: pan-x; }
   #vpView.hidden { display: none; }
@@ -347,7 +368,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 49, LUPD = false;
+  var LAUNCHER_V = 50, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -659,6 +680,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (d.nans === true) NAT.nans = true;
       /* 2.2.4: the iPhone app's own call has video (its call screen gets Video / Camera / Flip, and the question) */
       if (d.nvid === true) NAT.nvid = true;
+      /* 2.2.7: the route menu, and Ride Talk's music lowering, in the phone app */
+      if (d.routes === true) NAT.routes = true;
+      if (d.talk === true) NAT.talk = true;
       if (typeof d.version === 'string') NAT.version = d.version.slice(0, 30);
       natToApp();
     } else if (d.t === 'go') {
@@ -680,6 +704,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     else if (d.t === 'hangup') { if (CV) { cvBye(); cvSend({ type: 'tem-call-hangup' }); cvStop(ct('ended')); } }
     /* 2.1.4: the call the iPhone app runs itself */
     else if (d.t === 'ncall') ncallShow(d);
+    /* 2.2.7: the routes that can take this page's call (Bluetooth / a headset / the car connected or gone) */
+    else if (d.t === 'routes') cvRoutes(d);
     else if (d.t === 'nanswer') cvNatAnswer(d);
     /* 2.1.7: Speaker on / off on the iPhone's own call screen (or Control Center): the 🔊 button shows it */
     /* 2.1.8: only while the app is not on the screen (the iPhone's call screen is in use). With the app open the 🔊
@@ -1147,12 +1173,15 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     flip: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 5h-3.2L15 3H9L7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-5 11.5V14H9v2.5L5.5 13 9 9.5V12h6V9.5l3.5 3.5-3.5 3.5z"/></svg>',
     end: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.2.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.6 1.8-.2.2-.4.3-.7.3-.3 0-.5-.1-.7-.3L.3 13c-.2-.2-.3-.4-.3-.7 0-.3.1-.5.3-.7A16.9 16.9 0 0 1 12 7c4.5 0 8.6 1.7 11.7 4.6.2.2.3.4.3.7 0 .3-.1.5-.3.7l-2.5 2.5c-.2.2-.4.3-.7.3-.3 0-.5-.1-.7-.3-.7-.7-1.6-1.3-2.6-1.8-.3-.2-.6-.5-.6-.9V9.7C15.2 9.3 13.6 9 12 9z"/></svg>',
     phone: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
+    /* 2.2.7: the route menu: Bluetooth / a headset, the car */
+    bt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/></svg>',
+    car: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 6c-.2-.6-.8-1-1.4-1H6.5c-.7 0-1.2.4-1.4 1L3 12v8c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-1h12v1c0 .6.4 1 1 1h1c.6 0 1-.4 1-1v-8l-2.1-6zM6.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm11 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 11l1.5-4.5h11L19 11H5z"/></svg>',
     spk: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
     ear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 20c-.3 0-.6-.1-.8-.2-.7-.4-1.2-.9-1.7-2.4-.5-1.6-1.5-2.4-2.4-3.1-.8-.6-1.6-1.3-2.3-2.5-.5-.9-.8-1.9-.8-2.8 0-2.8 2.2-5 5-5s5 2.2 5 5h2c0-3.9-3.1-7-7-7S7 4.1 7 8c0 1.3.4 2.6 1 3.8.9 1.6 1.9 2.4 2.8 3.1.8.6 1.4 1.1 1.7 2.1.6 1.8 1.4 2.8 2.7 3.5.6.3 1.2.5 1.8.5 2.2 0 4-1.8 4-4h-2c0 1.1-.9 2-2 2zM7.6 2.1 6.2.7A10 10 0 0 0 3 8a10 10 0 0 0 3.2 7.3l1.4-1.4A8 8 0 0 1 5 8c0-2.3 1-4.4 2.6-5.9zM11.5 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0z"/></svg>'
   };
   var CT0 = { video: 'Video', camOn: '{0} turned on the camera', calling: 'Calling…', ringing: 'Ringing…', connecting: 'Connecting…', reconnecting: 'Reconnecting…', inVoice: 'Incoming voice call', inVideo: 'Incoming video call',
     picked: 'Answered on their iPhone — connecting when they open the app…', accept: 'Accept', decline: 'Decline', end: 'End', mute: 'Mute', unmute: 'Unmute', cam: 'Camera', flip: 'Flip', ear: 'Ear', earHint: 'Tap twice to light the screen', ended: 'Call ended', declined: 'Declined', busy: 'Busy',
-    noanswer: 'No answer', vidAsk: '{0} wants to switch to video', vidYes: 'Switch to video', vidNot: 'Not now', vidStays: '{0} stays on voice for now', vidWait: 'Asking {0} to turn on the camera…', weak: 'Weak connection — the voice may break up', micFix: 'Microphone restarted', speaker: 'Speaker', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
+    noanswer: 'No answer', vidAsk: '{0} wants to switch to video', vidYes: 'Switch to video', vidNot: 'Not now', vidStays: '{0} stays on voice for now', vidWait: 'Asking {0} to turn on the camera…', weak: 'Weak connection — the voice may break up', micFix: 'Microphone restarted', speaker: 'Speaker', rtPick: 'Play the call on', talk: 'Ride Talk', duck: 'Lower music', gate: 'Voice only', leave: 'Leave', rtPhone: 'Phone', rtBt: 'Bluetooth', rtWired: 'Headset', rtCar: 'Car', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join' };
   function ct(k, a) { var t = (CV && CV.txt && CV.txt[k]) || CT0[k] || k; return a === undefined ? t : String(t).replace('{0}', a); }
   function cvSend(m) {
     try { if (CV && CV.src) { CV.src.postMessage(m, CV.org); return; } } catch (e) {}
@@ -1212,7 +1241,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (!CV) return;
     var v = $('callView'), live = CV.st === 'live';
     v.classList.toggle('video', !!CV.video); v.classList.toggle('live', live); v.classList.toggle('incoming', CV.role === 'in' && !CV.accepted);
-    v.classList.toggle('group', !!CV.group);
+    v.classList.toggle('group', !!CV.group); v.classList.toggle('talk', !!CV.talk);
     /* 2.1.8: the other person's camera off: their photo instead of their picture (since 2.1.7 the camera really stops,
        and the last picture stayed on the screen, frozen) */
     v.classList.toggle('has-remote', !CV.group && !!(CV.peers.p && CV.peers.p.hasVideo && !CV.peers.p.camOff) && $('cvRemote').classList.contains('vready'));
@@ -1220,10 +1249,13 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* 2.2.3: no buttons for the moment the iPhone app takes the call over (see cvYesTap) */
     if (CV.role === 'in' && !CV.accepted && CV.natAsk) b.innerHTML = '';
     else if (CV.role === 'in' && !CV.accepted) b.innerHTML = cvBtn('cvNo', CI.end, ct('decline'), 'red') + cvBtn('cvYes', CV.video ? CI.cam : CI.phone, ct(CV.group ? 'join' : 'accept'), 'green');
+    /* 2.2.7 Ride Talk: Mute, the route (helmet / car / speaker), Leave; the music and voice-gate switches above */
+    else if (CV.talk) b.innerHTML = talkOpts() + cvBtn('cvMute', CV.muted ? CI.micOff : CI.mic, ct(CV.muted ? 'unmute' : 'mute'), (CV.muted ? 'on' : '') + (CV.tk && CV.tk.me ? ' talking' : '')) +
+      (NAT.on ? rtBtn(CV.rts, !!CV.spk) : '') + cvBtn('cvEnd', CI.end, ct('leave'), 'red');
     else b.innerHTML = cvBtn('cvMute', CV.muted ? CI.micOff : CI.mic, ct(CV.muted ? 'unmute' : 'mute'), CV.muted ? 'on' : '') +
       (CV.video ? cvBtn('cvCam', CV.camOff ? CI.camOff : CI.cam, ct('cam'), CV.camOff ? 'on' : '') + cvBtn('cvFlip', CI.flip, ct('flip')) :
         (!CV.group && CV.st === 'live' ? cvBtn('cvVid', CI.cam, ct('video')) : '') + (NAT.on ? '' : cvBtn('cvEar', CI.ear, ct('ear')))) +
-      (NAT.on ? cvBtn('cvSpk', CI.spk, ct('speaker'), CV.spk ? 'on' : '') : '') + cvBtn('cvEnd', CI.end, ct('end'), 'red');
+      (NAT.on ? rtBtn(CV.rts, !!CV.spk) : '') + cvBtn('cvEnd', CI.end, ct('end'), 'red');
     var on = function (id, f) { var x = $(id); if (x) x.onclick = f; };
     on('cvNo', function () { cvSend({ type: 'tem-call-decline' }); cvStop(ct('declined')); });
     on('cvYes', function () { cvYesTap(); });
@@ -1232,9 +1264,83 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     on('cvCam', function () { cvCamSet(!CV.camOff); rcvSet(CV, !CV.spk); });
     on('cvFlip', function () { cvFlip(); });
     on('cvVid', function () { cvToVideo(); });
-    on('cvSpk', function () { cvRoute(!CV.spk); rcvSet(CV, !CV.spk); cvDraw(); });
+    /* 2.2.7: with Bluetooth / a headset / the car connected, 🔊 opens the route menu */
+    on('cvSpk', function () { if (rtMenuOn(CV.rts)) { rtOpen(CV.rts, cvPick); return; } cvRoute(!CV.spk); rcvSet(CV, !CV.spk); cvDraw(); });
     on('cvEar', function () { var dk = $('cvDark'); dk.textContent = ct('earHint'); dk.classList.remove('hidden'); });
+    on('cvDuck', function () { TALK_OPT.duck = !TALK_OPT.duck; talkOptSave(); if (!TALK_OPT.duck && CV.tk && CV.tk.duck) { CV.tk.duck = false; natSend({ t: 'duck', on: false }); } cvDraw(); });
+    on('cvGate', function () { TALK_OPT.gate = !TALK_OPT.gate; talkOptSave(); cvDraw(); });
     cvPeerUi();
+  }
+  /* ===== 2.2.7: the route menu =====
+     "Speaker on" did not take a call out of the car's Bluetooth (the phone app kept a connected device as the person's
+     choice). With Bluetooth, a headset or the car connected, the phone app now sends the routes that can take the call
+     ({t:'routes', list:[{id, kind, name}], cur, pick, want}) and 🔊 becomes a menu: Phone / Speaker / that device. The pick
+     is sent back ({t:'route', id}); the app keeps it until the device leaves or the call ends. Without a device: 🔊 as before */
+  function rtClean(d) {
+    var list = (Array.isArray(d.list) ? d.list : []).slice(0, 8).map(function (o) {
+      o = o || {};
+      return { id: String(o.id || '').slice(0, 130), kind: /^(ear|spk|bt|car|wired)$/.test(String(o.kind)) ? String(o.kind) : 'bt', name: String(o.name || '').slice(0, 40) };
+    }).filter(function (o) { return !!o.id; });
+    return { list: list, cur: String(d.cur || '').slice(0, 130), pick: String(d.pick || '').slice(0, 130), want: String(d.want || '').slice(0, 130) };
+  }
+  function rtHas(r, id) { return !!(r && r.list && r.list.some(function (o) { return o.id === id; })); }
+  function rtMenuOn(r) { return !!(NAT.on && r && r.list && r.list.length > 2); }
+  /* the route shown as in use: the picked one, else the one the app holds, else the one in use */
+  function rtNow(r) { return r ? (r.pick || r.want || r.cur || '') : ''; }
+  function rtIco(k) { return k === 'spk' ? CI.spk : k === 'ear' ? CI.phone : k === 'car' ? CI.car : CI.bt; }
+  function rtName(o) {
+    if (o.kind === 'ear') return ct('rtPhone');
+    if (o.kind === 'spk') return ct('speaker');
+    return o.name || ct(o.kind === 'car' ? 'rtCar' : o.kind === 'wired' ? 'rtWired' : 'rtBt');
+  }
+  function rtBtn(r, spk) {
+    if (!rtMenuOn(r)) return cvBtn('cvSpk', CI.spk, ct('speaker'), spk ? 'on' : '');
+    var id = rtNow(r), o = r.list.filter(function (x) { return x.id === id; })[0] || { kind: spk ? 'spk' : 'ear', name: '' };
+    var b = cvBtn('cvSpk', rtIco(o.kind), 'x', 'rt' + (o.kind === 'spk' ? ' on' : ''));
+    /* the device's own name is set as text (it comes from the phone) */
+    var tmp = document.createElement('div'); tmp.innerHTML = b; tmp.querySelector('small').textContent = rtName(o);
+    return tmp.innerHTML;
+  }
+  function rtOpen(r, pick) {
+    var el = $('rtSheet');
+    if (!el) { el = document.createElement('div'); el.id = 'rtSheet'; el.className = 'cv-rt hidden'; $('callView').appendChild(el); }
+    var now = rtNow(r), box = document.createElement('div'), h = document.createElement('b');
+    box.className = 'cv-rt-box'; box.setAttribute('role', 'dialog');
+    h.textContent = ct('rtPick'); box.appendChild(h);
+    r.list.forEach(function (o) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'cv-rt-o' + (o.id === now ? ' on' : '');
+      b.innerHTML = '<span>' + rtIco(o.kind) + '</span><em></em><i>' + (o.id === now ? '✓' : '') + '</i>';
+      b.querySelector('em').textContent = rtName(o);
+      b.onclick = function (e) { e.stopPropagation(); rtClose(); pick(o); };
+      box.appendChild(b);
+    });
+    el.innerHTML = ''; el.appendChild(box);
+    el.onclick = function () { rtClose(); };
+    el.classList.remove('hidden');
+  }
+  function rtClose() { var el = $('rtSheet'); if (el) el.classList.add('hidden'); }
+  /* a route picked for this page's call */
+  function cvPick(o) {
+    var c = CV; if (!c) return;
+    c.spk = o.kind === 'spk'; c.spkAt = Date.now();
+    if (c.rts) c.rts.pick = o.id;
+    natSend({ t: 'route', id: o.id });
+    /* Android: that route's microphone (the web view keeps the call's sound where its microphone is) */
+    audSwitch(c);
+    /* iPhone: the earpiece for the page's own sound only for "Phone" */
+    rcvSet(c, o.kind === 'ear');
+    cvDraw();
+  }
+  /* the phone app's routes for this page's call */
+  function cvRoutes(d) {
+    var c = CV; if (!c) return;
+    var r = rtClean(d), old = c.rts;
+    /* a pick just made is shown until the app reports it (it may still report the old route for a moment) */
+    if (old && old.pick && r.pick !== old.pick && c.spkAt && Date.now() - c.spkAt < 2500 && rtHas(r, old.pick)) r.pick = old.pick;
+    c.rts = r;
+    if (!rtMenuOn(r)) rtClose();
+    audSwitch(c);
+    cvDraw();
   }
   /* the other person's state (muted / camera off) and, in a group, everyone in the call */
   function cvPeerUi() {
@@ -1247,7 +1353,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       el.textContent = bits.join(' • ');
       return;
     }
-    if (CV.st === 'live') cvStatus(ct('people', ps.filter(function (x) { return x.connected; }).length + 1));
+    if (CV.st === 'live') cvStatus((CV.talk ? '🏍️ ' + ct('talk') + ' • ' : '') + ct('people', ps.filter(function (x) { return x.connected; }).length + 1));
     var g = $('cvGrid');
     ps.forEach(function (p) {
       var t = $('cvt_' + p.id);
@@ -1424,8 +1530,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       var tr = p.pc.getTransceivers().filter(function (t) { return t.receiver && t.receiver.track && t.receiver.track.kind === 'video' && !(t.sender && t.sender.track); })[0];
       if (tr) { tr.sender.replaceTrack(vt); try { tr.direction = 'sendrecv'; } catch (e) {} } else p.pc.addTrack(vt, c.local);
       /* like a video call: the loudspeaker (Android: also the loudspeaker's microphone device) */
-      c.spk = true; if (NAT.on) natSend({ t: 'call', st: 'live', video: true, spk: true });
-      audSwitch(c, true);
+      c.spk = true; if (NAT.on) natSend({ t: 'call', st: 'live', video: true, spk: true, talk: !!c.talk });
+      audSwitch(c);
       cvDraw(); cvRenego(p); cvIdleArm();
     }).catch(function () { cvHint(ct('nomedia')); }).then(function () { c.vidBusy = false; });
   }
@@ -1439,10 +1545,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       return p.pc.getSenders().filter(function (x) { return (x.track && x.track.kind === 'video') || x.__vid; })[0] ||
         p.pc.getTransceivers().filter(function (x) { return x.receiver && x.receiver.track && x.receiver.track.kind === 'video' && x.sender && !x.sender.track; }).map(function (x) { return x.sender; })[0];
     };
-    var tellApp = function (video) { if (NAT.on && c.natOn) { natSend({ t: 'call', st: 'live', video: video, spk: !!c.spk }); natSend({ t: 'speaker', on: !!c.spk }); } };
+    var tellApp = function (video) { if (NAT.on && c.natOn) { natSend({ t: 'call', st: 'live', video: video, spk: !!c.spk, talk: !!c.talk }); natSend({ t: 'speaker', on: !!c.spk }); } };
     /* 2.2.0: camera off = a voice call: the sound goes to the earpiece (asked for: it stayed on the loudspeaker); camera on
        again = the loudspeaker, as a video call starts. 🔊 still changes it any time */
-    c.spk = !off; c.spkAt = Date.now(); audSwitch(c, c.spk);
+    c.spk = !off; c.spkAt = Date.now(); audSwitch(c);
     c.camOff = !!off;
     $('cvLocal').classList.toggle('off', c.camOff); cvCtlAll('cam:' + (c.camOff ? 0 : 1)); cvDraw();
     if (c.camOff) {
@@ -1586,7 +1692,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var w0 = CV ? CV.wake0 : WAKE.want;
     if (CV) cvStop('', true);
     WAKE.want = w0;
-    CV = { src: src, org: org, role: d.role === 'in' ? 'in' : 'out', video: !!d.video, group: !!d.group, txt: d.txt && typeof d.txt === 'object' ? d.txt : {}, st: 'ring',
+    CV = { src: src, org: org, role: d.role === 'in' ? 'in' : 'out', video: !!d.video && !d.talk, group: !!d.group, talk: !!d.talk && !!d.group, txt: d.txt && typeof d.txt === 'object' ? d.txt : {}, st: 'ring',
       accepted: d.role !== 'in', t0: 0, peers: {}, ringApp: !!d.ringApp, cid: String(d.cid || '').slice(0, 80) };
     cvSend({ type: 'tem-call-ack' });
     var av = $('cvAv'), photo = /^data:image\/(jpeg|png|webp);base64,/.test(String(d.photo || '')) ? d.photo : '';
@@ -1605,7 +1711,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     v.classList.remove('hidden', 'closing', 'opening', 'ended'); CV_END++; void v.offsetWidth; v.classList.add('opening');
     var myOpen = CV_END; setTimeout(function () { if (myOpen === CV_END) v.classList.remove('opening'); }, 900);
     cvDraw();
-    CV.wake0 = WAKE.want; WAKE.want = true; wakeApply();
+    CV.wake0 = WAKE.want; WAKE.want = !CV.talk || !!CV.wake0; wakeApply();
     /* 1.1.39: our app sets the earpiece (voice) / loudspeaker (video) first, then the ringing tone and the microphone start */
     if (CV.role === 'out') natEarly(CV);
     /* the caller's camera / microphone start at once (asked while the other phone rings).
@@ -1625,24 +1731,43 @@ var APP_URL = String(window.TRIP_APP_URL || '');
      one; the web view then keeps that route itself (before, it put the loudspeaker back and the app moved it to the
      earpiece again: loud bursts and crackles). Group voice calls too (the app puts them on the earpiece once they are
      connected). The device ids are kept for the next call. iPhone: the app sets it. */
-  var AUD = { ear: '', spk: '' };
+  var AUD = { ear: '', spk: '', bt: '', wired: '' };
   try { var aud0 = JSON.parse(localStorage.getItem('tem_aud') || '{}') || {}; AUD.ear = String(aud0.ear || '').slice(0, 200); AUD.spk = String(aud0.spk || '').slice(0, 200); } catch (e) {}
   function audOn() { return NAT.on && NAT.platform === 'android' && !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices); }
   function audBase() { return { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 } }; }
-  function audIs(t, spk) { var l = String((t && t.label) || ''); return spk ? /speaker/i.test(l) : /earpiece/i.test(l); }
+  /* 2.2.7: also "Bluetooth headset" and "Wired headset" / "USB audio": a call picked to the car / a headset opens that
+     microphone (the voice is taken by the helmet / the car, and the web view keeps the call there) */
+  function audMatch(l, k) {
+    l = String(l || '');
+    if (k === 'spk') return /speaker/i.test(l) && !/bluetooth/i.test(l);
+    if (k === 'bt') return /bluetooth/i.test(l);
+    if (k === 'wired') return /wired|usb/i.test(l);
+    return /earpiece/i.test(l);
+  }
+  /* the microphone the call should use now: the picked / held headset, else the earpiece or the loudspeaker */
+  function audKind(c) {
+    var r = c && c.rts, w = r ? (r.pick || r.want || '') : '';
+    /* a headset that has just gone is not used any more (the app's next report says where the call went) */
+    if ((w === 'bt' || w === 'wired') && rtHas(r, w)) return w;
+    return c && c.spk ? 'spk' : 'ear';
+  }
+  function audIs(t, k) { return audMatch(t && t.label, k); }
   function audFind() {
     return navigator.mediaDevices.enumerateDevices().then(function (list) {
       var ins = list.filter(function (d) { return d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'; });
-      var ear = ins.filter(function (d) { return /earpiece/i.test(d.label); })[0], spk = ins.filter(function (d) { return /speaker/i.test(d.label); })[0];
-      if (ear) AUD.ear = ear.deviceId; if (spk) AUD.spk = spk.deviceId;
-      try { localStorage.setItem('tem_aud', JSON.stringify(AUD)); } catch (e) {}
+      ['ear', 'spk', 'bt', 'wired'].forEach(function (k) {
+        var d = ins.filter(function (x) { return audMatch(x.label, k); })[0];
+        /* the earpiece / loudspeaker ids are kept for the next call; a headset's only while it is there */
+        if (d) AUD[k] = d.deviceId; else if (k === 'bt' || k === 'wired') AUD[k] = '';
+      });
+      try { localStorage.setItem('tem_aud', JSON.stringify({ ear: AUD.ear, spk: AUD.spk })); } catch (e) {}
       return AUD;
     }).catch(function () { return AUD; });
   }
   /* the microphone of a new call: the earpiece device for a voice call (kept from the last call when known) */
   function audCons(c) {
     var a = audBase();
-    var id = c.spk ? AUD.spk : AUD.ear;
+    var id = AUD[audKind(c)];
     if (audOn() && !c.video && id) a.deviceId = { ideal: id };
     return a;
   }
@@ -1650,10 +1775,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
      call connects, and stop the first */
   function audFix(c, st) {
     if (!audOn() || c.video) return Promise.resolve(st);
-    var t0 = st.getAudioTracks()[0], spk = !!c.spk;
-    if (!t0 || audIs(t0, spk)) { if (t0 && !(AUD.ear && AUD.spk)) audFind(); return Promise.resolve(st); }
+    var t0 = st.getAudioTracks()[0], k = audKind(c);
+    if (!t0 || audIs(t0, k)) { if (t0 && !(AUD.ear && AUD.spk)) audFind(); return Promise.resolve(st); }
     return audFind().then(function () {
-      var id = spk ? AUD.spk : AUD.ear;
+      var id = AUD[audKind(c)];
       if (!id || CV !== c) return st;
       var a = audBase(); a.deviceId = { exact: id };
       return navigator.mediaDevices.getUserMedia({ audio: a }).then(function (s2) {
@@ -1664,13 +1789,16 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       }, function () { return st; });
     });
   }
-  /* 🔊 during the call: switch the microphone device (the web view moves the sound with it) */
-  function audSwitch(c, spk) {
+  /* 🔊 / a route during the call: switch the microphone device (the web view moves the sound with it). 2.2.7: the device
+     follows audKind (the picked route, the held headset, else c.spk); the old true / false argument is not needed */
+  function audSwitch(c) {
     if (!audOn() || !c.local) return;
-    var my = c.audN = (c.audN || 0) + 1;
-    (AUD.ear && AUD.spk ? Promise.resolve(AUD) : audFind()).then(function () {
-      var id = spk ? AUD.spk : AUD.ear, old = c.local && c.local.getAudioTracks()[0];
-      if (!id || CV !== c || c.audN !== my || (old && audIs(old, spk))) return;
+    var my = c.audN = (c.audN || 0) + 1, k = audKind(c);
+    var old0 = c.local.getAudioTracks()[0];
+    if (old0 && audIs(old0, k)) return;
+    ((k === 'ear' || k === 'spk') && AUD.ear && AUD.spk ? Promise.resolve(AUD) : audFind()).then(function () {
+      var id = AUD[k], old = c.local && c.local.getAudioTracks()[0];
+      if (!id || CV !== c || c.audN !== my || (old && audIs(old, k))) return;
       var a = audBase(); a.deviceId = { exact: id };
       return navigator.mediaDevices.getUserMedia({ audio: a }).then(function (s2) {
         var t1 = s2.getAudioTracks()[0];
@@ -1689,10 +1817,11 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   /* the sound of the call: earpiece or loudspeaker (the app; on Android also the microphone device) */
   function cvRoute(spk) {
     var c = CV; if (!c) return;
-    c.spk = !!spk; c.spkAt = Date.now(); natSend({ t: 'speaker', on: c.spk });
-    audSwitch(c, c.spk);
+    /* 2.2.7: "tap": the person's own tap (the phone app then moves the call out of a car / headset too) */
+    c.spk = !!spk; c.spkAt = Date.now(); natSend({ t: 'speaker', on: c.spk, tap: true });
+    audSwitch(c);
     /* 2.1.9: told again a moment later (the iPhone app carries a tap out, then checks it again) */
-    if (NAT.on && NAT.platform === 'ios') { var my = c.spkAt; setTimeout(function () { if (CV === c && c.spkAt === my) natSend({ t: 'speaker', on: !!c.spk, again: true }); }, 1500); }
+    if (NAT.on && NAT.platform === 'ios') { var my = c.spkAt; setTimeout(function () { if (CV === c && c.spkAt === my) natSend({ t: 'speaker', on: !!c.spk, again: true, tap: true }); }, 1500); }
   }
   function cvMedia() {
     if (CV.mediaP) return CV.mediaP;
@@ -1760,7 +1889,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       } else {
         var au = c.group ? cvPeerAudio(id) : $('cvAudio');
         if (au.srcObject !== st) { au.srcObject = st; au.play().catch(function () {}); if (c.group) cvSpeakWatch(); }
-        if (NAT.on && c.natOn) setTimeout(function () { if (CV === c) natSend({ t: 'call', st: 'live', video: !!c.video && !c.camOff, spk: !!c.spk }); }, 250);
+        if (NAT.on && c.natOn) setTimeout(function () { if (CV === c) natSend({ t: 'call', st: 'live', video: !!c.video && !c.camOff, spk: !!c.spk, talk: !!c.talk }); }, 250);
       }
     };
     /* 2.1.1: the two phones could not reach each other. Without the call relay (TURN) that is what happens between most
@@ -1805,6 +1934,101 @@ var APP_URL = String(window.TRIP_APP_URL || '');
         var t = $('cvt_' + q.id); if (t) t.classList.toggle('speaking', q.lvl > 0.05 && !q.muted);
       });
     }, 160);
+  }
+  /* ===== 2.2.7 Ride Talk: a hands-free group intercom =====
+     Riders talk at any time (no button): a voice gate sends the microphone only while you speak (wind and engine noise
+     between words are not sent), and while anyone speaks the phone app lowers other apps' music (navigation-voice style);
+     about 1.6 s after the talk stops it comes back. The levels are read every 50 ms from a small worker clock (a page's
+     own timers are slowed down a lot while the screen is off); if that clock or the sound reading stops, the gate stays
+     open (better too much sound than none). The app page is nudged to check the call meanwhile (new riders join). */
+  var TALK_OPT = { duck: true, gate: true };
+  try { var to0 = JSON.parse(localStorage.getItem('tem_talk') || '{}') || {}; if (to0.duck === false) TALK_OPT.duck = false; if (to0.gate === false) TALK_OPT.gate = false; } catch (e) {}
+  function talkOptSave() { try { localStorage.setItem('tem_talk', JSON.stringify(TALK_OPT)); } catch (e) {} }
+  function talkOpts() {
+    return '<div class="cv-topts">' + (NAT.on && NAT.talk ? '<button type="button" id="cvDuck" class="cv-chip' + (TALK_OPT.duck ? ' on' : '') + '">🎵 ' + ct('duck') + '</button>' : '') +
+      '<button type="button" id="cvGate" class="cv-chip' + (TALK_OPT.gate ? ' on' : '') + '">🎙️ ' + ct('gate') + '</button></div>';
+  }
+  /* the phone app is told before the microphone opens (iPhone: mixed with other apps' music; Android: the call's sound) */
+  function talkEarly(c) {
+    if (!c.talk || c.natOn) return;
+    c.spk = true;
+    if (!NAT.on) return;
+    c.natOn = true; c.natAt = Date.now();
+    natSend({ t: 'talk', on: true });
+    natSend({ t: 'call', st: 'live', video: false, spk: true, talk: true });
+  }
+  var TALK_W = null, TALK_URL = '';
+  function talkClock(on) {
+    if (!on) { if (TALK_W) { try { TALK_W.terminate(); } catch (e) {} TALK_W = null; } return; }
+    if (TALK_W) return;
+    var tick = function () { if (CV && CV.tk) talkTick(CV); };
+    try {
+      TALK_URL = TALK_URL || URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},50)'], { type: 'text/javascript' }));
+      TALK_W = new Worker(TALK_URL); TALK_W.onmessage = tick;
+    } catch (e) { var iv = setInterval(tick, 50); TALK_W = { terminate: function () { clearInterval(iv); } }; }
+  }
+  function talkStart(c) {
+    if (c.tk) return;
+    c.tk = { open: true, me: false, duck: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0 };
+    talkClock(true);
+  }
+  function talkStop(c) {
+    var tk = c && c.tk; if (!tk) return;
+    c.tk = null;
+    if (!CV || !CV.tk) talkClock(false);
+    try { if (tk.ctx) tk.ctx.close(); } catch (e) {}
+    try { if (tk.clone) tk.clone.stop(); } catch (e) {}
+    if (tk.duck) natSend({ t: 'duck', on: false });
+  }
+  /* the level meter on a copy of the microphone (the copy stays on while the gate closes the one that is sent) */
+  function talkAttach(c, t) {
+    var tk = c.tk;
+    try { if (tk.ctx) tk.ctx.close(); } catch (e) {}
+    try { if (tk.clone) tk.clone.stop(); } catch (e) {}
+    tk.ctx = null; tk.an = null; tk.src = t; tk.floor = 0; tk.zero = 0;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ac = new AC(), cl = t.clone(); cl.enabled = true;
+      var an = ac.createAnalyser(); an.fftSize = 1024;
+      ac.createMediaStreamSource(new MediaStream([cl])).connect(an);
+      if (ac.state === 'suspended' && ac.resume) ac.resume().catch(function () {});
+      tk.ctx = ac; tk.an = an; tk.clone = cl; tk.buf = new Float32Array(an.fftSize);
+    } catch (e) { tk.ctx = null; tk.an = null; }
+  }
+  function talkTick(c) {
+    var tk = c.tk; if (!tk || CV !== c) return;
+    var now = Date.now(), gap = tk.last ? now - tk.last : 0; tk.last = now; tk.n++;
+    var t = c.local && c.local.getAudioTracks()[0];
+    if (t && tk.src !== t) talkAttach(c, t);
+    /* my voice: the level against the noise floor (it follows the wind / engine slowly) */
+    var ok = !!(tk.an && tk.ctx && tk.ctx.state === 'running'), rms = 0;
+    if (ok) {
+      try { tk.an.getFloatTimeDomainData(tk.buf); } catch (e) { ok = false; }
+      if (ok) { var sum = 0; for (var i = 0; i < tk.buf.length; i++) sum += tk.buf[i] * tk.buf[i]; rms = Math.sqrt(sum / tk.buf.length); }
+      /* exactly nothing for 1.5 s: the meter is not getting the microphone (the gate stays open) */
+      tk.zero = rms === 0 ? tk.zero + gap : 0;
+      if (tk.zero > 1500) ok = false;
+    } else if (tk.ctx && tk.ctx.state === 'suspended' && tk.n % 20 === 0) { try { tk.ctx.resume().catch(function () {}); } catch (e) {} }
+    if (ok && rms > 0) tk.floor = !tk.floor ? rms : rms < tk.floor ? tk.floor * 0.85 + rms * 0.15 : tk.floor * 0.997 + rms * 0.003;
+    var voice = ok && rms > Math.max(0.01, tk.floor * 3.2);
+    if (voice) tk.voiceAt = now;
+    tk.open = !TALK_OPT.gate || !ok || gap > 400 || (tk.voiceAt > 0 && now - tk.voiceAt < 900);
+    if (t) { var en = !c.muted && tk.open; if (t.enabled !== en) t.enabled = en; }
+    /* the others' voices (each 200 ms) */
+    if (tk.n % 4 === 0) cvPeerList().forEach(function (q) {
+      var lv = 0;
+      try { q.pc.getReceivers().forEach(function (r) { if (r.track && r.track.kind === 'audio' && r.getSynchronizationSources) r.getSynchronizationSources().forEach(function (x) { lv = Math.max(lv, Number(x.audioLevel) || 0); }); }); } catch (e) {}
+      q.lvl = Math.max(lv, (q.lvl || 0) * 0.6);
+    });
+    var other = cvPeerList().some(function (q) { return !q.muted && (q.lvl || 0) > 0.03; });
+    var me = !c.muted && ok && tk.voiceAt > 0 && now - tk.voiceAt < 400;
+    if (me || other) tk.anyAt = now;
+    if (me !== tk.me) { tk.me = me; var mb = $('cvMute'); if (mb) mb.classList.toggle('talking', me); }
+    /* the music: lower while anyone talks, back 1.6 s after */
+    var duck = TALK_OPT.duck && tk.anyAt > 0 && now - tk.anyAt < 1600;
+    if (duck !== tk.duck) { tk.duck = duck; natSend({ t: 'duck', on: duck }); }
+    /* the app page checks the call now and then (its own timers are slowed while the screen is off) */
+    if (tk.n % 40 === 0) cvSend({ type: 'tem-call-tick' });
   }
   function cvPeerAudio(id) {
     var a = $('cva_' + id);
@@ -1896,7 +2120,12 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function cvGo(d) {
     var c = CV; if (!c) return;
     c.cid = String(d.cid || '');
-    if (c.group) { cvStatus(ct('connecting')); cvMedia().then(function () { if (CV === c && !c.t0) cvLive(); }).catch(function () {}); return; }
+    if (c.group) {
+      /* 2.2.7: the group's call may be Ride Talk (or not), whatever was tapped: the server says */
+      if (typeof d.talk === 'boolean' && d.talk !== !!c.talk) { c.talk = d.talk; if (c.talk) c.video = false; cvDraw(); }
+      talkEarly(c);
+      cvStatus(ct('connecting')); cvMedia().then(function () { if (CV === c && !c.t0) cvLive(); }).catch(function () {}); return;
+    }
     if (c.role === 'out') { cvStatus(ct('ringing')); cvOffer('p', '', d.ice); natEarly(c); }
     else { cvStatus(ct('connecting')); cvAnswerTo('p', '', d.ice, d.offer); }
   }
@@ -1961,9 +2190,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (c.st === 'live') { if (!c.group) cvStatus(c.timer ? '' : ct('connecting')); return; }
     c.st = 'live'; c.toneDone = true; cvToneStop();
     setTimeout(cvIdleArm, 0);
-    if (!c.natOn) { c.spk = !!c.video; c.natOn = !c.group; }
+    if (!c.natOn) { c.spk = !!c.video || !!c.talk; c.natOn = !c.group; }
     /* connected: apply the chosen sound route once more (the person's choice is kept) */
-    if (NAT.on) natSend({ t: 'call', st: 'live', video: !!c.video && !c.camOff, spk: !!c.spk });
+    if (NAT.on) natSend({ t: 'call', st: 'live', video: !!c.video && !c.camOff, spk: !!c.spk, talk: !!c.talk });
+    if (c.talk) talkStart(c);
     cvDraw();
     cvSend({ type: 'tem-call-state', st: 'live' });
     /* one-to-one: the time starts when the direct line opens on both phones (see cvNewPeer) */
@@ -2011,6 +2241,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (CV !== c) { clearInterval(c.micT); return; }
       try { var au = $('cvAudio'); if (!c.group && au && au.srcObject && au.paused) au.play().catch(function () {}); } catch (e) {}
       if (c.muted || c.micBusy || !c.local) return;
+      /* 2.2.7 Ride Talk: the voice gate sends silence between words (that is not a dead microphone) */
+      if (c.tk && !c.tk.open) { bad = 0; lastE = -1; return; }
       var t = c.local.getAudioTracks()[0];
       var dead = !t || t.readyState === 'ended' || t.muted;
       var go = function (energyDead) {
@@ -2092,7 +2324,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function cvPreHide() { if (CV) return; var v = $('callView'); v.classList.add('hidden'); v.classList.remove('pre', 'opening'); }
   function cvStop(text, quick) {
     var c = CV; if (!c) return;
-    CV = null; cvAskHide();
+    CV = null; cvAskHide(); rtClose(); talkStop(c);
     var lg = $('cvLog'); if (lg) lg.remove();
     natSend({ t: 'call', st: 'end' });
     clearInterval(c.timer); if (c.tone) toneOff(); clearInterval(c.vib); clearInterval(c.spkT); clearInterval(c.netT); clearInterval(c.micT); clearTimeout(c.idleT);
@@ -2157,6 +2389,13 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (!fresh) c.muted = !!d.muted;
     var spkFresh = c.spkTap && Date.now() - c.spkTap < 5000 && !!d.spk !== !!c.spk;
     if (!spkFresh) { c.spk = !!d.spk; if (c.spkTap && !!d.spk === !!c.spk) c.spkTap = 0; }
+    /* 2.2.7: the routes of the iPhone app's own call (the route menu when Bluetooth / a headset / the car is there) */
+    if (Array.isArray(d.routes)) {
+      var r0 = c.rts, r1 = rtClean({ list: d.routes, cur: d.route, pick: d.pick });
+      if (r0 && r0.pick && r1.pick !== r0.pick && c.spkTap && Date.now() - c.spkTap < 2500) r1.pick = r0.pick;
+      c.rts = r1;
+      if (!rtMenuOn(r1)) rtClose();
+    }
     c.st = st; c.cid = String(d.cid || c.cid || '');
     /* 2.2.4: video in the iPhone app's own call: its pictures are under this screen (see-through), the question when the
        other person turned the camera on, a note when they said not now */
@@ -2180,19 +2419,31 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* 2.2.4: Video (a voice call) or Camera + Flip (video), when the iPhone app has video */
     var vb = !NAT.nvid || c.st !== 'live' ? '' : c.vid ? cvBtn('cvCam', c.camOff ? CI.camOff : CI.cam, ct('cam'), c.camOff ? 'on' : '') + (c.camOff ? '' : cvBtn('cvFlip', CI.flip, ct('flip'))) : cvBtn('cvVid', CI.cam, ct('video'));
     $('cvBtns').innerHTML = cvBtn('cvMute', c.muted ? CI.micOff : CI.mic, ct(c.muted ? 'unmute' : 'mute'), c.muted ? 'on' : '') + vb +
-      cvBtn('cvSpk', CI.spk, ct('speaker'), c.spk ? 'on' : '') + cvBtn('cvEnd', CI.end, ct('end'), 'red');
+      rtBtn(c.rts, !!c.spk) + cvBtn('cvEnd', CI.end, ct('end'), 'red');
     var vt = $('cvVid'), ca = $('cvCam'), fl = $('cvFlip');
     if (vt) vt.onclick = function () { if (NC !== c) return; cvAskHide(); natSend({ t: 'ncall', op: 'vid' }); };
     if (ca) ca.onclick = function () { if (NC !== c) return; c.camTap = Date.now(); c.camOff = !c.camOff; c.spkTap = Date.now(); c.spk = !c.camOff; natSend({ t: 'ncall', op: 'cam', on: !c.camOff }); ncallBtns(); };
     if (fl) fl.onclick = function () { if (NC !== c) return; natSend({ t: 'ncall', op: 'flip' }); };
     $('cvMute').onclick = function () { if (NC !== c) return; c.tapAt = Date.now(); c.muted = !c.muted; natSend({ t: 'ncall', op: 'mute', on: c.muted }); ncallBtns(); };
-    $('cvSpk').onclick = function () { if (NC !== c) return; c.spkTap = Date.now(); c.spk = !c.spk; natSend({ t: 'ncall', op: 'spk', on: c.spk }); ncallBtns(); };
+    $('cvSpk').onclick = function () {
+      if (NC !== c) return;
+      /* 2.2.7: with Bluetooth / a headset / the car there: the route menu */
+      if (rtMenuOn(c.rts)) {
+        rtOpen(c.rts, function (o) {
+          if (NC !== c) return;
+          c.spkTap = Date.now(); c.spk = o.kind === 'spk'; c.rts.pick = o.id;
+          natSend({ t: 'ncall', op: 'route', id: o.id }); ncallBtns();
+        });
+        return;
+      }
+      c.spkTap = Date.now(); c.spk = !c.spk; natSend({ t: 'ncall', op: 'spk', on: c.spk }); ncallBtns();
+    };
     $('cvEnd').onclick = function () { if (NC !== c) return; natSend({ t: 'ncall', op: 'end' }); ncallEnd(); };
   }
   function ncallEnd() {
     var c = NC; if (!c) return;
     NC = null; clearInterval(c.timer);
-    document.documentElement.classList.remove('natvid'); cvAskHide();
+    document.documentElement.classList.remove('natvid'); cvAskHide(); rtClose();
     var lg = $('cvLog'); if (lg) lg.remove();
     WAKE.want = !!c.wake0; wakeApply();
     if (CV) return;
