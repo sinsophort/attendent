@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.17.0';
+const APP_VERSION = '4.18.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -358,6 +358,11 @@ class ApiError extends Error { constructor(res) { super(msg(res.message) || res.
 // server answers "already saved" instead of saving twice. "_flush": the server answers first
 // and the app sends the Telegram / push part right after (runJobs) — "Saved ✓" comes sooner.
 const API_TIMEOUT_MS = 90000;
+// v4.18: Google now and then drops a request without running it (Apps Script: "Failed, 0 s"), and
+// the app then waited the full 90 s. A save with no answer after WRITE_STALL_MS (+1 s per 200 KB
+// sent, for photos on a slow line) is sent once more with the same tap id: the server replays the
+// first answer, waits for a first try that is still running, or saves it now — never twice.
+const WRITE_STALL_MS = 20000;
 let CUR_WORK = null;   // the "Working on it…" panel on screen (gets a short note on a retry)
 const waitMs = ms => new Promise(r => setTimeout(r, ms));
 function newRid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
@@ -374,7 +379,7 @@ async function apiFetch(body, o) {
   } catch (e) {
     if (e instanceof ApiError) throw e;
     const late = !!(e && e.name === 'AbortError');
-    throw new ApiError({ code: 'NETWORK', late: late, message: late ? { km: 'ប្រព័ន្ធឆ្លើយតបយឺតពេក (លើស 90 វិនាទី) សូមព្យាយាមម្តងទៀត', en: 'The system took too long to answer (over 90 s), please try again' } : { km: 'មិនអាចភ្ជាប់ប្រព័ន្ធបាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot connect, please check your internet' } });
+    throw new ApiError({ code: 'NETWORK', late: late, message: late ? { km: 'ប្រព័ន្ធឆ្លើយតបយឺតពេក សូមព្យាយាមម្តងទៀត', en: 'The system took too long to answer, please try again' } : { km: 'មិនអាចភ្ជាប់ប្រព័ន្ធបាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot connect, please check your internet' } });
   } finally { if (tm) clearTimeout(tm); }
 }
 async function api(action, data, opts) {
@@ -384,18 +389,23 @@ async function api(action, data, opts) {
   const write = d.actionPassword !== undefined;
   const sendData = write ? Object.assign({}, d, { _rid: newRid(), _flush: 1 }) : d;
   const body = JSON.stringify({ action, token: S.token, data: sendData, meta: { ua: navigator.userAgent.slice(0, 160), v: APP_VERSION } });
+  // (only with a v4.15+ server: an older one does not know the tap id and could save twice)
+  const again = write && !!(S.data && S.data.features && S.data.features.jobs);
+  const stall = again ? Math.min(60000, WRITE_STALL_MS + Math.round(body.length / 200)) : 0;
   let res;
   if (!o.bg) netBusy(1);
   try {
-    try { res = await apiFetch(body, o); }
+    try { res = await apiFetch(body, stall ? Object.assign({}, o, { timeout: stall }) : o); }
     catch (e) {
-      // (only with a v4.15 server: an older one does not know the tap id and could save twice;
-      //  not after 90 s with no answer — the app checks the list instead, so it never waits longer)
-      if (!write || !(S.data && S.data.features && S.data.features.jobs) || (e.code !== 'NETWORK' && e.code !== 'BAD_RESPONSE') || (e.res && e.res.late)) throw e;
+      if (!again || (e.code !== 'NETWORK' && e.code !== 'BAD_RESPONSE')) throw e;
       // one more try with the same tap id: if the first one got through, the server only says so
-      if (CUR_WORK && CUR_WORK.note) CUR_WORK.note(L('📶 ការតភ្ជាប់ដាច់ — កំពុងព្យាយាមម្តងទៀត (មិនរក្សាទុកស្ទួនទេ)…', '📶 The connection dropped — trying again (it is never saved twice)…'));
-      await waitMs(1500);
-      res = await apiFetch(body, o);
+      // (a second try with no answer either: the form checks the list, so it never waits for ever)
+      const late = !!(e.res && e.res.late);
+      if (CUR_WORK && CUR_WORK.note) CUR_WORK.note(late
+        ? L('⏳ Google មិនទាន់ឆ្លើយ — កំពុងផ្ញើម្តងទៀត (មិនរក្សាទុកស្ទួនទេ)…', '⏳ Google has not answered — sending it again (it is never saved twice)…')
+        : L('📶 ការតភ្ជាប់ដាច់ — កំពុងព្យាយាមម្តងទៀត (មិនរក្សាទុកស្ទួនទេ)…', '📶 The connection dropped — trying again (it is never saved twice)…'));
+      if (!late) await waitMs(1500);
+      res = await apiFetch(body, Object.assign({}, o, { timeout: stall + 25000 }));
     }
   } finally { if (!o.bg) netBusy(-1); }
   if (res.ok && write) noteMine(d, res);
@@ -611,7 +621,7 @@ function workOverlay(m, o) {
   if (nPh) steps.push(['📷', L('បញ្ជូនរូបថត ' + nPh + ' សន្លឹក', 'Uploading ' + nPh + ' photo' + (nPh > 1 ? 's' : ''))]);
   steps.push(['💾', L('រក្សាទុកក្នុងប្រព័ន្ធ', 'Saving to the system')], ['🔔', L('ជូនដំណឹង & Telegram', 'Notifying & Telegram')]);
   const at = [0, 650]; if (nPh) at.push(650 + nPh * 1100); at.push(at[at.length - 1] + 1400);
-  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0, lastCur = -1, sp = null;
+  let el = null, shown = false, done = false, t0 = Date.now(), tick = 0, lastCur = -1, sp = null, noteText = '';
   const build = () => {
     if (el) return el;
     el = document.createElement('div');
@@ -643,7 +653,8 @@ function workOverlay(m, o) {
     // v4.14: the ring and the % number count up smoothly (frame by frame) toward this point
     if (!sp) { const arc = $('.wo-arc', el), num = $('.wo-pct b', el); sp = smoothPct(v => { if (!arc || !arc.isConnected) return sp.stop(); setRing(arc, v); if (num) num.textContent = String(Math.floor(v)); }); }
     sp.to(Math.min(96, (cur + part) / steps.length * 100));
-    if (ms > 9000) { const h = $('.wo-hint', el); if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = L('⏳ ចំណាយពេលយូរជាងធម្មតាបន្តិច (អ៊ីនធឺណិតយឺត?) — កុំចុចម្តងទៀត', '⏳ Taking longer than usual (slow internet?) — no need to press again'); } }
+    // (v4.18: the user prefers the % — it stays; a save with no answer is sent again by itself after ~20 s)
+    if (ms > 9000) { const h = $('.wo-hint', el); if (h && !h.dataset.slow) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = noteText || L('⏳ ចំណាយពេលយូរជាងធម្មតា — កុំចុចម្តងទៀត ប្រព័ន្ធនឹងព្យាយាមម្តងទៀតដោយខ្លួនឯង', '⏳ Taking longer than usual — no need to press again, it retries by itself'); } }
   };
   const show = () => { if (shown || done) return; shown = true; build(); paint(); tick = setInterval(paint, 120); };
   const later = setTimeout(show, 160);   // quick checks that fail at once never flash the panel
@@ -659,7 +670,7 @@ function workOverlay(m, o) {
     fail() { stop(); done = true; if (el) el.remove(); unGrow(); },
     finish() { if (!done) { stop(); done = true; if (el) el.remove(); unGrow(); } },
     // v4.15: a short line for the person (e.g. "the connection dropped — trying again")
-    note(text) { if (done) return; show(); const h = el && $('.wo-hint', el); if (h) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = text; } }
+    note(text) { if (done) return; noteText = text; show(); const h = el && $('.wo-hint', el); if (h) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = text; } }
   };
 }
 // success: ✓ panel for a moment, then the form (and its parents) close by themselves
