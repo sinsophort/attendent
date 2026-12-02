@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.14.0';
+const APP_VERSION = '4.15.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -329,7 +329,7 @@ const S = {
   lastSync: 0,
   online: navigator.onLine,
   notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {}, readIds: {} },
-  ui: { bankFilter: 'all', bankQuery: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null, cnPeriod: 'today', apPeriod: 'today' },
+  ui: { bankFilter: 'all', bankQuery: '', bankType: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null, cnPeriod: 'today', apPeriod: 'today' },
   clockOff: 0, lastPoll: 0,
   mine: []   // my own recent writes: their notifications are not toasted back to me
 };
@@ -353,27 +353,69 @@ function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col
 // API
 // ---------------------------------------------------------------------------
 class ApiError extends Error { constructor(res) { super(msg(res.message) || res.code || 'Error'); this.code = res.code; this.res = res; } }
+// v4.15: every request gives up after 90 s (it never hangs for ever). A save gets one id per
+// tap ("_rid"): when the connection drops, the app asks once more with the same id and the
+// server answers "already saved" instead of saving twice. "_flush": the server answers first
+// and the app sends the Telegram / push part right after (runJobs) — "Saved ✓" comes sooner.
+const API_TIMEOUT_MS = 90000;
+let CUR_WORK = null;   // the "Working on it…" panel on screen (gets a short note on a retry)
+const waitMs = ms => new Promise(r => setTimeout(r, ms));
+function newRid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+async function apiFetch(body, o) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const tm = ctl ? setTimeout(() => ctl.abort(), o.timeout || API_TIMEOUT_MS) : 0;
+  try {
+    const init = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow', credentials: 'omit', cache: 'no-store' };
+    if (ctl) init.signal = ctl.signal;
+    if (o.keepalive && body.length < 60000) init.keepalive = true;
+    const r = await fetch(S.api, init);
+    const txt = await r.text();
+    try { return JSON.parse(txt); } catch (e) { throw new ApiError({ code: 'BAD_RESPONSE', message: { km: 'ប្រព័ន្ធមិនឆ្លើយតបត្រឹមត្រូវ សូមព្យាយាមម្តងទៀតបន្តិចទៀត', en: 'The system did not answer correctly, please try again shortly' } }); }
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    const late = !!(e && e.name === 'AbortError');
+    throw new ApiError({ code: 'NETWORK', late: late, message: late ? { km: 'ប្រព័ន្ធឆ្លើយតបយឺតពេក (លើស 90 វិនាទី) សូមព្យាយាមម្តងទៀត', en: 'The system took too long to answer (over 90 s), please try again' } : { km: 'មិនអាចភ្ជាប់ប្រព័ន្ធបាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot connect, please check your internet' } });
+  } finally { if (tm) clearTimeout(tm); }
+}
 async function api(action, data, opts) {
   const o = opts || {};
   if (!S.api) throw new ApiError({ code: 'NO_API', message: { km: 'មិនទាន់កំណត់ការតភ្ជាប់', en: 'Connection is not set up' } });
-  const body = JSON.stringify({ action, token: S.token, data: data || {}, meta: { ua: navigator.userAgent.slice(0, 160), v: APP_VERSION } });
+  const d = data || {};
+  const write = d.actionPassword !== undefined;
+  const sendData = write ? Object.assign({}, d, { _rid: newRid(), _flush: 1 }) : d;
+  const body = JSON.stringify({ action, token: S.token, data: sendData, meta: { ua: navigator.userAgent.slice(0, 160), v: APP_VERSION } });
   let res;
   if (!o.bg) netBusy(1);
   try {
-    const r = await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, redirect: 'follow', credentials: 'omit', cache: 'no-store' });
-    const txt = await r.text();
-    try { res = JSON.parse(txt); } catch (e) { throw new ApiError({ code: 'BAD_RESPONSE', message: { km: 'ប្រព័ន្ធមិនឆ្លើយតបត្រឹមត្រូវ សូមព្យាយាមម្តងទៀតបន្តិចទៀត', en: 'The system did not answer correctly, please try again shortly' } }); }
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    throw new ApiError({ code: 'NETWORK', message: { km: 'មិនអាចភ្ជាប់ប្រព័ន្ធបាន សូមពិនិត្យអ៊ីនធឺណិត', en: 'Cannot connect, please check your internet' } });
+    try { res = await apiFetch(body, o); }
+    catch (e) {
+      // (only with a v4.15 server: an older one does not know the tap id and could save twice;
+      //  not after 90 s with no answer — the app checks the list instead, so it never waits longer)
+      if (!write || !(S.data && S.data.features && S.data.features.jobs) || (e.code !== 'NETWORK' && e.code !== 'BAD_RESPONSE') || (e.res && e.res.late)) throw e;
+      // one more try with the same tap id: if the first one got through, the server only says so
+      if (CUR_WORK && CUR_WORK.note) CUR_WORK.note(L('📶 ការតភ្ជាប់ដាច់ — កំពុងព្យាយាមម្តងទៀត (មិនរក្សាទុកស្ទួនទេ)…', '📶 The connection dropped — trying again (it is never saved twice)…'));
+      await waitMs(1500);
+      res = await apiFetch(body, o);
+    }
   } finally { if (!o.bg) netBusy(-1); }
-  if (res.ok && data && data.actionPassword !== undefined) noteMine(data, res);
+  if (res.ok && write) noteMine(d, res);
+  if (res.ok && res.jobs) runJobsSoon();
   if (!res.ok) {
     if ((res.code === 'AUTH') && !o.silentAuth) { onSessionLost(msg(res.message)); }
     if (res.code === 'MUST_CHANGE_PASSWORD') { S.profile = Object.assign({}, S.profile, { mustChange: true }); render(); }
     throw new ApiError(res);
   }
   return res;
+}
+// v4.15: the Telegram card / push of a save go out right after its answer (in the background)
+const RJ = { busy: false, again: false };
+function runJobsSoon() {
+  if (RJ.busy) { RJ.again = true; return; }
+  RJ.busy = true;
+  api('runJobs', {}, { bg: true, keepalive: true, silentAuth: true }).catch(() => {}).then(() => {
+    RJ.busy = false;
+    if (RJ.again) { RJ.again = false; runJobsSoon(); }
+  });
 }
 // remember my own writes for 2 minutes (records / phones they touched)
 function noteMine(d, r) {
@@ -615,7 +657,9 @@ function workOverlay(m, o) {
         <div class="wo-close" aria-hidden="true"><i></i></div></div>`);
     },
     fail() { stop(); done = true; if (el) el.remove(); unGrow(); },
-    finish() { if (!done) { stop(); done = true; if (el) el.remove(); unGrow(); } }
+    finish() { if (!done) { stop(); done = true; if (el) el.remove(); unGrow(); } },
+    // v4.15: a short line for the person (e.g. "the connection dropped — trying again")
+    note(text) { if (done) return; show(); const h = el && $('.wo-hint', el); if (h) { h.dataset.slow = '1'; h.classList.add('slow'); h.textContent = text; } }
   };
 }
 // success: ✓ panel for a moment, then the form (and its parents) close by themselves
@@ -651,9 +695,10 @@ function submitFoot(m, label, kind, onSubmit, opts) {
     clearFormErr(m);
     busy(btn, true); m.busy = true;
     const w = m.work = workOverlay(m, { title: (opts && opts.title) || label, photos: photoCount(m) });
+    CUR_WORK = w;
     try { await onSubmit(btn); w.finish(); }
     catch (e) { w.fail(); m.work = null; if (m.el.isConnected) showFormErr(m, e.message); else toast(e.message, 'bad'); }
-    finally { if (!m.doneLock) m.busy = false; if (btn.isConnected) busy(btn, false); }
+    finally { if (CUR_WORK === w) CUR_WORK = null; if (!m.doneLock) m.busy = false; if (btn.isConnected) busy(btn, false); }
   };
   btn.addEventListener('click', run);
   const pwd = $('#f_actionPwd', m.body);
@@ -2131,18 +2176,44 @@ function filterBanks(list, f) {
   if (f.indexOf('op:') === 0) return list.filter(b => bankMatchesOp(b, f.slice(3)));
   return list;
 }
+// v4.15: the bank types in use (ACB, MTB, VPB, SEABANK…) with how many banks each — for the Banks page picker
+function bankTypeList(list) {
+  const n = {};
+  (list || []).filter(b => !b.isRejected).forEach(b => { const tp = String(b.bankType || '').trim().toUpperCase(); if (tp) n[tp] = (n[tp] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => a.localeCompare(b)).map(tp => ({ tp, n: n[tp] }));
+}
+function banksOfType(list, tp) { return tp ? list.filter(b => String(b.bankType || '').trim().toUpperCase() === tp) : list; }
 function viewBanks(el) {
-  const all = S.data.banks;
+  const every = S.data.banks;
+  const types = bankTypeList(every);
+  if (S.ui.bankType && !types.some(x => x.tp === S.ui.bankType)) S.ui.bankType = '';
+  const all = banksOfType(every, S.ui.bankType);
   let filters = bankFilters(all);
   if (!filters.some(f => f.id === S.ui.bankFilter)) { S.ui.bankFilter = 'all'; filters = bankFilters(all); }
-  mount(el, html`<div class="page-head"><div><h1>🏦 ${t('banks')}</h1><p>${all.filter(b => !b.isRejected).length} ${L('ធនាគារ', 'banks')}</p></div>
+  const nAll = every.filter(b => !b.isRejected).length;
+  mount(el, html`<div class="page-head"><div><h1>🏦 ${t('banks')}</h1><p>${nAll} ${L('ធនាគារ', 'banks')}</p></div>
     <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${canOldBank() ? html`<button class="btn ghost" data-act="addOldBank">📜 Add old bank</button>` : ''}${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('export')}</button>` : ''}</div></div>
-    <div class="toolbar"><div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" placeholder="${t('search')}" value="${S.ui.bankQuery}"></div></div>
+    <div class="toolbar bank-find">
+      <label class="bt-sel ${S.ui.bankType ? 'on' : ''}" for="bankTypeSel">${S.ui.bankType ? bankIcon(S.ui.bankType, 'bk-chip') : html`<span class="bt-sel-ic" aria-hidden="true">🏦</span>`}
+        <select class="input" id="bankTypeSel" aria-label="${L('ប្រភេទធនាគារ', 'Bank type')}"><option value="">${L('ប្រភេទធនាគារទាំងអស់', 'All bank types')} (${nAll})</option>${types.map(x => html`<option value="${x.tp}" ${x.tp === S.ui.bankType ? raw('selected') : ''}>${x.tp} (${x.n})</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>
+      <div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" enterkeyhint="search" placeholder="${t('search')}" value="${S.ui.bankQuery}"></div>
+      <button class="btn bank-go" id="bankGo" type="button">🔍 ${L('ស្វែងរក', 'Search')}</button>
+    </div>
+    <div id="bankFound" class="bank-found hidden" aria-live="polite"></div>
     ${bankChips(filters)}
     <div id="bankList"></div>`);
+  const found = (n) => {
+    const box = $('#bankFound', el);
+    if (!box) return;
+    if (!S.ui.bankType && !S.ui.bankQuery) { box.className = 'bank-found hidden'; return; }
+    box.className = 'bank-found';
+    mount(box, html`<span class="bf-t">🔎 <b>${n}</b> ${L('ធនាគារ', n === 1 ? 'bank' : 'banks')}${S.ui.bankType ? html` • <b>${S.ui.bankType}</b>` : ''}${S.ui.bankQuery ? html` • “${S.ui.bankQuery}”` : ''}</span><button type="button" class="chip" id="bankClr">✕ ${L('សម្អាត', 'Clear')}</button>`);
+    $('#bankClr', box).addEventListener('click', () => { S.ui.bankType = ''; S.ui.bankQuery = ''; render(); });
+  };
   const draw = () => {
     const q = S.ui.bankQuery;
     const list = filterBanks(all, S.ui.bankFilter).filter(b => matchQ(q, [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent || '', b.imei || '', b.phoneId || '', b.staffInUse || '', b.phoneModel || ''])).slice().reverse();
+    found(list.length);
     const box = $('#bankList', el);
     if (!list.length) return mount(box, emptyBox('🔍'));
     const shown = list.slice(0, 300);
@@ -2160,11 +2231,21 @@ function viewBanks(el) {
   };
   let tmr;
   $('#bankQ', el).addEventListener('input', (e) => { clearTimeout(tmr); tmr = setTimeout(() => { S.ui.bankQuery = e.target.value.trim(); draw(); }, 150); });
+  // v4.15: pick a bank type → its banks at once; 🔍 Search (or Enter) applies both and shows the result
+  $('#bankTypeSel', el).addEventListener('change', (e) => { S.ui.bankType = e.target.value; render(); });
+  const go = () => {
+    S.ui.bankType = $('#bankTypeSel', el).value; S.ui.bankQuery = $('#bankQ', el).value.trim();
+    try { $('#bankQ', el).blur(); } catch (e) {}
+    render();
+    setTimeout(() => { const f = $('#bankFound'); if (f) { f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop'); try { f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} } }, 30);
+  };
+  $('#bankGo', el).addEventListener('click', go);
+  $('#bankQ', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
   draw();
 }
 ACTIONS.bankFilter = (b) => { S.ui.bankFilter = b.dataset.f; render(); };
 ACTIONS.exportBanksOnly = () => {
-  const rows = filterBanks(S.data.banks, S.ui.bankFilter).map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.status,
+  const rows = filterBanks(banksOfType(S.data.banks, S.ui.bankType), S.ui.bankFilter).map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.status,
     b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark]
     .map(numOrBlank));
   downloadSheet(`GO7_Banks_${todayYmd()}`, 'Banks', ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
@@ -4503,7 +4584,16 @@ ACTIONS.addBank = () => {
         };
         const sp = phoneById(spareId);
         confirmPwd('🔐 ' + L('បញ្ជាក់ការបញ្ចូលធនាគារ', 'Confirm the new bank'), async (pwd, cm) => {
-          const r = await api('addBank', Object.assign({}, data, { actionPassword: pwd }));
+          let r;
+          try { r = await api('addBank', Object.assign({}, data, { actionPassword: pwd })); }
+          catch (e) {
+            if (['NETWORK', 'BAD_RESPONSE', 'IN_PROGRESS'].indexOf(e.code) < 0) throw e;
+            // v4.15: the connection dropped — look whether it got saved before saying anything
+            if (cm.work && cm.work.note) cm.work.note(L('🔎 កំពុងពិនិត្យថាបានរក្សាទុកឬនៅ…', '🔎 Checking whether it was saved…'));
+            const hit = await savedBankByNumber(data.bankNumber);
+            if (!hit) throw new Error(L('មិនទាន់បានរក្សាទុកទេ (អ៊ីនធឺណិតដាច់)។ សូមចុច "➕ បញ្ចូលធនាគារថ្មី" ម្តងទៀត — ប្រព័ន្ធមិនបញ្ចូលស្ទួនទេ', 'Not saved yet (the connection dropped). Press "➕ Add new bank" again — it is never added twice'));
+            r = { ok: true, recordId: hit.recordId, missing: hit.missing || [], message: { km: `បានរក្សាទុករួចហើយ ជា ${hit.recordId} ✓`, en: `Saved as ${hit.recordId} ✓` } };
+          }
           if (r && r.missing && r.missing.length) cm.after = () => missingAlert(r.recordId, r.missing);
           return r;
         }, {
@@ -4519,6 +4609,16 @@ ACTIONS.addBank = () => {
   } });
 };
 
+// v4.15: after a dropped connection — is this bank number in the list now (waiting for approval)?
+async function savedBankByNumber(num) {
+  try { await loadData(true); } catch (e) {}
+  return ((S.data && S.data.banks) || []).find(b => b.bankNumber === String(num) && !b.isRejected && b.status === 'Pending') || null;
+}
+// v4.15: Start Use needs a staff name when none was typed at Add bank
+function needStaff(b) {
+  return !!(S.data && S.data.features && S.data.features.startStaff) && b.staffInUse !== null && b.staffInUse !== undefined && (b.staffInUse === '' || b.staffInUse === '-');
+}
+
 function bankModal(rec, title, body, label, kind, submit, size) {
   const b = bankByRec(rec); if (!b) return;
   const store = {};
@@ -4531,8 +4631,14 @@ function bankModal(rec, title, body, label, kind, submit, size) {
 }
 
 ACTIONS.startUse = (el) => bankModal(el.dataset.rec, '▶️ ' + t('startUse'), (b) => html`<div class="banner info">${L('ស្នើ Start Use — ចាប់ផ្តើមរាប់ថ្ងៃ បន្ទាប់ពី Approve (ក្នុង App ឬ Telegram)', 'Request Start Use — days are counted once it is approved (app or Telegram)')}</div>
-  <div class="kv" style="margin-bottom:14px">${kvBox(t('agent'), b.agent)}${kvBox(t('staffInUse'), b.staffInUse)}${kvBox(t('billType'), b.billType)}${kvBox(t('phone'), b.phoneModel, v => v + ' • ' + b.phoneId)}</div>`,
-  '▶️ ' + L('ស្នើ Start Use', 'Request Start Use'), 'ok', (b, m) => api('requestStart', { recordId: b.recordId, actionPassword: pwdOf(m) }));
+  <div class="kv" style="margin-bottom:14px">${kvBox(t('agent'), b.agent)}${needStaff(b) ? '' : kvBox(t('staffInUse'), b.staffInUse)}${kvBox(t('billType'), b.billType)}${kvBox(t('phone'), b.phoneModel, v => v + ' • ' + b.phoneId)}</div>
+  ${needStaff(b) ? html`<div class="banner warn su-staff-note">👤 ${L('ធនាគារនេះមិនទាន់មានឈ្មោះបុគ្គលិកទេ — សូមបំពេញមុនស្នើ Start Use', 'This bank has no staff name yet — please fill it in to request Start Use')}</div>
+    ${inp('suStaff', '👤 ' + t('staffInUse'), { req: true, upper: true, list: 'staffNamesDl', ph: 'OP...' })}${staffDatalist()}` : ''}`,
+  '▶️ ' + L('ស្នើ Start Use', 'Request Start Use'), 'ok', (b, m) => {
+    const d = { recordId: b.recordId, actionPassword: pwdOf(m) };
+    if (needStaff(b)) { requireFields(m.body, [['suStaff', t('staffInUse')]]); d.staffInUse = val('suStaff', m.body); }
+    return api('requestStart', d);
+  });
 
 ACTIONS.stopUse = (el) => {
   bankModal(el.dataset.rec, '🛑 ' + t('stopUse'), (b) => html`<div class="grid2">${moneyIn('suShort', '💸 ' + t('shortFloat'), { value: b.shortFloat || 0, hint: L('0 បើគ្មានបំណុល', '0 if there is no debt') })}${inp('suRet', '📆 ' + t('dateReturn'), { type: 'date', max: todayYmd() })}</div>

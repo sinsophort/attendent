@@ -1419,3 +1419,27 @@ html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; t
 .ms-btn .ic { font-size: 22px; line-height: 1; }
 .ms-btn:active { transform: scale(.97); }
 .ms-btn.out { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, var(--border)); background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
+
+/* ===== v4.15 ===== */
+/* Banks: pick a bank type (ACB, MTB, VPB, SEABANK…) + 🔍 Search */
+.bank-find { display: grid; grid-template-columns: minmax(170px, 230px) 1fr auto; gap: 10px; align-items: center; }
+.bank-find .search { min-width: 0; }
+.bt-sel { position: relative; display: flex; align-items: center; min-width: 0; }
+.bt-sel .bk-ic, .bt-sel .bt-sel-ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 1; }
+.bt-sel .bt-sel-ic { font-size: 17px; line-height: 1; }
+.bt-sel select.input { width: 100%; padding-left: 46px; padding-right: 30px; font-weight: 700; appearance: none; -webkit-appearance: none; cursor: pointer; text-overflow: ellipsis; }
+.bt-sel.on select.input { padding-left: 52px; border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.bt-sel-car { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); font-size: 13px; }
+.bank-go { white-space: nowrap; min-height: 44px; }
+.bank-found { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: -2px 0 10px; padding: 9px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 25%, var(--border)); font-size: 13.5px; }
+.bank-found .bf-t b { font-variant-numeric: tabular-nums; }
+.bank-found.pop { animation: bfPop .45s ease; }
+@keyframes bfPop { 0% { transform: scale(.97); opacity: .4; } 60% { transform: scale(1.01); opacity: 1; } 100% { transform: none; } }
+@media (max-width: 560px) {
+  .bank-find { grid-template-columns: 1fr auto; }
+  .bank-find .bt-sel { grid-column: 1 / -1; }
+  .bt-sel select.input { min-height: 48px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .bank-found.pop { animation: none; } }
+/* Start Use: the staff name box when the bank has none */
+.su-staff-note { margin-bottom: 10px; }
