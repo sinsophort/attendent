@@ -1517,7 +1517,6 @@ button.sh-chip:hover { border-color: var(--violet); }
 .tbl-banks .bk-no-h, .tbl-banks .bk-no-c { width: 46px; padding-right: 8px; font-variant-numeric: tabular-nums; }
 @media (max-width: 1200px) { .tbl-banks th, .tbl-banks td { padding-left: 7px; padding-right: 7px; } .tbl-banks .bk-no-h, .tbl-banks .bk-no-c { width: 30px; padding-left: 10px; padding-right: 2px; } }
 .bk-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
-.bk-pager.top { margin: 0 0 10px; }
 .bk-pager .bp-size { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .bk-pager .bp-size select.input { width: auto; min-height: 36px; padding: 4px 10px; font-weight: 700; font-family: var(--num); }
 .bk-pager .bp-info b, .bk-pager .bp-pg b { color: var(--text); font-family: var(--num); font-variant-numeric: tabular-nums; }
