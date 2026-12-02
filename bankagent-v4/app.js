@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.19.2';
+const APP_VERSION = '4.20.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -2829,7 +2829,8 @@ function viewRoster(el) {
   mount(el, html`<div class="page-head"><div><h1>📅 ${t('roster')}</h1><p>${L('គណនាផ្ទាល់ពីទិន្នន័យ • ចុចលើធនាគារ ដើម្បីមើលព័ត៌មាន', 'Calculated live • tap a bank to see its details')}</p></div>
     <div class="actions rs-pick"><select class="input rs-year" id="rsYear" aria-label="${L('ឆ្នាំ', 'Year')}">${years.map(y => html`<option value="${y}" ${y === year ? raw('selected') : ''}>${y}</option>`)}</select>
     <select class="input rs-month" id="rsMonth" aria-label="${L('ខែ', 'Month')}">${inYear.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${rosterMonthLabel(m)}</option>`)}</select>
-    ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}</div></div>
+    ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}
+    ${rosterRefreshOn() ? html`<button class="btn ghost" data-act="rosterRefresh" title="${L('សរសេរ tab Roster ទាំងអស់ក្នុង Sheet ឡើងវិញ', 'Write every Roster tab in the Sheet again')}">🔄 ${L('Update Roster sheet', 'Update Roster sheet')}</button>` : ''}</div></div>
     <div class="rs-tools"><div class="search grow"><span class="ic">🔍</span><input class="input" id="rsQ" type="search" placeholder="${L('ស្វែងរក ធនាគារ លេខ ឈ្មោះ Agent…', 'Search bank, number, name, agent…')}" value="${S.ui.rosterQ || ''}"></div>
       <div class="seg"><button type="button" class="${rosterView() === 'cards' ? 'on' : ''}" data-act="rosterView" data-v="cards">🗂️ ${L('កាត', 'Cards')}</button><button type="button" class="${rosterView() === 'table' ? 'on' : ''}" data-act="rosterView" data-v="table">🗓️ ${L('តារាង', 'Table')}</button></div></div>
     <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--roster-b)"></i>B = Big Bill</span><span><i style="background:var(--roster-s)"></i>S = Small Bill</span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')}</span></div>
@@ -2856,6 +2857,15 @@ function viewRoster(el) {
 }
 function rosterView() { return S.ui.rosterView || (window.innerWidth <= 960 ? 'cards' : 'table'); }
 ACTIONS.rosterView = (b) => { S.ui.rosterView = b.dataset.v; S.ui.rosterScroll = undefined; render(); };
+// v4.20: the server writes only the Roster tabs that changed; Admin / Manager can ask it to write every tab again
+// (shown only when the server is v4.20+, which sends features.rosterRefresh)
+function rosterRefreshOn() { return isAdminMgr() && !!(S.data && S.data.features && S.data.features.rosterRefresh); }
+ACTIONS.rosterRefresh = async (b) => {
+  busy(b, true);
+  try { const r = await api('rosterRefresh', {}); toast(msg(r && r.message) || L('Roster sheet នឹងត្រូវបានសរសេរឡើងវិញក្នុង 5 នាទី', 'Roster sheet will be updated within 5 minutes'), 'ok'); }
+  catch (e) { toast(e.message, 'bad'); }
+  finally { busy(b, false); }
+};
 function rosterCount(days) { const c = { B: 0, S: 0, X: 0 }; days.forEach(v => { if (v === 'B') c.B++; else if (v === 'S') c.S++; else if (v === 'X' || v === 'XS') c.X++; }); return c; }
 function drawRoster(box, r, updating) {
     S.ui.rosterData = r;
