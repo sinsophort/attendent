@@ -4803,7 +4803,7 @@ ACTIONS.reuse = (el) => {
     <div id="rsSpare" class="hidden">${sel('rsSpareId', '📦 ' + t('sparePhone'), [['', '--']].concat(spare.map(p => [p.phoneId, phoneOptLabel(p)])), '')}</div>
     <div id="rsNew" class="hidden">${phoneDatalists()}<div class="grid3">${naInp('rsModel', t('model'), 'modelsDl')}${naInp('rsColor', t('color'), 'colorsDl')}${inp('rsImei', t('imei'), { req: !canSkipImei(), mono: true, hint: canSkipImei() ? L('ស្រេចចិត្ត — អាចបន្ថែមពេលក្រោយ', 'Optional — can be added later') : '' })}</div>
       <div id="rsImeiBar" class="hidden"></div><div class="photo-in" style="margin-bottom:14px">${photoSlot('phonePhoto', 'photoPhone', !canSkipPhotos())}${photoSlot('imeiPhoto', 'photoImei', !canSkipPhotos())}</div></div>
-    <div class="grid2">${agentVisible() ? sel('rsAgent', '🕵️ ' + L('Agent ថ្មី (ស្នើ)', 'New agent (suggested)'), [['Pending (Reuse)', L('-- ជ្រើសពេល Approve --', '-- choose at approval --')]].concat(agents.map(a => [a, a])), 'Pending (Reuse)') : ''}
+    <div class="grid2 ${mode0 === 'SHARED_PHONE' ? 'hidden' : ''}" id="rsAgOff">${agentVisible() ? sel('rsAgent', '🕵️ ' + L('Agent ថ្មី (ស្នើ)', 'New agent (suggested)'), [['Pending (Reuse)', L('-- ជ្រើសពេល Approve --', '-- choose at approval --')]].concat(agents.map(a => [a, a])), 'Pending (Reuse)') : ''}
       ${sel('rsOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
     <div class="grid2">${inp('rsStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}${sel('rsBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}`,
   '🔄 ' + L('ស្នើ Reuse', 'Request reuse'), '', (b, m, store) => {
@@ -4815,7 +4815,7 @@ ACTIONS.reuse = (el) => {
     if (mode === 'NEW_PURCHASE') needRealInfo(m.body, [['rsModel', t('model')], ['rsColor', t('color')]]);
     return api('reuse', {
       recordId: b.recordId, phoneSourceMode: mode, sparePhoneId: val('rsSpareId', m.body), sharedPhoneId: mode === 'SHARED_PHONE' ? val('rsSharedId', m.body) : '', phoneModel: val('rsModel', m.body), phoneColor: val('rsColor', m.body), phoneImei: val('rsImei', m.body),
-      phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', targetNewAgent: agentVisible() ? val('rsAgent', m.body) : '', offsetPhoneId: val('rsOffset', m.body),
+      phonePhoto: store.phonePhoto || '', imeiPhoto: store.imeiPhoto || '', targetNewAgent: agentVisible() && mode !== 'SHARED_PHONE' ? val('rsAgent', m.body) : '', offsetPhoneId: mode === 'SHARED_PHONE' ? 'NONE' : val('rsOffset', m.body),
       staffInUse: val('rsStaff', m.body), billType: val('rsBill', m.body), actionPassword: pwdOf(m)
     }).then(r => { if (r && r.missing && r.missing.length) m.after = () => missingAlert(r.recordId, r.missing); return r; });
   }, 'wide');
@@ -4823,7 +4823,7 @@ ACTIONS.reuse = (el) => {
   imeiWatch(m.body, 'rsImei', 'rsModel', 'rsColor', 'rsImeiBar');
   bindNa(m.body);
   m.body.dataset.mode = mode0;
-  bindChoices(m.body, 'rsMode', v => { m.body.dataset.mode = v; $('#rsShared', m.body).classList.toggle('hidden', v !== 'SHARED_PHONE'); $('#rsSpare', m.body).classList.toggle('hidden', v !== 'SPARE_FROM_AGENT'); $('#rsNew', m.body).classList.toggle('hidden', v !== 'NEW_PURCHASE'); });
+  bindChoices(m.body, 'rsMode', v => { m.body.dataset.mode = v; $('#rsShared', m.body).classList.toggle('hidden', v !== 'SHARED_PHONE'); $('#rsAgOff', m.body).classList.toggle('hidden', v === 'SHARED_PHONE'); $('#rsSpare', m.body).classList.toggle('hidden', v !== 'SPARE_FROM_AGENT'); $('#rsNew', m.body).classList.toggle('hidden', v !== 'NEW_PURCHASE'); });
 };
 
 // ---- Counter receive / return (bank) and return from stock ----
