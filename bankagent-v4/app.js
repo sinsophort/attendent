@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.16.0';
+const APP_VERSION = '4.17.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -2558,13 +2558,16 @@ function apCard(a) {
       <div class="muted">🙋 ${t('requestedBy')} ${a.requestedBy} • ${a.requestedAt}</div>
       ${!pend ? html`<div class="muted">⚖️ ${t('decidedBy')} ${a.decidedBy || '-'} • ${a.decidedAt || ''}${a.note ? ' • ' + a.note : ''}</div>` : ''}
     </div>
+    ${a.group && a.group.length ? html`<div class="ap-grp"><div class="xs muted">🏦 ${L('ឈ្មោះដូចគ្នា ទូរស័ព្ទតែមួយ — ', 'Same name, one phone — ')}${a.group.length + 1} ${L('ធនាគារ', 'banks')}${pend ? L(' • សម្រេចតែម្តង', ' • one decision for all') : ''}</div>
+      <div class="sh-list">${[{ recordId: a.recordId, type: bk.type, number: bk.number }].concat(a.group).map(g => html`<button type="button" class="chip sh-chip" data-go="#/bank/${encodeURIComponent(g.recordId)}">${bankIcon(g.type || '?', 'bk-chip')}<span><b>${g.type}</b> <span class="mono">${g.number}</span></span><span class="xs muted">${g.recordId}</span></button>`)}</div></div>` : ''}
     ${a.missingPhotos && a.missingPhotos.length ? html`<div class="miss-line">⚠️ ${L('ខ្វះព័ត៌មាន៖ ', 'Missing info: ')}${missingNames(a.missingPhotos)} — ${L('អាចបន្ថែមពេលក្រោយ', 'can be added later')}</div>` : ''}
     ${photos.length ? photoGrid(photos) : ''}
     ${pend ? html`${multi ? html`<div><div class="lbl" style="margin-bottom:6px">${t('chooseAgent')}</div><div class="agent-pick">${a.choices.map((c, i) => html`<button class="chip ${pick === i ? 'on' : ''}" data-act="apPick" data-ap="${a.id}" data-i="${i}">${c}</button>`)}</div></div>` : ''}
-      <div class="actions"><button class="btn ok" data-act="apDecide" data-ap="${a.id}" data-ok="1" ${multi && pick < 0 ? raw('disabled') : ''}>✓ ${t('approve')}${multi ? (pick >= 0 ? ' • ' + a.choices[pick] : '') : (a.choices[0] && a.type !== 'PAYBACK' ? ' • ' + a.choices[0] : '')}</button>
-      <button class="btn bad-ghost" data-act="apDecide" data-ap="${a.id}" data-ok="0">✕ ${t('reject')}</button></div>` : ''}
+      <div class="actions"><button class="btn ok" data-act="apDecide" data-ap="${a.id}" data-ok="1" ${multi && pick < 0 ? raw('disabled') : ''}>✓ ${apOkWord(a)}${multi ? (pick >= 0 ? ' • ' + a.choices[pick] : '') : (a.choices[0] && a.type !== 'PAYBACK' ? ' • ' + a.choices[0] : '')}</button>
+      <button class="btn bad-ghost" data-act="apDecide" data-ap="${a.id}" data-ok="0">✕ ${t('reject')}${a.group && a.group.length ? ' ' + L('ទាំងអស់', 'all') : ''}</button></div>` : ''}
   </div>`;
 }
+function apOkWord(a) { return a && a.group && a.group.length ? L(`Approve ${a.group.length + 1} ធនាគារ`, `Approve ${a.group.length + 1} banks`) : t('approve'); }   // v4.17
 ACTIONS.apScope = (b) => { S.ui.apScope = b.dataset.s; render(); };
 ACTIONS.apPeriod = (b) => { S.ui.apPeriod = b.dataset.p; render(); };
 ACTIONS.apPick = (b) => {
@@ -2572,7 +2575,7 @@ ACTIONS.apPick = (b) => {
   $$('[data-act="apPick"]', card).forEach(x => x.classList.toggle('on', x === b));
   card.dataset.pick = b.dataset.i;
   (S.ui.apPick = S.ui.apPick || {})[b.dataset.ap] = parseInt(b.dataset.i, 10);
-  const ok = $('[data-act="apDecide"][data-ok="1"]', card); ok.disabled = false; ok.textContent = '✓ ' + t('approve') + ' • ' + b.textContent;
+  const ok = $('[data-act="apDecide"][data-ok="1"]', card); ok.disabled = false; ok.textContent = '✓ ' + apOkWord((S.ui.apCache || []).find(x => x.id === b.dataset.ap)) + ' • ' + b.textContent;
 };
 ACTIONS.apDecide = (b) => {
   const card = b.closest('.ap');
@@ -2584,6 +2587,7 @@ ACTIONS.apDecide = (b) => {
   openModal({ title: approve ? '✓ ' + t('approve') : '✕ ' + t('reject'), render(m) {
     mount(m.body, html`<div class="bank-pill"><div class="grow"><div class="b">${L((AP_TYPE[a.type] || [a.type])[0], (AP_TYPE[a.type] || [a.type, a.type])[1])}</div><div class="small muted">${bk.type || ''} • <span class="mono">${bk.number || ''}</span> • ${a.recordId}</div></div></div>
       ${approve && a.choices[idx] && a.type !== 'PAYBACK' ? html`<div class="banner info">🕵️ ${a.choices[idx]}</div>` : ''}
+      ${a.group && a.group.length ? html`<div class="banner ${approve ? 'ok' : 'warn'}">🏦 ${approve ? L(`Approve ទាំង ${a.group.length + 1} ធនាគារ (ទូរស័ព្ទតែមួយ)៖ `, `All ${a.group.length + 1} banks are approved (one phone): `) : L(`Reject ទាំង ${a.group.length + 1} ធនាគារ៖ `, `All ${a.group.length + 1} banks are rejected: `)}<b>${[bk.type + ' ' + bk.number].concat(a.group.map(g => g.type + ' ' + g.number)).join(' • ')}</b></div>` : ''}
       ${approve && a.type === 'PAYBACK' ? html`<div class="banner info">💵 ${vnd(a.amount)}</div>` : ''}
       ${!approve ? html`<div class="banner warn">${a.type === 'REUSE' ? L('Reject Reuse នឹងត្រឡប់ទិន្នន័យទៅដូចមុន (rollback)', 'Rejecting a reuse rolls the data back') : L('សំណើនេះនឹងត្រូវបដិសេធ', 'This request will be rejected')}</div>` : ''}
       ${actionPwdField()}`);
@@ -4383,6 +4387,25 @@ function sharedPhones() { return (S.data.features && S.data.features.sharedPhone
 function sharedOptLabel(p) { return `📱 Shared phone [${p.phoneId}] ${p.model} (${p.color})${p.owner ? ' • ' + p.owner : ''} • ${(p.shareBanks || []).length}/${p.shareMax} banks`; }
 function banksOnPhone(phoneId, exceptRec) { return phoneId ? (S.data.banks || []).filter(x => x.phoneId === phoneId && x.recordId !== exceptRec && !x.isRejected && ACTIVE_ST.indexOf(x.status) >= 0) : []; }
 function shareChips(list) { return html`<div class="sh-list">${list.map(b => html`<span class="chip chip-static sh-chip">${bankIcon(b.bankType, 'bk-chip')}<span><b>${b.bankType}</b> <span class="mono">${b.bankNumber}</span></span><span class="xs muted">${stLabel(b.status)}</span></span>`)}</div>`; }
+// v4.17: Add bank — several banks of one name on one phone (allowed when some agent may share a phone)
+function groupOn() { const sp = (S.data.settings || {}).sharedPhone || {}; return !!(S.data.features && S.data.features.groupAdd && sp.on); }
+function groupMax() { return ((S.data.settings || {}).sharedPhone || {}).max || 10; }
+function groupWho() {
+  const sp = (S.data.settings || {}).sharedPhone || {};
+  if (sp.all) return L('Agent ណាក៏បាន', 'any agent');
+  return agentVisible() && (sp.agents || []).length ? sp.agents.join(', ') : L('Agent ដែលអាចមានទូរស័ព្ទរួម', 'an agent allowed to share a phone');
+}
+// active banks of this name on a phone that can take more banks → [{p, banks}]
+function namePhones(name) {
+  const nm = String(name || '').trim().toUpperCase();
+  if (nm.length < 3) return [];
+  const out = [];
+  sharedPhones().forEach(p => {
+    const hit = banksOnPhone(p.phoneId).filter(b => String(b.bankName || '').trim().toUpperCase() === nm);
+    if (hit.length) out.push({ p: p, banks: hit });
+  });
+  return out.slice(0, 3);
+}
 function shareMeter(n, max) { const pct = Math.max(4, Math.min(100, Math.round(n / Math.max(1, max) * 100))); return html`<div class="sh-meter" role="img" aria-label="${n} of ${max}"><i style="width:${pct}%"></i></div>`; }
 function phoneOptLabel(p) { return `📱 [${p.phoneId}] ${p.model} (${p.color}) | IMEI ${p.imei === null ? '🔒' : p.imei} | ${p.stockStatus === 'Returned to Agent' ? '📤 Agent' : '🔵 Staff'}${p.owner ? ' • ' + p.owner : ''}`; }
 function offsetOptions() {
@@ -4579,9 +4602,16 @@ ACTIONS.addBank = () => {
         <datalist id="bankTypesDl">${usedBankTypes().map(x => html`<option value="${x}"></option>`)}${VN_BANKS.filter(b => usedBankTypes().indexOf(b.k.toUpperCase()) < 0).map(b => html`<option value="${b.k.toUpperCase()}">${b.n}</option>`)}</datalist>
         ${bankTypePicks()}
         <div class="grid2">${inp('abName', t('bankName'), { req: true, upper: true })}${inp('abNum', t('bankNumber'), { req: true, mono: true, mode: 'numeric', ph: '0-9' })}</div>
+        <div id="abNameHint" class="hidden"></div>
         <div id="abDup" class="hidden"></div>
+        ${groupOn() ? html`<div id="abMore" class="mb-box">
+          <div class="mb-h"><span>➕ <b>${L('ធនាគារផ្សេងទៀតនៃឈ្មោះនេះ', 'More banks with this name')}</b> <span class="xs muted">${L('(ទូរស័ព្ទតែមួយ)', '(same phone)')}</span></span><span id="abMoreN" class="badge sh-n hidden"></span></div>
+          <div class="xs muted mb-hint">${L('✓ ចុចប្រភេទ Bank ហើយវាយលេខគណនីនីមួយៗ — ទាំងអស់នៅលើទូរស័ព្ទតែមួយ Approve តែម្តង', 'Tick the bank types and type each account number — they all go on one phone, with one approval')}</div>
+          <div class="mb-picks">${usedBankTypes().slice(0, 12).map(tp => html`<button type="button" class="chip mb-pick" data-mbt="${tp}" aria-pressed="false">${bankIcon(tp, 'bk-chip')}<span>${tp}</span></button>`)}<button type="button" class="chip mb-pick mb-other" data-mbt="">➕ ${L('ប្រភេទផ្សេង', 'Other type')}</button></div>
+          <div id="abMoreRows" class="mb-rows"></div></div>` : ''}
         <div class="grid2">${inp('abStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...' })}${sel('abBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill (Default)'], ['Small Bill', '🪙 Small Bill']], 'Big Bill')}</div>${staffDatalist()}</div>
       <div id="abS2" class="hidden">
+        <div id="abGrp" class="hidden"></div>
         ${sel('abSpare', '📱 ' + L('ជ្រើសទូរស័ព្ទ', 'Choose phone'), [['NEW', '➕ ' + t('newPhone')]].concat(shared.map(p => [p.phoneId, sharedOptLabel(p)]), spare.map(p => [p.phoneId, phoneOptLabel(p)])), 'NEW', { hint: shared.length ? L('📱 ទូរស័ព្ទរួម = ដាក់ធនាគារនេះលើទូរស័ព្ទដែលកំពុងប្រើរួចហើយ', '📱 Shared phone = put this bank on a phone already in use (one phone, several banks)') : '' })}
         <div id="abShare" class="hidden"></div>
         <div id="abOffBox">${sel('abOffset', '🔄 ' + t('offset'), offsetOptions(), 'NONE')}</div>
@@ -4628,12 +4658,115 @@ ACTIONS.addBank = () => {
     // v4.16: a shared phone — who has it, the banks already on it, Small Bill by default
     const billSel = $('#abBill', m.body);
     billSel.addEventListener('change', () => { st.billTouched = true; });
+    // v4.17: more banks with this name — one row each (type + account number)
+    st.more = []; let mbSeq = 0;
+    const mainNum = () => val('abNum', m.body), mainType = () => val('abType', m.body).trim().toUpperCase();
+    const rowWarn = (x) => {
+      if (!x.num) return '';
+      if (x.num === mainNum() || st.more.some(y => y !== x && y.num === x.num)) return L('⚠️ លេខនេះវាយពីរដង', '⚠️ This number is typed twice');
+      const hit = x.num.length >= 4 && (S.data.banks || []).find(b => b.bankNumber === x.num && !b.isRejected);
+      return hit ? L(`⚠️ មានរួចហើយ (${hit.recordId} • ${hit.status}) — ប្រើ 🔄 Reuse`, `⚠️ Already exists (${hit.recordId} • ${hit.status}) — use 🔄 Reuse`) : '';
+    };
+    const drawMoreN = () => {
+      const nb = $('#abMoreN', m.body); if (!nb) return;
+      const n = st.more.length;
+      nb.className = n ? 'badge sh-n' : 'badge sh-n hidden';
+      nb.textContent = `${1 + n} ${L('ធនាគារ', 'banks')} • 📱 1`;
+      $$('.mb-pick[data-mbt]', m.body).forEach(c => {
+        const tp = c.dataset.mbt; if (!tp) return;
+        const on = st.more.some(x => x.type === tp);
+        c.classList.toggle('on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false');
+        c.classList.toggle('hidden', tp === mainType() && !on);
+      });
+      $$('.mb-row', m.body).forEach(el => {
+        const x = st.more.find(y => String(y.id) === el.dataset.row); if (!x) return;
+        const w = $('.mb-warn', el), msg = rowWarn(x);
+        w.textContent = msg; w.classList.toggle('hidden', !msg); el.classList.toggle('bad', !!msg);
+      });
+    };
+    const drawMore = (focusId, what) => {
+      const box = $('#abMoreRows', m.body); if (!box) return;
+      mount(box, st.more.map((x, i) => html`<div class="mb-row" data-row="${x.id}">
+        <span class="mb-no">${i + 2}</span><span class="mb-ic">${bankIcon(x.type || '?', 'bk-mini')}</span>
+        <input class="input upper mb-type" value="${x.type}" placeholder="${L('ប្រភេទ', 'Type')}" list="bankTypesDl" autocomplete="off" aria-label="${t('bankType')} ${i + 2}">
+        <input class="input mono mb-num" value="${x.num}" placeholder="${L('លេខគណនី 0-9', 'Account number 0-9')}" inputmode="numeric" autocomplete="off" aria-label="${t('bankNumber')} ${i + 2}">
+        <button type="button" class="mb-x" aria-label="${L('ដកចេញ', 'Remove')}">✕</button>
+        <div class="mb-warn xs hidden"></div></div>`));
+      $$('.mb-row', box).forEach(el => {
+        const x = st.more.find(y => String(y.id) === el.dataset.row);
+        const ti = $('.mb-type', el), ni = $('.mb-num', el);
+        ti.addEventListener('input', () => { const p = ti.selectionStart; ti.value = ti.value.toUpperCase(); try { ti.setSelectionRange(p, p); } catch (e) {} x.type = ti.value.trim(); mount($('.mb-ic', el), bankIcon(x.type || '?', 'bk-mini')); drawMoreN(); });
+        ni.addEventListener('input', () => { ni.value = ni.value.replace(/[^0-9]/g, ''); x.num = ni.value; drawMoreN(); });
+        $('.mb-x', el).addEventListener('click', () => { st.more = st.more.filter(y => y !== x); moreChanged(); drawMore(); });
+      });
+      drawMoreN();
+      if (focusId) { const el = $(`.mb-row[data-row="${focusId}"] ${what === 'type' ? '.mb-type' : '.mb-num'}`, box); if (el) el.focus(); }
+    };
+    const moreChanged = () => {   // several banks on one phone → Small Bill by default (like a shared phone)
+      if (st.more.length && !st.billTouched && billSel.value !== 'Small Bill') { billSel.value = 'Small Bill'; st.billAutoG = true; }
+      else if (!st.more.length && st.billAutoG && !st.billTouched) { billSel.value = 'Big Bill'; st.billAutoG = false; }
+    };
+    $$('.mb-pick', m.body).forEach(c => c.addEventListener('click', () => {
+      const tp = c.dataset.mbt;
+      if (tp && st.more.some(x => x.type === tp)) { st.more = st.more.filter(x => x.type !== tp); moreChanged(); return drawMore(); }
+      if (1 + st.more.length >= groupMax()) return toast(L(`ទូរស័ព្ទមួយដាក់បានតែ ${groupMax()} ធនាគារ`, `One phone holds at most ${groupMax()} banks`), 'warn');
+      const x = { id: ++mbSeq, type: tp, num: '' };
+      st.more.push(x); moreChanged(); drawMore(x.id, tp ? 'num' : 'type');
+    }));
+    $('#abNum', m.body).addEventListener('input', drawMoreN);
+    $('#abType', m.body).addEventListener('input', drawMoreN);
+    // v4.17: this name already has banks on a phone that can take more → offer it
+    const drawNameHint = () => {
+      const bar = $('#abNameHint', m.body); if (!bar) return;
+      const hits = namePhones(val('abName', m.body));
+      if (!hits.length) { bar.className = 'hidden'; mount(bar, ''); return; }
+      const chosen = val('abSpare', m.body);
+      bar.className = 'banner info nm-hint';
+      mount(bar, html`${hits.map(h => {
+        const room = (h.p.shareMax || 10) - (h.p.shareBanks || []).length;
+        const on = chosen === h.p.phoneId;
+        return html`<div class="nm-row"><div class="grow small">📱 <b>${h.p.phoneId}</b>${agentVisible() && h.p.owner ? ' • ' + h.p.owner : ''} ${L('មាន', 'has')} <b>${val('abName', m.body).trim().toUpperCase()}</b> (${h.banks.map(b => b.bankType).join(', ')}) — ${on ? L('✓ បានជ្រើសទូរស័ព្ទនេះ', '✓ this phone is chosen') : room > 0 ? L('ដាក់លើទូរស័ព្ទនេះ?', 'put it there?') : L('ពេញហើយ', 'it is full')}</div>
+          ${on ? html`<button type="button" class="chip" data-nmph="NEW">${L('មិនយក', 'Undo')}</button>` : room > 0 ? html`<button type="button" class="chip on" data-nmph="${h.p.phoneId}">📱 ${L('ប្រើ ', 'Use ')}${h.p.phoneId}</button>` : ''}</div>`;
+      })}`);
+      $$('[data-nmph]', bar).forEach(b => b.addEventListener('click', () => {
+        const s = $('#abSpare', m.body); s.value = b.dataset.nmph; s.dispatchEvent(new Event('change'));
+        if (b.dataset.nmph !== 'NEW') toast(L(`📱 ${b.dataset.nmph} — នឹងប្រើនៅជំហានទី 2`, `📱 ${b.dataset.nmph} will be used (step 2)`), 'ok');
+        drawNameHint();
+      }));
+    };
+    let nmT = 0;
+    $('#abName', m.body).addEventListener('input', () => { clearTimeout(nmT); nmT = setTimeout(drawNameHint, 250); });
+    st.drawNameHint = drawNameHint;
+    // step 2: what goes on the phone
+    const drawGrp = () => {
+      const box = $('#abGrp', m.body); if (!box) return;
+      const n = st.more.length;
+      if (!n) { box.className = 'hidden'; mount(box, ''); return; }
+      const list = [{ type: mainType(), num: mainNum() }].concat(st.more);
+      box.className = 'share-box mb-sum';
+      mount(box, html`<div class="sh-h"><span>🏦 <b>${1 + n} ${L('ធនាគារ', 'banks')}</b> • ${val('abName', m.body).trim().toUpperCase()}</span><span class="badge sh-n">📱 ${L('ទូរស័ព្ទតែមួយ', 'one phone')}</span></div>
+        <div class="sh-list" style="margin-top:8px">${list.map(x => html`<span class="chip chip-static sh-chip">${bankIcon(x.type, 'bk-chip')}<span><b>${x.type}</b> <span class="mono">${x.num}</span></span></span>`)}</div>
+        <div class="xs muted" style="margin-top:8px">✅ ${L('Approve តែម្តងសម្រាប់ទាំងអស់', 'One approval for all of them')} • ${L('ទៅ ', 'to ')}${groupWho()} • 🛑 ${L('Stop ធនាគារមួយ ទូរស័ព្ទនៅប្រើ • ធនាគារចុងក្រោយ Stop ទើបទូរស័ព្ទទៅ Counter', 'Stopping one bank keeps the phone in use; the last one sends it to the counter')}</div>`);
+    };
+    // step 2: shared phones without room for all of them cannot be chosen
+    const fitPhones = () => {
+      const n = st.more.length, s = $('#abSpare', m.body);
+      let dropped = '';
+      $$('option', s).forEach(o => {
+        const p = shared.find(x => x.phoneId === o.value); if (!p) return;
+        const full = (p.shareBanks || []).length + 1 + n > (p.shareMax || 10);
+        o.disabled = full;
+        o.textContent = sharedOptLabel(p) + (full ? ' — ' + L('គ្មានកន្លែងគ្រប់', 'no room for ' + (1 + n)) : '');
+        if (full && s.value === p.phoneId) dropped = p.phoneId;
+      });
+      if (dropped) { s.value = 'NEW'; s.dispatchEvent(new Event('change')); toast(L(`${dropped} គ្មានកន្លែងសម្រាប់ ${1 + n} ធនាគារ — សូមជ្រើសទូរស័ព្ទផ្សេង`, `${dropped} has no room for ${1 + n} banks — choose another phone`), 'warn'); }
+    };
     const drawShare = (p) => {
       const box = $('#abShare', m.body);
       if (!p || p.stockStatus !== 'In Use') { box.className = 'hidden'; mount(box, ''); return; }
-      const n = (p.shareBanks || []).length + 1, bill = billSel.value;
+      const k = st.more ? st.more.length : 0, n = (p.shareBanks || []).length + 1 + k, bill = billSel.value;
       box.className = 'share-box';
-      mount(box, html`<div class="sh-h"><span>📱 <b>${L('ទូរស័ព្ទរួម', 'Shared phone')} ${p.phoneId}</b> • ${hv(p.owner)}</span><span class="badge sh-n">${L('ធនាគារទី ', 'Bank ')}${n} / ${p.shareMax}</span></div>
+      mount(box, html`<div class="sh-h"><span>📱 <b>${L('ទូរស័ព្ទរួម', 'Shared phone')} ${p.phoneId}</b> • ${hv(p.owner)}</span><span class="badge sh-n">${L('ធនាគារទី ', 'Bank ')}${k ? (n - k) + '–' : ''}${n} / ${p.shareMax}</span></div>
         ${shareMeter(n, p.shareMax)}
         <div class="xs muted" style="margin:8px 0 4px">${L('មាននៅលើទូរស័ព្ទនេះរួចហើយ៖', 'Already on this phone:')}</div>${shareChips(p.shareBanks || [])}
         <div class="sh-bill"><span class="small">💵 ${t('billType')}</span><button type="button" class="chip ${bill === 'Small Bill' ? 'on' : ''}" data-sbill="Small Bill">🪙 Small Bill</button><button type="button" class="chip ${bill !== 'Small Bill' ? 'on' : ''}" data-sbill="Big Bill">💎 Big Bill</button></div>
@@ -4651,6 +4784,7 @@ ACTIONS.addBank = () => {
       $('#abImei', m.body).readOnly = !!(p && knownImei(p.imei));   // v4.8: a stock phone without an IMEI can get one here
       $('#abImei', m.body).value = p ? knownImei(p.imei) : '';
       const noPh = p ? photoKeys(p.missing) : [];
+      if (st.drawNameHint) st.drawNameHint();
       $('#abPhNote', m.body).textContent = !p ? '' : noPh.length ? L('(ទូរស័ព្ទនេះគ្មាន ' + missingNames(noPh) + ' — សូមថត)', '(this phone has no ' + missingNames(noPh) + ' — please take it)') : shp ? L('(ស្រេចចិត្ត — ប្រើរូបរបស់ទូរស័ព្ទនេះ)', '(optional — this phone\'s photos are used)') : L('(ស្រេចចិត្ត — ប្រើរូបចាស់បើមិនថតថ្មី)', '(optional — the stock photos are reused)');
       updWarn();
     });
@@ -4663,6 +4797,15 @@ ACTIONS.addBank = () => {
       if (nx) nx.addEventListener('click', () => {
         if (!val('abType', m.body) || !val('abName', m.body) || !val('abNum', m.body)) return toast(L('សូមបំពេញ Bank Type, Name និង Number', 'Please fill in bank type, name and number'), 'warn');
         if (!/^[0-9]+$/.test(val('abNum', m.body))) return toast(L('Bank Number ត្រូវតែជាលេខ', 'Bank number must be digits'), 'warn');
+        if (st.more.length) {   // v4.17
+          const bad = st.more.find(x => !x.type || !/^[0-9]+$/.test(x.num));
+          if (bad) { drawMoreN(); const el = $(`.mb-row[data-row="${bad.id}"] ${bad.type ? '.mb-num' : '.mb-type'}`, m.body); if (el) el.focus(); return toast(L('សូមបំពេញប្រភេទ និងលេខគណនីរបស់ធនាគារនីមួយៗ (ឬចុច ✕)', 'Fill in the type and account number of each bank (or press ✕)'), 'warn'); }
+          const w = st.more.find(x => rowWarn(x));
+          if (w) { drawMoreN(); return toast(rowWarn(w).replace(/^⚠️ /, '') + ` (${w.type} ${w.num})`, 'warn'); }
+          if (1 + st.more.length > groupMax()) return toast(L(`ទូរស័ព្ទមួយដាក់បានតែ ${groupMax()} ធនាគារ`, `One phone holds at most ${groupMax()} banks`), 'warn');
+        }
+        fitPhones(); drawGrp();
+        { const s = $('#abSpare', m.body); const cur = phoneById(s.value); if (cur && cur.stockStatus === 'In Use') drawShare(cur); }
         st.step = 2; $('#abS1', m.body).classList.add('hidden'); $('#abS2', m.body).classList.remove('hidden'); $('#ab2', m.body).classList.add('on'); wire();
       });
       if (bk) bk.addEventListener('click', () => { st.step = 1; $('#abS2', m.body).classList.add('hidden'); $('#abS1', m.body).classList.remove('hidden'); $('#ab2', m.body).classList.remove('on'); wire(); });
@@ -4683,8 +4826,14 @@ ACTIONS.addBank = () => {
           phoneModel: val('abModel', m.body), phoneColor: val('abColor', m.body), phoneImei: val('abImei', m.body),
           phonePhoto: ph.phonePhoto || '', imeiPhoto: ph.imeiPhoto || '', remark: val('abRemark', m.body)   // v4.14: optional remark
         };
+        const grp = st.more.map(x => ({ bankType: x.type.toUpperCase(), bankNumber: x.num }));   // v4.17
+        if (grp.length) data.moreBanks = grp;
         const sp = phoneById(spareId);
-        confirmPwd('🔐 ' + L('បញ្ជាក់ការបញ្ចូលធនាគារ', 'Confirm the new bank'), async (pwd, cm) => {
+        const nAll = 1 + grp.length;
+        const bankRows = grp.length
+          ? [[t('bankName'), data.bankName.toUpperCase()]].concat([{ bankType: data.bankType.toUpperCase(), bankNumber: data.bankNumber }].concat(grp).map((x, i) => ['🏦 ' + (i + 1) + '. ' + x.bankType, x.bankNumber, true]))
+          : [['🏦 ' + t('bankType'), data.bankType.toUpperCase()], [t('bankName'), data.bankName.toUpperCase()], [t('bankNumber'), data.bankNumber, true]];
+        confirmPwd('🔐 ' + (grp.length ? L(`បញ្ជាក់ការបញ្ចូល ${nAll} ធនាគារ`, `Confirm ${nAll} new banks`) : L('បញ្ជាក់ការបញ្ចូលធនាគារ', 'Confirm the new bank')), async (pwd, cm) => {
           let r;
           try { r = await api('addBank', Object.assign({}, data, { actionPassword: pwd })); }
           catch (e) {
@@ -4698,11 +4847,13 @@ ACTIONS.addBank = () => {
           if (r && r.missing && r.missing.length) cm.after = () => missingAlert(r.recordId, r.missing);
           return r;
         }, {
-          parent: m, photos: ph, label: '➕ ' + t('addBank'), kind: 'ok',
+          parent: m, photos: ph, label: '➕ ' + (grp.length ? L(`បញ្ចូល ${nAll} ធនាគារ`, `Add ${nAll} banks`) : t('addBank')), kind: 'ok',
           note: gap.length ? missingNote(gap) : '', tone: 'warn',
-          summary: confirmSummary([['🏦 ' + t('bankType'), data.bankType.toUpperCase()], [t('bankName'), data.bankName.toUpperCase()], [t('bankNumber'), data.bankNumber, true],
+          summary: confirmSummary(bankRows.concat([
             ['👤 ' + t('staffInUse'), data.staffInUse ? data.staffInUse.toUpperCase() : '—'], ['💵 ' + t('billType'), data.billType],
-            ['📱 ' + t('phone'), sp ? (sp.stockStatus === 'In Use' ? `📱 ${L('ទូរស័ព្ទរួម', 'Shared phone')} [${sp.phoneId}] ${sp.model} (${sp.color}) • ${L('ធនាគារទី ', 'bank ')}${(sp.shareBanks || []).length + 1}/${sp.shareMax}` : `[${sp.phoneId}] ${sp.model} (${sp.color})`) : `${data.phoneModel.toUpperCase()} (${data.phoneColor.toUpperCase()})`], [t('imei'), data.phoneImei || '— ' + L('មិនទាន់មាន', 'not entered yet'), !!data.phoneImei], ['📝 ' + t('remark'), data.remark]], ph)
+            ['📱 ' + t('phone'), (sp ? (sp.stockStatus === 'In Use' ? `📱 ${L('ទូរស័ព្ទរួម', 'Shared phone')} [${sp.phoneId}] ${sp.model} (${sp.color}) • ${L('ធនាគារទី ', 'bank ')}${(sp.shareBanks || []).length + 1}${grp.length ? '–' + ((sp.shareBanks || []).length + nAll) : ''}/${sp.shareMax}` : `[${sp.phoneId}] ${sp.model} (${sp.color})`) : `${data.phoneModel.toUpperCase()} (${data.phoneColor.toUpperCase()})`) + (grp.length && !(sp && sp.stockStatus === 'In Use') ? ` • ${nAll} ${L('ធនាគារ', 'banks')}` : '')], [t('imei'), data.phoneImei || '— ' + L('មិនទាន់មាន', 'not entered yet'), !!data.phoneImei],
+            grp.length ? ['✅ ' + t('approve'), L(`តែម្តងសម្រាប់ ${nAll} ធនាគារ • ទៅ `, `once for all ${nAll} banks • to `) + (sp && sp.stockStatus === 'In Use' ? (agentVisible() ? sp.owner : '') : groupWho())] : null,
+            ['📝 ' + t('remark'), data.remark]].filter(Boolean)), ph)
         });
       });
     };
