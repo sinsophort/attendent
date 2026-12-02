@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.18.0';
+const APP_VERSION = '4.19.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -329,7 +329,7 @@ const S = {
   lastSync: 0,
   online: navigator.onLine,
   notif: { items: [], unread: 0, lastMs: LS.get('ntLast', 0), pendingApprovals: 0, seen: {}, readIds: {} },
-  ui: { bankFilter: 'all', bankQuery: '', bankType: '', stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null, cnPeriod: 'today', apPeriod: 'today' },
+  ui: { bankFilter: 'all', bankQuery: '', bankType: '', bankAgent: '', bankPg: 1, stockFilter: 'all', stockQuery: '', apScope: 'pending', counterTab: 'pending', rosterMonth: '', rosterCache: {}, logCache: {}, apHist: null, cnPeriod: 'today', apPeriod: 'today' },
   clockOff: 0, lastPoll: 0,
   mine: []   // my own recent writes: their notifications are not toasted back to me
 };
@@ -1235,7 +1235,8 @@ function loadData(quiet) {
   return loadPromise;
 }
 let pollTimer = null, pollBusy = false, pollQueued = false;
-function pollDelay() { return document.visibilityState === 'visible' ? 10000 : 60000; }   // v4.13: 15 → 10 s
+// v4.13: 15 → 10 s. v4.19: 9–11 s at random, so the open devices do not all ask the server at the same second
+function pollDelay() { return document.visibilityState === 'visible' ? 9000 + Math.floor(Math.random() * 2000) : 60000; }
 function schedulePoll(ms) { clearTimeout(pollTimer); if (S.token) pollTimer = setTimeout(pollTick, ms === undefined ? pollDelay() : ms); }
 function pollNow() { if (pollBusy) { pollQueued = true; return; } schedulePoll(0); }
 async function pollTick() {
@@ -2081,13 +2082,27 @@ function useCell(v) {
   const m = String(v).match(/^(.*?)\s*\((.*)\)\s*$/);
   return m ? html`<div class="mono b nowrap">${m[1]}</div><div class="xs muted nowrap">${m[2].replace(/\s*\|\s*/g, ' • ')}</div>` : html`<span class="mono nowrap">${v}</span>`;
 }
-function bankItem(b, quick) {
+// v4.19: notes on a bank — they follow the bank (type + number) through Reuse
+function notesOn() { return !!(S.data && S.data.features && S.data.features.bankNotes); }
+function notesOf(b) { return notesOn() && b && b.nk ? ((S.data.bankNotes || {})[b.nk] || []) : []; }
+function noteBadge(b) { const n = notesOf(b).length; return n ? html`<span class="badge bn-badge" title="${L('កំណត់ចំណាំ', 'Notes')}">📝 ${n}</span>` : ''; }
+function notesCard(b) {
+  if (!notesOn()) return '';
+  const list = notesOf(b), canAdd = can('bankNotes') && !b.isRejected;
+  if (!list.length && !canAdd) return '';
+  const me = String((S.profile || {}).username || '').toUpperCase(), boss = isAdminMgr() && can('bankNotes');
+  return html`<div class="card bn-card"><div class="card-h"><h3>📝 ${L('កំណត់ចំណាំ', 'Notes')}${list.length ? html` <span class="badge bn-n">${list.length}</span>` : ''}</h3>${canAdd ? html`<button type="button" class="btn sm" data-act="addBankNote" data-rec="${b.recordId}">➕ ${L('បន្ថែម Note', 'Add note')}</button>` : ''}</div>
+    <div class="card-b">${list.length ? html`<div class="bn-list">${list.map(n => html`<div class="bn-item"><div class="bn-text">${n.text}</div>
+      <div class="bn-meta"><span>🕒 ${n.at} • 👤 ${n.by}${n.rec && n.rec !== b.recordId ? html` • <span class="mono">${n.rec}</span>` : ''}</span>${(n.by === me && can('bankNotes')) || boss ? html`<button type="button" class="chip bn-del" data-act="delBankNote" data-id="${n.id}" aria-label="${L('លុប Note', 'Delete note')}">🗑️ ${L('លុប', 'Delete')}</button>` : ''}</div></div>`)}</div>`
+      : html`<div class="muted small">${L('មិនទាន់មាន Note ទេ — សរសេរអ្វីដែលត្រូវតាមដាន', 'No notes yet — write down anything to follow up')}</div>`}</div></div>`;
+}
+function bankItem(b, quick, no) {
   const stripe = b.reuseColor ? html`<span class="stripe" style="background:${b.reuseColor}"></span>` : '';
   const pend = b.pending && b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : '';
-  return html`<button type="button" class="item" ${quick === true ? raw(`data-act="bankQuick" data-rec="${esc(b.recordId)}"`) : raw(`data-go="#/bank/${esc(encodeURIComponent(b.recordId))}"`)}>${stripe}${bankLogo(b)}
+  return html`<button type="button" class="item" ${quick === true ? raw(`data-act="bankQuick" data-rec="${esc(b.recordId)}"`) : raw(`data-go="#/bank/${esc(encodeURIComponent(b.recordId))}"`)}>${stripe}${typeof no === 'number' && no > 0 ? html`<span class="bk-no" aria-label="Nº ${no}">${no}</span>` : ''}${bankLogo(b)}
     <div class="grow"><div class="t1 ellipsis">${b.bankName}</div>
     <div class="t2 ellipsis"><span class="mono">${b.bankNumber}</span> • ${b.bankType}${agentVisible() && b.agent ? ' • ' + b.agent : ''}${b.staffInUse && b.staffInUse !== '-' ? ' • 👤 ' + b.staffInUse : ''}</div></div>
-    <div class="right">${b.statusVisible ? stBadge(b.status) : ''}${b.phoneShared > 1 ? html`<span class="badge sh-badge" title="${L('ទូរស័ព្ទរួម', 'Shared phone')} ${b.phoneId}">📱×${b.phoneShared}</span>` : ''}${pend}${missingBadge(b)}<span class="xs muted mono">${daysNum(b)}${b.counterStatus && b.counterStatus !== '-' && b.status === 'Stopped' ? ' • ' + stLabel(b.counterStatus) : ''}</span></div></button>`;
+    <div class="right">${b.statusVisible ? stBadge(b.status) : ''}${b.phoneShared > 1 ? html`<span class="badge sh-badge" title="${L('ទូរស័ព្ទរួម', 'Shared phone')} ${b.phoneId}">📱×${b.phoneShared}</span>` : ''}${pend}${missingBadge(b)}${noteBadge(b)}<span class="xs muted mono">${daysNum(b)}${b.counterStatus && b.counterStatus !== '-' && b.status === 'Stopped' ? ' • ' + stLabel(b.counterStatus) : ''}</span></div></button>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -2125,7 +2140,7 @@ function missingStrip() {
   return html`<button type="button" class="miss-strip" data-act="showMissing"><span class="ic">⚠️</span><span class="grow"><b>${list.length} ${list.length > 1 ? L('ធនាគារ', 'banks') : L('ធនាគារ', 'bank')} ${L('ខ្វះព័ត៌មាន', 'with missing info')}</b>
     <span class="small">${L('មិនទាន់មានរូប ឬព័ត៌មានទូរស័ព្ទ — ចុចដើម្បីបំពេញ', 'Photos or phone details not added yet — tap to complete')}</span></span><span class="go">→</span></button>`;
 }
-ACTIONS.showMissing = () => { S.ui.bankFilter = 'missing'; S.ui.bankQuery = ''; go('#/banks'); };
+ACTIONS.showMissing = () => { S.ui.bankFilter = 'missing'; S.ui.bankQuery = ''; S.ui.bankPg = 1; go('#/banks'); };
 function dashBottom() {
   const d = S.data, cards = [];
   const by = d.stock.byAgent || {};
@@ -2143,7 +2158,7 @@ function stockByAgentCard() {
     ${keys.map(k => html`<div class="stock-row"><div class="b ellipsis">${k}</div><div class="n" style="color:var(--info)">${by[k].staff}</div><div class="n" style="color:var(--violet)">${by[k].agent}</div><div class="n" style="color:var(--ok)">${by[k].inUse}</div><div class="n" style="color:var(--bad)">${by[k].damaged}</div></div>`)}
   </div></div>`;
 }
-ACTIONS.opFilter = (b) => { S.ui.bankFilter = 'op:' + b.dataset.op; S.ui.bankQuery = ''; go('#/banks'); };
+ACTIONS.opFilter = (b) => { S.ui.bankFilter = 'op:' + b.dataset.op; S.ui.bankQuery = ''; S.ui.bankPg = 1; go('#/banks'); };
 
 // ---------------------------------------------------------------------------
 // Banks list
@@ -2194,19 +2209,35 @@ function bankTypeList(list) {
   return Object.keys(n).sort((a, b) => a.localeCompare(b)).map(tp => ({ tp, n: n[tp] }));
 }
 function banksOfType(list, tp) { return tp ? list.filter(b => String(b.bankType || '').trim().toUpperCase() === tp) : list; }
+// v4.19: the agents that have banks (for the Banks page picker) • a bank's agent as the picker sees it
+function bankAgentOf(b) { const a = b.agent === null || b.agent === undefined ? '' : String(b.agent).trim(); return a && a !== '-' && a.toLowerCase() !== 'pending' && !/^🔒/.test(a) ? a : ''; }
+function bankAgentList(list) {
+  const seen = {};
+  (list || []).filter(b => !b.isRejected).forEach(b => { const a = bankAgentOf(b); if (a) seen[a.toLowerCase()] = seen[a.toLowerCase()] || a; });
+  return Object.keys(seen).map(k => seen[k]).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+function banksOfAgent(list, ag) { return ag ? list.filter(b => bankAgentOf(b).toLowerCase() === ag.toLowerCase()) : list; }
+// v4.19: one page of the Banks list — 30 / 50 / 100 rows (remembered on this device)
+const BANK_PAGE_SIZES = [30, 50, 100];
+function bankPageSize() { const n = parseInt(LS.get('bankPage', 30), 10); return BANK_PAGE_SIZES.indexOf(n) >= 0 ? n : 30; }
 function viewBanks(el) {
   const every = S.data.banks;
   const types = bankTypeList(every);
   if (S.ui.bankType && !types.some(x => x.tp === S.ui.bankType)) S.ui.bankType = '';
-  const all = banksOfType(every, S.ui.bankType);
+  // v4.19: an Agent picker (only for a role that may see the agent)
+  const agents = agentVisible() ? bankAgentList(every) : [];
+  if (S.ui.bankAgent && !agents.some(a => a.toLowerCase() === S.ui.bankAgent.toLowerCase())) S.ui.bankAgent = '';
+  const all = banksOfAgent(banksOfType(every, S.ui.bankType), S.ui.bankAgent);
   let filters = bankFilters(all);
   if (!filters.some(f => f.id === S.ui.bankFilter)) { S.ui.bankFilter = 'all'; filters = bankFilters(all); }
   const nAll = every.filter(b => !b.isRejected).length;
   mount(el, html`<div class="page-head"><div><h1>🏦 ${t('banks')}</h1><p>${nAll} ${L('ធនាគារ', 'banks')}</p></div>
     <div class="actions">${can('addBank') ? html`<button class="btn" data-act="addBank">➕ ${t('addBank')}</button>` : ''}${canOldBank() ? html`<button class="btn ghost" data-act="addOldBank">📜 Add old bank</button>` : ''}${can('exportBank') ? html`<button class="btn ghost" data-act="exportBanks">⬇️ ${t('export')}</button>` : ''}</div></div>
-    <div class="toolbar bank-find">
+    <div class="toolbar bank-find ${agents.length ? 'with-ag' : ''}">
       <label class="bt-sel ${S.ui.bankType ? 'on' : ''}" for="bankTypeSel">${S.ui.bankType ? bankIcon(S.ui.bankType, 'bk-chip') : html`<span class="bt-sel-ic" aria-hidden="true">🏦</span>`}
-        <select class="input" id="bankTypeSel" aria-label="${L('ប្រភេទធនាគារ', 'Bank type')}"><option value="">${L('ប្រភេទធនាគារទាំងអស់', 'All bank types')} (${nAll})</option>${types.map(x => html`<option value="${x.tp}" ${x.tp === S.ui.bankType ? raw('selected') : ''}>${x.tp} (${x.n})</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>
+        <select class="input" id="bankTypeSel" aria-label="${L('ប្រភេទធនាគារ', 'Bank type')}"><option value="">${L('ប្រភេទធនាគារទាំងអស់', 'All bank types')}</option>${types.map(x => html`<option value="${x.tp}" ${x.tp === S.ui.bankType ? raw('selected') : ''}>${x.tp}</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>
+      ${agents.length ? html`<label class="bt-sel ag-sel ${S.ui.bankAgent ? 'on' : ''}" for="bankAgentSel"><span class="bt-sel-ic" aria-hidden="true">👥</span>
+        <select class="input" id="bankAgentSel" aria-label="${t('agent')}"><option value="">${L('Agent ទាំងអស់', 'All agents')}</option>${agents.map(a => html`<option value="${a}" ${a.toLowerCase() === String(S.ui.bankAgent || '').toLowerCase() ? raw('selected') : ''}>${a}</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>` : ''}
       <div class="search"><span class="ic">🔍</span><input class="input" id="bankQ" type="search" enterkeyhint="search" placeholder="${t('search')}" value="${S.ui.bankQuery}"></div>
       <button class="btn bank-go" id="bankGo" type="button">🔍 ${L('ស្វែងរក', 'Search')}</button>
     </div>
@@ -2216,47 +2247,68 @@ function viewBanks(el) {
   const found = (n) => {
     const box = $('#bankFound', el);
     if (!box) return;
-    if (!S.ui.bankType && !S.ui.bankQuery) { box.className = 'bank-found hidden'; return; }
+    if (!S.ui.bankType && !S.ui.bankAgent && !S.ui.bankQuery) { box.className = 'bank-found hidden'; return; }
     box.className = 'bank-found';
-    mount(box, html`<span class="bf-t">🔎 <b>${n}</b> ${L('ធនាគារ', n === 1 ? 'bank' : 'banks')}${S.ui.bankType ? html` • <b>${S.ui.bankType}</b>` : ''}${S.ui.bankQuery ? html` • “${S.ui.bankQuery}”` : ''}</span><button type="button" class="chip" id="bankClr">✕ ${L('សម្អាត', 'Clear')}</button>`);
-    $('#bankClr', box).addEventListener('click', () => { S.ui.bankType = ''; S.ui.bankQuery = ''; render(); });
+    mount(box, html`<span class="bf-t">🔎 <b>${n}</b> ${L('ធនាគារ', n === 1 ? 'bank' : 'banks')}${S.ui.bankType ? html` • <b>${S.ui.bankType}</b>` : ''}${S.ui.bankAgent ? html` • <b>${S.ui.bankAgent}</b>` : ''}${S.ui.bankQuery ? html` • “${S.ui.bankQuery}”` : ''}</span><button type="button" class="chip" id="bankClr">✕ ${L('សម្អាត', 'Clear')}</button>`);
+    $('#bankClr', box).addEventListener('click', () => { S.ui.bankType = ''; S.ui.bankAgent = ''; S.ui.bankQuery = ''; S.ui.bankPg = 1; render(); });
   };
   const draw = () => {
     const q = S.ui.bankQuery;
-    const list = filterBanks(all, S.ui.bankFilter).filter(b => matchQ(q, [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent || '', b.imei || '', b.phoneId || '', b.staffInUse || '', b.phoneModel || ''])).slice().reverse();
+    const list = filterBanks(all, S.ui.bankFilter).filter(b => matchQ(q, [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent || '', b.imei || '', b.phoneId || '', b.staffInUse || '', b.phoneModel || '', notesOf(b).map(n => n.text).join(' ')])).slice().reverse();
     found(list.length);
     const box = $('#bankList', el);
     if (!list.length) return mount(box, emptyBox('🔍'));
-    const shown = list.slice(0, 300);
-    mount(box, html`<div class="hide-d list">${shown.map(bankItem)}</div>
-      <div class="hide-m tbl-wrap"><table class="tbl tbl-banks"><thead><tr><th>${L('ធនាគារ', 'Bank')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('status')}</th><th>${L('ថ្ងៃ Start / Stop', 'Start / Stop')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}</tr></thead>
-      <tbody>${shown.map(b => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" tabindex="0" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
-        <td><div class="cell-bank">${bankIcon(b.bankType, 'bk-mini')}<div class="cb-t"><div class="b ellipsis">${b.bankName}</div><div class="mono xs muted">${b.bankType} • ${b.bankNumber}</div></div></div></td>
+    // v4.19: Nº + one page at a time (30 / 50 / 100); the numbers go on from page to page
+    const size = bankPageSize(), pages = Math.max(1, Math.ceil(list.length / size));
+    const pg = Math.min(Math.max(1, parseInt(S.ui.bankPg, 10) || 1), pages); S.ui.bankPg = pg;
+    const from = (pg - 1) * size, shown = list.slice(from, from + size);
+    const pager = (where) => html`<div class="bk-pager ${where}" role="navigation" aria-label="${L('ទំព័រ', 'Pages')}">
+      <label class="bp-size">${L('បង្ហាញ', 'Show')} <select class="input" data-bp="size" aria-label="${L('ជួរក្នុងមួយទំព័រ', 'Rows per page')}">${BANK_PAGE_SIZES.map(n => html`<option value="${n}" ${n === size ? raw('selected') : ''}>${n}</option>`)}</select></label>
+      <span class="bp-info">${from + 1}–${from + shown.length} ${L('នៃ', 'of')} <b>${list.length}</b></span>
+      <span class="bp-nav"><button type="button" class="btn ghost sm" data-bp="prev" ${pg <= 1 ? raw('disabled') : ''} aria-label="${L('ទំព័រមុន', 'Previous page')}">‹ ${L('មុន', 'Prev')}</button>
+      <span class="bp-pg">${L('ទំព័រ', 'Page')} <b>${pg}</b> / ${pages}</span>
+      <button type="button" class="btn ghost sm" data-bp="next" ${pg >= pages ? raw('disabled') : ''} aria-label="${L('ទំព័របន្ទាប់', 'Next page')}">${L('បន្ទាប់', 'Next')} ›</button></span></div>`;
+    mount(box, html`${pages > 1 ? pager('top') : ''}<div class="hide-d list">${shown.map((b, i) => bankItem(b, false, from + i + 1))}</div>
+      <div class="hide-m tbl-wrap"><table class="tbl tbl-banks"><thead><tr><th class="r bk-no-h">Nº</th><th>${L('ធនាគារ', 'Bank')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}<th>${t('staffInUse')}</th><th>${t('status')}</th><th>${L('ថ្ងៃ Start / Stop', 'Start / Stop')}</th><th class="r">${t('totalUse')}</th>${canCol('shortFloat') ? html`<th class="r">${t('shortFloat')}</th>` : ''}</tr></thead>
+      <tbody>${shown.map((b, i) => html`<tr data-go="#/bank/${encodeURIComponent(b.recordId)}" tabindex="0" style="${b.reuseColor ? 'box-shadow:inset 4px 0 0 ' + b.reuseColor : ''}">
+        <td class="r mono muted bk-no-c">${from + i + 1}</td>
+        <td><div class="cell-bank">${bankIcon(b.bankType, 'bk-mini')}<div class="cb-t"><div class="b ellipsis">${b.bankName}</div><div class="mono xs muted">${b.bankType} • ${b.bankNumber}</div>${noteBadge(b)}</div></div></td>
         ${agentVisible() ? html`<td class="nowrap">${hv(b.agent)}</td>` : ''}
         <td><div class="ellipsis" style="max-width:160px">${hv(b.staffInUse)}</div>${b.billType ? html`<div style="margin-top:3px">${billBadge(b.billType)}</div>` : ''}</td>
         <td><div class="cell-st">${b.statusVisible ? stBadge(b.status) : html`<span class="lock">${t('hiddenCol')}</span>`}${b.pending.length ? html`<span class="badge st-Pending">⏳ ${b.pending.join(', ')}</span>` : ''}${missingBadge(b)}</div>${b.counterStatus && b.counterStatus !== '-' ? html`<div class="xs muted nowrap" style="margin-top:4px">🏢 ${stLabel(b.counterStatus)}</div>` : ''}</td>
         <td class="mono xs nowrap"><div>▶ ${hv(b.startDate, fmtDate)}</div><div class="muted">■ ${hv(b.stopDate, fmtDate)}</div></td>
         <td class="r">${useCell(b.totalUse)}</td>
         ${canCol('shortFloat') ? html`<td class="r mono nowrap">${b.shortFloat ? vnd(b.shortFloat) : '-'}</td>` : ''}</tr>`)}</tbody></table></div>
-      ${list.length > shown.length ? html`<div class="small muted" style="margin-top:8px">${L('បង្ហាញ 300 ដំបូង — សូមស្វែងរកឱ្យចំ', 'Showing the first 300 — refine your search')}</div>` : ''}`);
+      ${pager('bottom')}`);
+    $$('[data-bp="size"]', box).forEach(sel => sel.addEventListener('change', (e) => { LS.set('bankPage', parseInt(e.target.value, 10) || 30); S.ui.bankPg = 1; draw(); }));
+    const turn = (d) => { S.ui.bankPg = pg + d; draw(); const top = $('#bankList', el); if (top) { try { top.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} } };
+    $$('[data-bp="prev"]', box).forEach(b => b.addEventListener('click', () => turn(-1)));
+    $$('[data-bp="next"]', box).forEach(b => b.addEventListener('click', () => turn(1)));
   };
-  let tmr;
-  $('#bankQ', el).addEventListener('input', (e) => { clearTimeout(tmr); tmr = setTimeout(() => { S.ui.bankQuery = e.target.value.trim(); draw(); }, 150); });
-  // v4.15: pick a bank type → its banks at once; 🔍 Search (or Enter) applies both and shows the result
-  $('#bankTypeSel', el).addEventListener('change', (e) => { S.ui.bankType = e.target.value; render(); });
+  // v4.19: nothing changes while picking or typing — 🔍 Search (or Enter) applies the bank type + agent + words together
   const go = () => {
     S.ui.bankType = $('#bankTypeSel', el).value; S.ui.bankQuery = $('#bankQ', el).value.trim();
+    const ag = $('#bankAgentSel', el); S.ui.bankAgent = ag ? ag.value : '';
+    S.ui.bankPg = 1;
     try { $('#bankQ', el).blur(); } catch (e) {}
     render();
     setTimeout(() => { const f = $('#bankFound'); if (f) { f.classList.remove('pop'); void f.offsetWidth; f.classList.add('pop'); try { f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} } }, 30);
   };
   $('#bankGo', el).addEventListener('click', go);
   $('#bankQ', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  // a picked value that is not searched yet is marked, so it is clear that Search still has to be pressed
+  const dirty = () => {
+    const ag = $('#bankAgentSel', el);
+    const changed = $('#bankTypeSel', el).value !== (S.ui.bankType || '') || (ag && ag.value.toLowerCase() !== String(S.ui.bankAgent || '').toLowerCase()) || $('#bankQ', el).value.trim() !== (S.ui.bankQuery || '');
+    $('#bankGo', el).classList.toggle('pulse', !!changed);
+  };
+  ['#bankTypeSel', '#bankAgentSel'].forEach(id => { const x = $(id, el); if (x) x.addEventListener('change', dirty); });
+  $('#bankQ', el).addEventListener('input', dirty);
   draw();
 }
-ACTIONS.bankFilter = (b) => { S.ui.bankFilter = b.dataset.f; render(); };
+ACTIONS.bankFilter = (b) => { S.ui.bankFilter = b.dataset.f; S.ui.bankPg = 1; render(); };
 ACTIONS.exportBanksOnly = () => {
-  const rows = filterBanks(banksOfType(S.data.banks, S.ui.bankType), S.ui.bankFilter).map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.status,
+  const rows = filterBanks(banksOfAgent(banksOfType(S.data.banks, S.ui.bankType), S.ui.bankAgent), S.ui.bankFilter).map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.status,
     b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark]
     .map(numOrBlank));
   downloadSheet(`GO7_Banks_${todayYmd()}`, 'Banks', ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
@@ -2467,8 +2519,9 @@ function viewBank(el, rec) {
           ${kvBox(t('phone'), b.phoneModel, v => `${v} (${b.phoneColor}) • ${b.phoneId}`, true)}${kvBox(t('imei'), b.imei, v => html`<span class="mono">${v}</span>`, true)}
           ${kvBox(t('condition'), b.phoneCondition)}${kvBox(t('dateReturn'), b.dateReturn)}${kvBox(t('counterStatus'), b.counterStatus, v => stBadge(v))}</div></div>
       ${can('viewBillPeriods') && b.billPeriodsText ? html`<div class="banner info" style="margin:12px 0 0">💵 ${b.billPeriodsText}${b.billDaysSummary ? html`<br><b>${b.billDaysSummary}</b>` : ''}</div>` : ''}
-      ${b.remark !== null && b.remark && b.remark !== '-' ? html`<div style="margin-top:12px"><div class="lbl">📝 ${t('remark')}</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${can('viewRemarkDetail') ? b.remark : String(b.remark).slice(0, 160) + (String(b.remark).length > 160 ? '…' : '')}</div></div>` : ''}
+      ${b.remark !== null && b.remark && b.remark !== '-' ? html`<div style="margin-top:12px"><div class="lbl">🗒️ ${t('remark')}</div><div class="small" style="white-space:pre-wrap;margin-top:4px">${can('viewRemarkDetail') ? b.remark : String(b.remark).slice(0, 160) + (String(b.remark).length > 160 ? '…' : '')}</div></div>` : ''}
       </div></div>
+      ${notesCard(b)}
     </div>
     <div class="bd-side"><div class="card"><div class="card-h"><h3>🕒 ${t('timeline')}</h3></div><div class="card-b">${bankTimeline(b)}</div></div></div>
     <div class="bd-more">
@@ -3566,11 +3619,12 @@ const PERM_BTN_LABELS = {
   myLogs: '📜 My Logs (own actions)', changeOwnPwd: '🔑 Change Own Password', roleSettings: '⚙️ Role & Account Settings', auditLogs: '🛡️ Audit Logs (all users)', saveExchangeRate: '💾 Save Exchange Rate',
   // v4.12: key features (used to be fixed to Admin & Manager)
   onlineKick: '🟢 Online now & Kick out (only roles below)', addOldBank: '🗂️ Add Old Bank (already in use)', skipBankPhotos: '📷 Add Bank without Photos / IMEI / Model (fill in later)',
-  dailySummary: '📊 Daily Summary Notification', viewCharts: '📈 Charts & Statistics Page'
+  dailySummary: '📊 Daily Summary Notification', viewCharts: '📈 Charts & Statistics Page',
+  bankNotes: '📝 Write Notes on a Bank (own notes can be deleted)'   // v4.19
 };
 const PERM_GROUPS = [
   { t: '⚡ 1. Operating', keys: ['viewOperating', 'opCardStartUse', 'opCardStopUse', 'opCardReuse', 'opCardPayback', 'opCardWaiting', 'opCardPendingCounter', 'opCardReturnedAgent'] },
-  { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove', 'tgApprove'] },
+  { t: '🏦 2. Bank operations', keys: ['bankProcessing', 'addBank', 'startUse', 'stopUse', 'reuse', 'payback', 'editStartDate', 'editStopDate', 'editStaffBill', 'bankNotes', 'viewBillPeriods', 'viewRemarkDetail', 'viewImeiPhotos', 'resetBillHistory', 'inAppTgApprove', 'tgApprove'] },
   { t: '🏢 3. Counter', keys: ['viewCounterHistory', 'counterRec', 'counterRet'] },
   { t: '📱 4. Phone stock', keys: ['phoneInv', 'phoneInvAdd', 'invReturnAgent', 'invToStaff', 'invOffset', 'invDamaged', 'phoneInvManage'] },
   { t: '📊 5. Reports & export', keys: ['viewBanksReport', 'viewDetailReport', 'viewCharts', 'viewRoster', 'exportBank', 'exportPhone', 'exportRoster'] },
@@ -4593,6 +4647,14 @@ function bankTypePrev(tp) {
   const b = bankIconInfo(tp);
   return html`${bankIcon(tp, 'bk-mini')}<span class="small"><b>${tp}</b> ${b ? html`• ${b.n}` : html`<span class="muted">• ${L('គ្មាន Logo (Settings → Bank icons)', 'no logo yet (Settings → Bank icons)')}</span>`}</span>`;
 }
+// v4.19: one bank = bank type + account number. Some banks register with the phone number, so the same
+// number may belong to two bank types (MTB 0399… and VPB 0399…). Only with a v4.19 server (features.typeNum);
+// an older server still refuses any repeated number, so the app keeps the old check then.
+function bkTypeKey(tp) { return String(tp || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function typeNumOn() { return !!(S.data && S.data.features && S.data.features.typeNum); }
+function sameBankKey(b, tp, num) { return String(b.bankNumber) === String(num) && (!typeNumOn() || bkTypeKey(b.bankType) === bkTypeKey(tp)); }
+function bankByTypeNum(tp, num) { return ((S.data && S.data.banks) || []).find(b => !b.isRejected && sameBankKey(b, tp, num)) || null; }
+function otherTypesWithNum(tp, num) { return typeNumOn() ? ((S.data && S.data.banks) || []).filter(b => !b.isRejected && String(b.bankNumber) === String(num) && bkTypeKey(b.bankType) !== bkTypeKey(tp)) : []; }
 function bindTypePicks(root) {
   const i = $('#abType', root), prev = $('#abTypePrev', root); if (!i || !prev) return;
   const upd = () => { mount(prev, bankTypePrev(i.value.trim().toUpperCase())); $$('.bt-pick', root).forEach(c => c.classList.toggle('on', c.dataset.bt === i.value.trim().toUpperCase())); };
@@ -4660,12 +4722,17 @@ ACTIONS.addBank = () => {
     });
     $('#abImei', m.body).addEventListener('input', updWarn);
     bindNa(m.body, updWarn); bindTypePicks(m.body);
-    $('#abNum', m.body).addEventListener('input', () => {
-      const v = val('abNum', m.body), bar = $('#abDup', m.body);
-      const hit = v.length >= 4 && S.data.banks.find(b => b.bankNumber === v && !b.isRejected);
-      if (hit) { bar.className = 'banner warn'; mount(bar, html`⚠️ ${L('លេខនេះមានរួចហើយ', 'This number already exists')} (${hit.recordId} • ${stLabel(hit.status)}) — ${L('សូមប្រើ 🔄 Reuse', 'use 🔄 Reuse')} <button class="chip" data-go="#/bank/${encodeURIComponent(hit.recordId)}">${t('details')}</button>`); }
+    const numCheck = () => {
+      const v = val('abNum', m.body), tp = val('abType', m.body).trim().toUpperCase(), bar = $('#abDup', m.body);
+      const hit = v.length >= 4 && bankByTypeNum(tp, v);
+      const other = !hit && v.length >= 4 && tp ? otherTypesWithNum(tp, v) : [];
+      if (hit) { bar.className = 'banner warn'; mount(bar, html`⚠️ ${typeNumOn() ? html`<b>${hit.bankType} ${hit.bankNumber}</b> ${L('មានរួចហើយ', 'already exists')}` : L('លេខនេះមានរួចហើយ', 'This number already exists')} (${hit.recordId} • ${stLabel(hit.status)}) — ${L('សូមប្រើ 🔄 Reuse', 'use 🔄 Reuse')} <button class="chip" data-go="#/bank/${encodeURIComponent(hit.recordId)}">${t('details')}</button>`); }
+      else if (other.length) { bar.className = 'banner info'; mount(bar, html`ℹ️ ${L('លេខនេះប្រើដោយ', 'This number is also used by')} ${other.slice(0, 3).map(b => b.bankType + ' (' + b.recordId + ')').join(', ')} — ${L('ប្រភេទធនាគារខុសគ្នា អាចបញ្ចូលបាន', 'a different bank type, so it can be added')}`); }
       else bar.className = 'hidden';
-    });
+    };
+    $('#abNum', m.body).addEventListener('input', numCheck);
+    $('#abType', m.body).addEventListener('input', numCheck);
+    m.body.querySelectorAll('.bt-pick').forEach(c => c.addEventListener('click', () => setTimeout(numCheck, 0)));
     // v4.16: a shared phone — who has it, the banks already on it, Small Bill by default
     const billSel = $('#abBill', m.body);
     billSel.addEventListener('change', () => { st.billTouched = true; });
@@ -4674,8 +4741,9 @@ ACTIONS.addBank = () => {
     const mainNum = () => val('abNum', m.body), mainType = () => val('abType', m.body).trim().toUpperCase();
     const rowWarn = (x) => {
       if (!x.num) return '';
-      if (x.num === mainNum() || st.more.some(y => y !== x && y.num === x.num)) return L('⚠️ លេខនេះវាយពីរដង', '⚠️ This number is typed twice');
-      const hit = x.num.length >= 4 && (S.data.banks || []).find(b => b.bankNumber === x.num && !b.isRejected);
+      const same = (ta, na, tb, nb) => na === nb && (!typeNumOn() || bkTypeKey(ta) === bkTypeKey(tb));   // v4.19: type + number
+      if (same(x.type, x.num, mainType(), mainNum()) || st.more.some(y => y !== x && same(x.type, x.num, y.type, y.num))) return L('⚠️ លេខនេះវាយពីរដង', '⚠️ This number is typed twice');
+      const hit = x.num.length >= 4 && bankByTypeNum(x.type, x.num);
       return hit ? L(`⚠️ មានរួចហើយ (${hit.recordId} • ${hit.status}) — ប្រើ 🔄 Reuse`, `⚠️ Already exists (${hit.recordId} • ${hit.status}) — use 🔄 Reuse`) : '';
     };
     const drawMoreN = () => {
@@ -4851,7 +4919,7 @@ ACTIONS.addBank = () => {
             if (['NETWORK', 'BAD_RESPONSE', 'IN_PROGRESS'].indexOf(e.code) < 0) throw e;
             // v4.15: the connection dropped — look whether it got saved before saying anything
             if (cm.work && cm.work.note) cm.work.note(L('🔎 កំពុងពិនិត្យថាបានរក្សាទុកឬនៅ…', '🔎 Checking whether it was saved…'));
-            const hit = await savedBankByNumber(data.bankNumber);
+            const hit = await savedBankByNumber(data.bankNumber, data.bankType);
             if (!hit) throw new Error(L('មិនទាន់បានរក្សាទុកទេ (អ៊ីនធឺណិតដាច់)។ សូមចុច "➕ បញ្ចូលធនាគារថ្មី" ម្តងទៀត — ប្រព័ន្ធមិនបញ្ចូលស្ទួនទេ', 'Not saved yet (the connection dropped). Press "➕ Add new bank" again — it is never added twice'));
             r = { ok: true, recordId: hit.recordId, missing: hit.missing || [], message: { km: `បានរក្សាទុករួចហើយ ជា ${hit.recordId} ✓`, en: `Saved as ${hit.recordId} ✓` } };
           }
@@ -4873,9 +4941,9 @@ ACTIONS.addBank = () => {
 };
 
 // v4.15: after a dropped connection — is this bank number in the list now (waiting for approval)?
-async function savedBankByNumber(num) {
+async function savedBankByNumber(num, tp) {
   try { await loadData(true); } catch (e) {}
-  return ((S.data && S.data.banks) || []).find(b => b.bankNumber === String(num) && !b.isRejected && b.status === 'Pending') || null;
+  return ((S.data && S.data.banks) || []).find(b => sameBankKey(b, tp, num) && !b.isRejected && b.status === 'Pending') || null;   // v4.19: + bank type
 }
 // v4.15: Start Use needs a staff name when none was typed at Add bank
 function needStaff(b) {
@@ -5041,6 +5109,28 @@ ACTIONS.editStart = (el) => bankModal(el.dataset.rec, '✏️ ' + t('editStart')
 ACTIONS.editStop = (el) => bankModal(el.dataset.rec, '✏️ ' + t('editStop'), (b) => html`<div class="banner warn">${L('ការកែ Stop Date នឹងគណនាថ្ងៃប្រើ និង Roster ឡើងវិញ', 'Changing the stop date recalculates usage days and the roster')}</div>
   ${inp('etDate', t('stopDate'), { req: true, type: 'date', value: b.stopDate && b.stopDate !== '-' ? String(b.stopDate).slice(0, 10) : '', max: todayYmd(), hint: L('បច្ចុប្បន្ន៖ ', 'Current: ') + (b.stopDate || '-') })}`,
   t('save'), '', (b, m) => api('editStopDate', { recordId: b.recordId, newStopDate: val('etDate', m.body), actionPassword: pwdOf(m) }));
+// v4.19: a note on a bank (kept with the bank type + number, so it is still there after Reuse)
+const NOTE_MAX = 500;
+ACTIONS.addBankNote = (el) => bankModal(el.dataset.rec, '📝 ' + L('បន្ថែម Note', 'Add note'), (b) => html`<div class="field"><label for="bnText" class="req">${L('Note', 'Note')}</label>
+    <textarea class="input" id="bnText" rows="4" maxlength="${NOTE_MAX}" placeholder="${L('ឧ. ម្ចាស់នឹងយក SIM មកថ្ងៃសុក្រ', 'e.g. the owner will bring the SIM on Friday')}"></textarea>
+    <div class="xs muted bn-left" id="bnLeft">0 / ${NOTE_MAX}</div></div>
+    <div class="xs muted" style="margin:-4px 0 12px">🕒 ${L('កត់ឈ្មោះអ្នកសរសេរ និងម៉ោង • នៅជាប់នឹង', 'Saved with your name and the time • stays with')} <b>${b.bankType} ${b.bankNumber}</b> ${L('ទោះ Reuse ក៏ដោយ', 'even after Reuse')}</div>`,
+  '💾 ' + L('រក្សាទុក Note', 'Save note'), 'ok', (b, m) => {
+    const text = val('bnText', m.body).trim();
+    if (!text) throw new Error(L('សូមវាយ Note', 'Please type the note'));
+    return api('addBankNote', { recordId: b.recordId, text, actionPassword: pwdOf(m) });
+  }, null);
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'bnText') { const n = $('#bnLeft'); if (n) n.textContent = e.target.value.length + ' / ' + NOTE_MAX; } });
+ACTIONS.delBankNote = (el) => {
+  const id = el.dataset.id;
+  let note = null;
+  Object.keys((S.data && S.data.bankNotes) || {}).forEach(k => { (S.data.bankNotes[k] || []).forEach(n => { if (n.id === id) note = n; }); });
+  if (!note) return;
+  confirmPwd('🗑️ ' + L('លុប Note', 'Delete note'), (pwd) => api('deleteBankNote', { noteId: id, actionPassword: pwd }), {
+    label: '🗑️ ' + L('លុប', 'Delete'), kind: 'bad',
+    summary: confirmSummary([['📝 Note', note.text], ['👤 ' + L('អ្នកសរសេរ', 'Written by'), note.by + ' • ' + note.at]])
+  });
+};
 ACTIONS.editStaffBill = (el) => {
   bankModal(el.dataset.rec, '✏️ ' + t('editStaffBill'), (b) => html`<div class="grid2">${inp('ebStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...', value: b.staffInUse && b.staffInUse !== '-' ? b.staffInUse : '' })}
     ${sel('ebBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], b.billType || 'Big Bill')}</div>${staffDatalist()}
@@ -5177,12 +5267,15 @@ ACTIONS.addOldBank = () => {
     upperOnInput(m.body); digitsOnly($('#obNum', m.body)); digitsOnly($('#obPayCnt', m.body)); bindMoney(m.body);
     bindChoices(m.body, 'obPhone', (v) => { st.phone = v; });
     imeiWatch(m.body, 'obImei', 'obModel', 'obColor', 'obImeiBar');
-    $('#obNum', m.body).addEventListener('input', () => {
+    const obCheck = () => {
       const v = val('obNum', m.body), bar = $('#obDup', m.body);
-      const hit = v.length >= 4 && S.data.banks.find(b => b.bankNumber === v && !b.isRejected);
-      if (hit) { bar.className = 'banner warn'; mount(bar, html`⚠️ This number is already in the system (${hit.recordId} • ${stLabel(hit.status)}) — open it instead <button type="button" class="chip" data-go="#/bank/${encodeURIComponent(hit.recordId)}">${t('details')}</button>`); }
+      const hit = v.length >= 4 && bankByTypeNum(val('obType', m.body), v);
+      if (hit) { bar.className = 'banner warn'; mount(bar, html`⚠️ ${typeNumOn() ? html`<b>${hit.bankType} ${hit.bankNumber}</b> is already in the system` : 'This number is already in the system'} (${hit.recordId} • ${stLabel(hit.status)}) — open it instead <button type="button" class="chip" data-go="#/bank/${encodeURIComponent(hit.recordId)}">${t('details')}</button>`); }
       else bar.className = 'hidden';
-    });
+    };
+    $('#obNum', m.body).addEventListener('input', obCheck);
+    $('#obType', m.body).addEventListener('input', obCheck);   // v4.19: the bank type counts too
+    m.body.querySelectorAll('.bt-pick').forEach(c => c.addEventListener('click', () => setTimeout(obCheck, 0)));
     const rosterNote = () => {
       const a = val('obStart', m.body), b = val('obStop', m.body) || today, box = $('#obRoster', m.body);
       if (!a || a > b) { box.classList.add('hidden'); return; }
@@ -5206,8 +5299,8 @@ ACTIONS.addOldBank = () => {
         if (!/^[0-9]+$/.test(data.bankNumber)) throw new Error('Bank number must be digits (0-9)');
         if (data.stopDate > today || (data.startDate && data.startDate > today)) throw new Error('Dates cannot be in the future');
         if (data.startDate && data.startDate > data.stopDate) throw new Error('Start date must be before the stop date');
-        const dup = S.data.banks.find(b => b.bankNumber === data.bankNumber && !b.isRejected);
-        if (dup) throw new Error(`This bank number is already in the system (${dup.recordId}) — open that bank instead`);
+        const dup = bankByTypeNum(data.bankType, data.bankNumber);
+        if (dup) throw new Error(`${typeNumOn() ? dup.bankType + ' ' + dup.bankNumber : 'This bank number'} is already in the system (${dup.recordId}) — open that bank instead`);
       } catch (e) { return showFormErr(m, e.message); }
       const cnt = data.amtPaid > 0 ? Math.max(1, data.payCount) : 0;
       confirmPwd('🔐 Confirm the old bank', (pwd) => api('addOldBank', Object.assign({}, data, { actionPassword: pwd })), {
