@@ -1443,3 +1443,35 @@ html.ios-under body::before { content: ''; position: fixed; left: 0; right: 0; t
 @media (prefers-reduced-motion: reduce) { .bank-found.pop { animation: none; } }
 /* Start Use: the staff name box when the bank has none */
 .su-staff-note { margin-bottom: 10px; }
+
+/* ===== v4.16 ===== */
+/* Shared phone: one phone, many banks (Add bank, Stop, bank detail, stock, Settings) */
+.share-box { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--violet) 32%, var(--border)); background: color-mix(in srgb, var(--violet) 6%, var(--surface)); }
+.share-box.sh-detail { margin-top: 14px; }
+.share-box.sh-stop { border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); background: color-mix(in srgb, var(--ok) 6%, var(--surface)); }
+.sh-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.sh-n { background: var(--violet); color: #fff; font-variant-numeric: tabular-nums; }
+.sh-stop .sh-n { background: var(--ok); }
+.sh-meter { height: 8px; margin-top: 10px; border-radius: 999px; background: color-mix(in srgb, var(--violet) 14%, var(--surface-2)); overflow: hidden; }
+.sh-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--violet), var(--primary)); transition: width .35s ease; }
+.sh-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.sh-chip { gap: 8px; padding: 5px 10px 5px 6px; white-space: normal; text-align: left; background: var(--surface); color: var(--text); }
+button.sh-chip:hover { border-color: var(--violet); }
+.sh-chip .bk-chip { flex: none; }
+.sh-bill { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 8px; }
+.sh-bill .chip { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.sh-badge { background: var(--violet-soft); color: var(--violet); border: 1px solid color-mix(in srgb, var(--violet) 30%, transparent); }
+.sh-modes { margin-bottom: 10px; }
+.sh-agents { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-agents .chip { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.sh-agents.dim { opacity: .6; }
+.sh-agents .chip:disabled { cursor: default; }
+.sh-sum { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13.5px; }
+.sh-sum.ch { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: color-mix(in srgb, var(--warn) 8%, var(--surface)); }
+[data-theme="dark"] .sh-badge { color: #c4b5fd; }
+[data-theme="dark"] .sh-n { color: #fff; }
+@media (max-width: 560px) {
+  .sh-chip { flex: 1 1 100%; }
+  .sh-h { font-size: 13.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .sh-meter i { transition: none; } }
