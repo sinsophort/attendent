@@ -1509,3 +1509,27 @@ button.sh-chip:hover { border-color: var(--violet); }
   .mb-no { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .mb-row { animation: none; } }
+
+/* ===== v4.19 ===== */
+/* Banks: Nº + pages (30 / 50 / 100) • Agent picker • 🔍 Search applies the type + agent + words together */
+.bank-find.with-ag { grid-template-columns: minmax(160px, 210px) minmax(150px, 190px) 1fr auto; }
+.bk-no { flex: none; min-width: 26px; height: 22px; padding: 0 5px; border-radius: 7px; display: grid; place-items: center; font-family: var(--num); font-size: 11.5px; font-weight: 800; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.tbl-banks .bk-no-h, .tbl-banks .bk-no-c { width: 46px; padding-right: 8px; font-variant-numeric: tabular-nums; }
+@media (max-width: 1200px) { .tbl-banks th, .tbl-banks td { padding-left: 7px; padding-right: 7px; } .tbl-banks .bk-no-h, .tbl-banks .bk-no-c { width: 30px; padding-left: 10px; padding-right: 2px; } }
+.bk-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+.bk-pager.top { margin: 0 0 10px; }
+.bk-pager .bp-size { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.bk-pager .bp-size select.input { width: auto; min-height: 36px; padding: 4px 10px; font-weight: 700; font-family: var(--num); }
+.bk-pager .bp-info b, .bk-pager .bp-pg b { color: var(--text); font-family: var(--num); font-variant-numeric: tabular-nums; }
+.bk-pager .bp-nav { display: inline-flex; align-items: center; gap: 8px; }
+.bk-pager .bp-nav .btn { min-height: 36px; }
+.bank-go.pulse { animation: goPulse 1.4s ease-in-out infinite; }
+@keyframes goPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 0%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 28%, transparent); } }
+@media (max-width: 900px) { .bank-find.with-ag { grid-template-columns: 1fr 1fr; } .bank-find.with-ag .search { grid-column: 1 / 2; } }
+@media (max-width: 560px) {
+  .bank-find.with-ag { grid-template-columns: 1fr auto; }
+  .bank-find.with-ag .bt-sel { grid-column: 1 / -1; }
+  .bk-pager { justify-content: center; }
+  .bk-pager .bp-nav { width: 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) { .bank-go.pulse { animation: none; } }
