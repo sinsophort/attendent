@@ -418,7 +418,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 52, LUPD = false;
+  var LAUNCHER_V = 53, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -1438,7 +1438,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* 2.2.7: with Bluetooth / a headset / the car connected, 🔊 opens the route menu */
     on('cvSpk', function () { if (rtMenuOn(CV.rts)) { rtOpen(CV.rts, cvPick); return; } cvRoute(!CV.spk); rcvSet(CV, !CV.spk); cvDraw(); });
     on('cvEar', function () { var dk = $('cvDark'); dk.textContent = ct('earHint'); dk.classList.remove('hidden'); });
-    on('cvDuck', function () { TALK_OPT.duck = !TALK_OPT.duck; talkOptSave(); if (!TALK_OPT.duck && CV.tk && CV.tk.duck) { CV.tk.duck = false; natSend({ t: 'duck', on: false }); } cvDraw(); });
+    /* 2.2.9: 🎵 turned off during the talk: the music comes back now; on the iPhone the voices and the microphone are
+       checked 1.5 s later (iOS can take the call's sound away when the music comes back up). tap: the iPhone app 2.2.9
+       raises the music during the talk only for this tap */
+    on('cvDuck', function () { TALK_OPT.duck = !TALK_OPT.duck; talkOptSave(); if (!TALK_OPT.duck && CV.tk && CV.tk.duck) { CV.tk.duck = false; CV.tk.duckNow = false; natSend({ t: 'duck', on: false, tap: true }); if (talkDuckKeep()) { var c0 = CV; setTimeout(function () { if (CV === c0) cvWake('music back'); }, 1500); } } cvDraw(); });
     on('cvGate', function () { TALK_OPT.gate = !TALK_OPT.gate; talkOptSave(); cvDraw(); });
     cvPeerUi();
   }
@@ -2165,9 +2168,11 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   }
   function talkStart(c) {
     if (c.tk) return;
-    c.tk = { open: true, me: false, duck: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0, prev: 0 };
+    c.tk = { open: true, me: false, duck: false, duckNow: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0, prev: 0 };
     talkClock(true);
   }
+  /* 2.2.9: the iPhone app keeps the music lowered until the Ride Talk ends (see talkTick) */
+  function talkDuckKeep() { return !!(NAT.on && NAT.platform === 'ios'); }
   function talkStop(c) {
     var tk = c && c.tk; if (!tk) return;
     c.tk = null;
@@ -2233,9 +2238,17 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var me = !c.muted && ok && tk.voiceAt > 0 && now - tk.voiceAt < 400;
     if (me || other) tk.anyAt = now;
     if (me !== tk.me) { tk.me = me; var mb = $('cvMute'); if (mb) mb.classList.toggle('talking', me); var mt = $('cvt___me'); if (mt) mt.classList.toggle('speaking', me); }
-    /* the music: lower while anyone talks, back 1.6 s after */
+    /* the music: lower while anyone talks, back 2.5 s after.
+       2.2.9 (website 53): on the iPhone it is lowered the first time someone talks and stays lowered until the Ride Talk
+       ends. Its call sound log (car Bluetooth) showed that each time the music came back up, iOS took the call's sound
+       away 0.1-1.2 s later and did not give it back: no microphone and no voices (while locked: until the phone was
+       opened), and the car's Bluetooth hung up and called again. "Lower" is sent again each time someone talks (the
+       app lowers it only while music plays, and only once) */
     var duck = TALK_OPT.duck && tk.anyAt > 0 && now - tk.anyAt < TALK_DUCK;
-    if (duck !== tk.duck) { tk.duck = duck; natSend({ t: 'duck', on: duck }); }
+    if (duck !== tk.duckNow) {
+      tk.duckNow = duck;
+      if (duck || !talkDuckKeep()) { tk.duck = duck; natSend({ t: 'duck', on: duck }); }
+    }
     /* the app page checks the call now and then (its own timers are slowed while the screen is off) */
     /* 2.2.9: with how many riders there are and how many lines are up (all up: the page checks the server less often) */
     if (now - (tk.tickAt || 0) >= 2000) { tk.tickAt = now; var tps = cvPeerList(); cvSend({ type: 'tem-call-tick', n: tps.length, up: tps.filter(function (q) { return q.connected; }).length }); }
