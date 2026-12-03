@@ -368,7 +368,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 50, LUPD = false;
+  var LAUNCHER_V = 51, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -480,7 +480,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (document.visibilityState !== 'visible') return;
     wakeApply();
     /* 1.1.42: back on the screen during a call (answered from the lock screen, iPhone): start the other voice again */
-    try { if (CV) { var au = $('cvAudio'); if (au && au.srcObject && au.paused) au.play().catch(function () {}); } } catch (e) {}
+    /* 2.2.8: every rider's voice too (Ride Talk / a group call), and the microphone, the talk's level meter and lost
+       riders are checked at once (see cvWake) */
+    try { if (CV) cvWake('screen on'); } catch (e) {}
   });
   var MIC = { src: null, origin: '*', mr: null, stream: null, sr: null, chunks: [], cancel: false, timer: null, levels: false, meter: null, ac: null };
   function micReply(m) { try { if (MIC.src) MIC.src.postMessage(m, MIC.origin); } catch (e) {} }
@@ -706,6 +708,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     else if (d.t === 'ncall') ncallShow(d);
     /* 2.2.7: the routes that can take this page's call (Bluetooth / a headset / the car connected or gone) */
     else if (d.t === 'routes') cvRoutes(d);
+    /* 2.2.8: the phone app's sound is back after an interruption (a phone call, Siri, an alarm) or the app is open again
+       during a call: the call is checked at once (see cvWake) */
+    else if (d.t === 'audioBack') { if (CV) cvWake('sound back'); }
     else if (d.t === 'nanswer') cvNatAnswer(d);
     /* 2.1.7: Speaker on / off on the iPhone's own call screen (or Control Center): the 🔊 button shows it */
     /* 2.1.8: only while the app is not on the screen (the iPhone's call screen is in use). With the app open the 🔊
@@ -1714,6 +1719,11 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     CV.wake0 = WAKE.want; WAKE.want = !CV.talk || !!CV.wake0; wakeApply();
     /* 1.1.39: our app sets the earpiece (voice) / loudspeaker (video) first, then the ringing tone and the microphone start */
     if (CV.role === 'out') natEarly(CV);
+    /* 2.2.8 Ride Talk: the phone app is told at the tap, before the microphone opens (it opens at once below). Before, it
+       was told only after the server's answer: the microphone opened first (Android: a moment of silence or the wrong
+       side), and with the phone put in the pocket meanwhile, Android did not start the service that keeps the microphone
+       working with the screen off */
+    if (CV.talk) talkEarly(CV);
     /* the caller's camera / microphone start at once (asked while the other phone rings).
        1.1.46: the "calling…" tone starts once the microphone and the call's sound route are set up: started before,
        it began on the loudspeaker and jumped to the earpiece when the microphone opened (a loud burst, crackles) */
@@ -1856,7 +1866,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var c = CV, old = c.peers[id];
     if (old) cvPeerGone(id, true);
     var servers = (Array.isArray(ice) ? ice : []).filter(function (s) { return s && s.urls; }).slice(0, 6);
-    var p = { id: id, name: name || '', ini: ini || '', pc: new RTCPeerConnection({ iceServers: servers, bundlePolicy: 'max-bundle' }), connected: false, ice: servers };
+    var p = { id: id, name: name || '', ini: ini || '', pc: new RTCPeerConnection({ iceServers: servers, bundlePolicy: 'max-bundle' }), connected: false, ice: servers, at: Date.now() };
     c.peers[id] = p;
     c.local.getTracks().forEach(function (t) { p.pc.addTrack(t, c.local); });
     /* a small direct line next to the call: "I hung up", "muted", "camera off" arrive at once (no server round trip) */
@@ -1900,19 +1910,28 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (CV !== c || c.peers[id] !== p) return;
       var s = p.pc.connectionState;
       if (s !== 'connecting') { clearTimeout(p.connT); p.connT = 0; }
-      if (s === 'connected') { p.connected = true; cvVoiceFirst(p); cvLive(); cvPeerUi(); if (!p.pathSaid) { p.pathSaid = 1; setTimeout(function () { cvPathLog(p, 'connected'); }, 1500); } }
+      if (s === 'connected') { p.connected = true; if (!p.upAt) p.upAt = Date.now(); cvRejoinDone(c, id); cvVoiceFirst(p); cvLive(); cvPeerUi(); if (!p.pathSaid) { p.pathSaid = 1; setTimeout(function () { cvPathLog(p, 'connected'); }, 1500); } }
       else if (s === 'connecting' && !c.group && !p.connT) {
         /* both phones answered and look for a way to each other: not found within 25 s, it will not come */
         p.connT = setTimeout(function () { if (CV === c && c.peers[id] === p && !p.connected && p.pc.connectionState === 'connecting') { cvPathLog(p, 'not found in 25 s' + (noRelay ? ' (no call relay set up)' : '')); cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); } }, 25000);
       }
-      else if (s === 'disconnected') { if (!c.group) cvStatus(ct('reconnecting')); p.connected = false; cvPeerUi(); cvPathLog(p, 'lost: reconnecting'); }
+      else if (s === 'disconnected') {
+        if (!c.group) cvStatus(ct('reconnecting')); p.connected = false; cvPeerUi(); cvPathLog(p, 'lost: reconnecting');
+        /* 2.2.8: a rider's line that does not come back by itself within 6 s is made again (see cvRejoin) */
+        if (c.group) cvRejoin(c, id, 6000);
+      }
       else if (s === 'failed') {
         cvPathLog(p, 'failed' + (noRelay ? ' (no call relay set up)' : ' (the relay did not help either)'));
         if (!c.group) { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); }
-        else { cvSend({ type: 'tem-call-peer-fail', peer: id }); cvPeerGone(id); }
+        /* 2.2.8: a group call / Ride Talk keeps the rider (… on their picture) and the line is made again (cvRejoin).
+           Before, the rider was dropped on both phones and nothing connected them again: those two did not hear each
+           other until one of them left and joined again */
+        else { p.connected = false; cvPeerUi(); cvRejoin(c, id, 0); }
       }
     };
-    p.pc.oniceconnectionstatechange = function () { if (CV === c && c.peers[id] === p && (p.pc.iceConnectionState === 'connected' || p.pc.iceConnectionState === 'completed')) { p.connected = true; cvLive(); cvPeerUi(); } };
+    p.pc.oniceconnectionstatechange = function () { if (CV === c && c.peers[id] === p && (p.pc.iceConnectionState === 'connected' || p.pc.iceConnectionState === 'completed')) { p.connected = true; if (!p.upAt) p.upAt = Date.now(); cvRejoinDone(c, id); cvLive(); cvPeerUi(); } };
+    /* 2.2.8: a rider's line made again: their picture stays on the screen meanwhile */
+    if (c.group && old) cvPeerUi();
     return p;
   }
   /* who is talking in a group call (a ring around their picture). 2.1.5: the voice level comes with the call itself (what
@@ -1938,10 +1957,14 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   /* ===== 2.2.7 Ride Talk: a hands-free group intercom =====
      Riders talk at any time (no button): a voice gate sends the microphone only while you speak (wind and engine noise
      between words are not sent), and while anyone speaks the phone app lowers other apps' music (navigation-voice style);
-     about 1.6 s after the talk stops it comes back. The levels are read every 50 ms from a small worker clock (a page's
+     about 1.6 s after the talk stops it comes back (2.2.8: 2.5 s). The levels are read every 50 ms (2.2.8: 20 ms) from a small worker clock (a page's
      own timers are slowed down a lot while the screen is off); if that clock or the sound reading stops, the gate stays
      open (better too much sound than none). The app page is nudged to check the call meanwhile (new riders join). */
   var TALK_OPT = { duck: true, gate: true };
+  /* 2.2.8: the gate stays open 0.8 s after the last word (was 0.9 s); the music comes back 2.5 s after the last word (was
+     1.6 s: in a conversation it went down and up between every reply, and on an iPhone each change can cut the voice for
+     a moment) */
+  var TALK_HOLD = 800, TALK_DUCK = 2500;
   try { var to0 = JSON.parse(localStorage.getItem('tem_talk') || '{}') || {}; if (to0.duck === false) TALK_OPT.duck = false; if (to0.gate === false) TALK_OPT.gate = false; } catch (e) {}
   function talkOptSave() { try { localStorage.setItem('tem_talk', JSON.stringify(TALK_OPT)); } catch (e) {} }
   function talkOpts() {
@@ -1963,13 +1986,13 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (TALK_W) return;
     var tick = function () { if (CV && CV.tk) talkTick(CV); };
     try {
-      TALK_URL = TALK_URL || URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},50)'], { type: 'text/javascript' }));
+      TALK_URL = TALK_URL || URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},20)'], { type: 'text/javascript' }));
       TALK_W = new Worker(TALK_URL); TALK_W.onmessage = tick;
-    } catch (e) { var iv = setInterval(tick, 50); TALK_W = { terminate: function () { clearInterval(iv); } }; }
+    } catch (e) { var iv = setInterval(tick, 20); TALK_W = { terminate: function () { clearInterval(iv); } }; }
   }
   function talkStart(c) {
     if (c.tk) return;
-    c.tk = { open: true, me: false, duck: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0 };
+    c.tk = { open: true, me: false, duck: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0, prev: 0 };
     talkClock(true);
   }
   function talkStop(c) {
@@ -1985,7 +2008,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var tk = c.tk;
     try { if (tk.ctx) tk.ctx.close(); } catch (e) {}
     try { if (tk.clone) tk.clone.stop(); } catch (e) {}
-    tk.ctx = null; tk.an = null; tk.src = t; tk.floor = 0; tk.zero = 0;
+    tk.ctx = null; tk.an = null; tk.src = t; tk.floor = 0; tk.zero = 0; tk.prev = 0;
     try {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       var ac = new AC(), cl = t.clone(); cl.enabled = true;
@@ -2008,27 +2031,40 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       /* exactly nothing for 1.5 s: the meter is not getting the microphone (the gate stays open) */
       tk.zero = rms === 0 ? tk.zero + gap : 0;
       if (tk.zero > 1500) ok = false;
-    } else if (tk.ctx && tk.ctx.state === 'suspended' && tk.n % 20 === 0) { try { tk.ctx.resume().catch(function () {}); } catch (e) {} }
-    if (ok && rms > 0) tk.floor = !tk.floor ? rms : rms < tk.floor ? tk.floor * 0.85 + rms * 0.15 : tk.floor * 0.997 + rms * 0.003;
-    var voice = ok && rms > Math.max(0.01, tk.floor * 3.2);
+    } else if (tk.ctx && tk.ctx.state !== 'running' && now - (tk.resAt || 0) > 1000) { tk.resAt = now; try { tk.ctx.resume().catch(function () {}); } catch (e) {} }
+    /* 2.2.8: the noise floor follows the level: down fast (0.3 s), up slowly (8 s), and very slowly (30 s) while you talk
+       (a long sentence no longer raises it until the gate closes in the middle of it) */
+    var talking = tk.voiceAt > 0 && now - tk.voiceAt < TALK_HOLD;
+    if (ok && rms > 0) {
+      if (!tk.floor) tk.floor = rms;
+      else if (gap > 0) tk.floor += (rms - tk.floor) * Math.min(1, gap / (rms < tk.floor ? 300 : talking ? 30000 : 8000));
+    }
+    /* 2.2.8: fewer first words cut. The gate opens at a lower level (2.8× the noise, was 3.2×), also on a sudden rise at
+       the start of a word, and once open a lower level keeps it open (2× the noise); the clock runs every 20 ms. Made-up
+       levels (a quiet room, a helmet in the wind, a soft voice): it opened 50–100 ms after a word started, now 20–80 ms,
+       and a 10 s sentence was cut for 2–5 s in the middle, now not at all; noise alone opens it no more than before */
+    var thr = talking ? Math.max(0.0035, tk.floor * 2.0) : Math.max(0.006, tk.floor * 2.8);
+    var rise = !talking && tk.prev > 0 && rms > tk.prev * 2.5 && rms > Math.max(0.005, tk.floor * 2.2);
+    var voice = ok && (rms > thr || rise);
+    tk.prev = ok ? rms : 0;
     if (voice) tk.voiceAt = now;
-    tk.open = !TALK_OPT.gate || !ok || gap > 400 || (tk.voiceAt > 0 && now - tk.voiceAt < 900);
+    tk.open = !TALK_OPT.gate || !ok || gap > 400 || (tk.voiceAt > 0 && now - tk.voiceAt < TALK_HOLD);
     if (t) { var en = !c.muted && tk.open; if (t.enabled !== en) t.enabled = en; }
     /* the others' voices (each 200 ms) */
-    if (tk.n % 4 === 0) cvPeerList().forEach(function (q) {
+    if (now - (tk.lvAt || 0) >= 200) { tk.lvAt = now; cvPeerList().forEach(function (q) {
       var lv = 0;
       try { q.pc.getReceivers().forEach(function (r) { if (r.track && r.track.kind === 'audio' && r.getSynchronizationSources) r.getSynchronizationSources().forEach(function (x) { lv = Math.max(lv, Number(x.audioLevel) || 0); }); }); } catch (e) {}
       q.lvl = Math.max(lv, (q.lvl || 0) * 0.6);
-    });
+    }); }
     var other = cvPeerList().some(function (q) { return !q.muted && (q.lvl || 0) > 0.03; });
     var me = !c.muted && ok && tk.voiceAt > 0 && now - tk.voiceAt < 400;
     if (me || other) tk.anyAt = now;
     if (me !== tk.me) { tk.me = me; var mb = $('cvMute'); if (mb) mb.classList.toggle('talking', me); }
     /* the music: lower while anyone talks, back 1.6 s after */
-    var duck = TALK_OPT.duck && tk.anyAt > 0 && now - tk.anyAt < 1600;
+    var duck = TALK_OPT.duck && tk.anyAt > 0 && now - tk.anyAt < TALK_DUCK;
     if (duck !== tk.duck) { tk.duck = duck; natSend({ t: 'duck', on: duck }); }
     /* the app page checks the call now and then (its own timers are slowed while the screen is off) */
-    if (tk.n % 40 === 0) cvSend({ type: 'tem-call-tick' });
+    if (now - (tk.tickAt || 0) >= 2000) { tk.tickAt = now; cvSend({ type: 'tem-call-tick' }); }
   }
   function cvPeerAudio(id) {
     var a = $('cva_' + id);
@@ -2051,10 +2087,113 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (k[0] === 'cam') { p.camOff = k[1] === '0'; if (!c.group) { if (p.camOff) cvAskHide(); cvDraw(); return; } }
     cvPeerUi();
   }
+  /* ===== 2.2.8: a rider's lost line is made again (Ride Talk, group calls) =====
+     A line between two phones can break during a ride: the network changes (Wi-Fi / mobile data, a weak area), or a phone
+     was locked or asleep for a while. One of the two phones offers a new line, the "lead": the rider whose user name
+     comes first (the app page says who this phone is; an older app page does not: then the phone that made the first
+     offer). It offers at once, then 12 s, 20 s and 30 s later and every 30 s while the rider is in the talk and not
+     connected. The other phone offers only after 30 s or more (the lead may run an older launcher that never offers
+     again). Offers that cross are sorted out the same way on both phones (cvKeepMine); an offer without an answer is
+     made again 20 s later; a phone back on the screen offers at once (cvWake). Meanwhile the rider stays on the screen
+     (… on their picture). */
+  function cvLead(c, p) { return c.me ? c.me < p.id : !!p.off; }
+  function cvRj(c, id) { c.rj = c.rj || {}; return c.rj[id] || (c.rj[id] = { n: 0, t: 0, at: 0 }); }
+  function cvRejoin(c, id, ms, now) {
+    if (CV !== c || !c.group) return;
+    var p = c.peers[id]; if (!p || !(c.me || p.off)) return;
+    var r = cvRj(c, id), lead = cvLead(c, p);
+    if (now) {
+      /* an offer made in the last 5 s is still waiting for its answer */
+      if (Date.now() - r.at < 5000) return;
+      clearTimeout(r.t); r.t = 0;
+    } else if (!lead) ms = Math.max(ms, 30000) + Math.floor(Math.random() * 5000);
+    if (r.t) return;
+    r.t = setTimeout(function () {
+      r.t = 0;
+      var q = c.peers[id];
+      if (CV !== c || !q || q.connected || !(c.me || q.off)) return;
+      /* an answer came a moment ago, or this phone answered their offer a moment ago: the line is still being made */
+      if (q.pc.connectionState !== 'failed' && ((q.ansAt && Date.now() - q.ansAt < 15000) || (!q.off && Date.now() - (q.at || 0) < 15000))) { cvRejoin(c, id, 5000); return; }
+      r.n++;
+      rcvLog('rider line made again (' + r.n + ')');
+      cvOffer(id, q.name, q.ice, q.ini);
+      cvRejoin(c, id, [12000, 20000][r.n - 1] || 30000);
+    }, ms);
+  }
+  /* 2.2.8: an offer was sent: no answer and no line within 20 s = it is made again */
+  function cvRejoinSent(c, id) { cvRj(c, id).at = Date.now(); cvRejoin(c, id, 20000); }
+  /* 2.2.8: an offer from a rider while this phone's own offer to them waits for its answer (offers that crossed: one
+     joined again while the other was making the lost line again). If both phones took the other's offer, both would
+     answer and wait for good. Both decide the same way: the lead keeps its own offer and the other phone answers it
+     (without user names: the offer with the higher session number is kept). An offer that comes within 8 s after the
+     lead's new line was made crossed it and is left alone too */
+  function cvSid(sdp) { var m = /^o=\S* (\d+) /m.exec(String(sdp || '')); return m ? m[1] : ''; }
+  function cvSidWins(a, b) { a = cvSid(a); b = cvSid(b); return a.length !== b.length ? a.length > b.length : a > b; }
+  function cvKeepMine(c, id, offer) {
+    var p = c.peers[id]; if (!p || !p.pc) return false;
+    var pend = p.pc.signalingState === 'have-local-offer';
+    var keep = pend ? (c.me ? cvLead(c, p) : cvSidWins(p.pc.localDescription && p.pc.localDescription.sdp, offer))
+      : !!(c.me && cvLead(c, p) && p.connected && Date.now() - (p.upAt || 0) < 8000);
+    if (!keep) return false;
+    rcvLog('crossed offer left alone');
+    /* the own offer may be one the other phone never saw (it joined again since, and its server copy was cleared): made
+       again now, or 6.5 s after it was sent when no answer comes by then */
+    if (pend) {
+      var r = cvRj(c, id), age = Date.now() - r.at;
+      if (age >= 5000) cvRejoin(c, id, 0, true); else { clearTimeout(r.t); r.t = 0; cvRejoin(c, id, 6500 - age); }
+    }
+    return true;
+  }
+  /* 2.2.8: the answer names the offer it answers (its session number in the description's unused name line) */
+  function cvTag(sdp, offer) { var n = cvSid(offer); return n ? String(sdp).replace(/^s=.*$/m, 's=tem-' + n) : sdp; }
+  function cvRejoinDone(c, id) { var r = c.rj && c.rj[id]; if (r) { clearTimeout(r.t); r.t = 0; r.n = 0; } }
+  /* 2.2.8: the others' voices play again if the phone stopped their players (the screen locked, a phone call): the
+     one-to-one player and, in a group call / Ride Talk, every rider's own player (before: the one-to-one player only) */
+  function cvPlayAll(c) {
+    try {
+      var list = [$('cvAudio')].concat(Array.prototype.slice.call(document.querySelectorAll('#cvAudios audio')));
+      list.forEach(function (au) { if (au && au.srcObject && au.paused) au.play().catch(function () {}); });
+    } catch (e) {}
+  }
+  /* 2.2.8: the app is back on the screen (unlocked, opened again) or the phone's sound is back after an interruption (a
+     phone call, Siri, an alarm). Before, only the one-to-one voice was started again, and the microphone was checked
+     only at the watch's next rounds (in a Ride Talk often not at all). Now, at once:
+     - the others' voices play again (each rider's player);
+     - the microphone: stopped or gone = opened again now; still muted by the phone 1.5 s later = opened again;
+     - Ride Talk's level meter (the voice gate) runs again (the iPhone stops its sound reader while it is locked);
+     - riders whose line was lost are offered a new line now (cvRejoin). */
+  function cvWake(why) {
+    var c = CV; if (!c) return;
+    cvPlayAll(c);
+    if (c.st !== 'live' || document.visibilityState !== 'visible') return;
+    rcvLog('back: ' + why);
+    var tk = c.tk;
+    if (tk && tk.ctx && tk.ctx.state !== 'running') {
+      try { tk.ctx.resume().catch(function () {}); } catch (e) {}
+      setTimeout(function () { if (CV === c && c.tk === tk && tk.ctx && tk.ctx.state !== 'running') tk.src = null; }, 800);
+    }
+    cvMicCheck(c, 0);
+    /* (a line still being made is left alone: 20 s, or 30 s on the phone that is not the lead) */
+    if (c.group) cvPeerList().forEach(function (p) {
+      var st = p.pc && p.pc.connectionState, age = Date.now() - (p.at || 0);
+      if (!p.connected && (cvLead(c, p) ? st === 'failed' || st === 'disconnected' || age > 20000 : age > 30000)) cvRejoin(c, p.id, 0, true);
+    });
+  }
+  function cvMicCheck(c, n) {
+    if (CV !== c || c.muted || c.micBusy || !c.local || document.visibilityState !== 'visible') return;
+    var t = c.local.getAudioTracks()[0];
+    if (!t || t.readyState === 'ended') { c.lastFix = Date.now(); cvMicFix(c, false); return; }
+    if (t.muted) {
+      if (n < 2) setTimeout(function () { cvMicCheck(c, n + 1); }, 750);
+      else { c.lastFix = Date.now(); cvMicFix(c, false); }
+    }
+  }
   function cvPeerGone(id, quiet) {
     var c = CV; if (!c) return;
     var p = c.peers[id]; if (!p) return;
     delete c.peers[id];
+    /* 2.2.8: a rider who left (not a line made again): no more new lines to them */
+    if (!quiet && c.rj && c.rj[id]) { clearTimeout(c.rj[id].t); delete c.rj[id]; }
     try { p.pc.close(); } catch (e) {}
     var a = $('cva_' + id); if (a) { a.srcObject = null; a.remove(); }
     var t = $('cvt_' + id); if (t) t.remove();
@@ -2104,25 +2243,41 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var c = CV; if (!c) return;
     cvMedia().then(function () {
       var p = cvNewPeer(peer, name, ice, ini);
+      /* 2.2.8: this phone made the offer to that rider (with an older app page: the one that offers again) */
+      p.off = true;
       return p.pc.createOffer().then(function (o) { return p.pc.setLocalDescription(o); }).then(function () { return cvGather(p.pc, p.ice); })
-        .then(function () { if (CV === c && c.peers[peer] === p) cvSend({ type: 'tem-call-sig', peer: peer, kind: 'offer', sdp: p.pc.localDescription.sdp }); });
+        .then(function () {
+          if (CV !== c || c.peers[peer] !== p) return;
+          cvSend({ type: 'tem-call-sig', peer: peer, kind: 'offer', sdp: p.pc.localDescription.sdp });
+          if (c.group) cvRejoinSent(c, peer);
+        });
     }).catch(function (e) { cvFail(c, e); });
   }
   function cvAnswerTo(peer, name, ice, offer, ini) {
     var c = CV; if (!c) return;
+    /* 2.2.8: offers that crossed (see cvKeepMine) */
+    if (c.group && cvKeepMine(c, peer, offer)) return;
     cvMedia().then(function () {
       var p = cvNewPeer(peer, name, ice, ini);
       return p.pc.setRemoteDescription({ type: 'offer', sdp: cvOpus(String(offer || '')) }).then(function () { return p.pc.createAnswer(); })
         .then(function (a) { return p.pc.setLocalDescription(a); }).then(function () { return cvGather(p.pc, p.ice); })
-        .then(function () { if (CV === c && c.peers[peer] === p) cvSend({ type: 'tem-call-sig', peer: peer, kind: 'answer', sdp: p.pc.localDescription.sdp }); });
+        .then(function () { if (CV === c && c.peers[peer] === p) cvSend({ type: 'tem-call-sig', peer: peer, kind: 'answer', sdp: c.group ? cvTag(p.pc.localDescription.sdp, offer) : p.pc.localDescription.sdp }); });
     }).catch(function (e) { cvFail(c, e); });
   }
   function cvGo(d) {
     var c = CV; if (!c) return;
     c.cid = String(d.cid || '');
     if (c.group) {
+      /* 2.2.8: this phone's user name (a 2.2.8 app page gives it): which phone offers a lost line again (cvLead) */
+      if (d.me) c.me = String(d.me).slice(0, 40);
       /* 2.2.7: the group's call may be Ride Talk (or not), whatever was tapped: the server says */
-      if (typeof d.talk === 'boolean' && d.talk !== !!c.talk) { c.talk = d.talk; if (c.talk) c.video = false; cvDraw(); }
+      if (typeof d.talk === 'boolean' && d.talk !== !!c.talk) {
+        c.talk = d.talk; if (c.talk) c.video = false;
+        /* 2.2.8: Ride Talk was tapped but the group's call is a normal one: the phone app's talk mode ends again, and the
+           microphone is the earpiece's (it was opened as the loudspeaker's at the tap) */
+        if (!c.talk && c.natOn) { natSend({ t: 'talk', on: false }); c.natOn = false; c.spk = false; audSwitch(c); }
+        cvDraw();
+      }
       talkEarly(c);
       cvStatus(ct('connecting')); cvMedia().then(function () { if (CV === c && !c.t0) cvLive(); }).catch(function () {}); return;
     }
@@ -2183,7 +2338,17 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   function cvAnswer(sdp, peer) {
     var c = CV, p = c && c.peers[peer || 'p']; if (!p) return;
     c.toneDone = true; cvToneStop(); if (!c.group) cvStatus(ct('connecting'));
-    p.pc.setRemoteDescription({ type: 'answer', sdp: cvOpus(String(sdp || '')) }).catch(function () { if (!c.group) { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(ct('failed')); } else cvPeerGone(peer); });
+    /* 2.2.8: a late answer to an earlier offer (the line was made again since) is left alone. A new launcher names the
+       offer it answers (cvTag): an answer to another offer of this phone is left alone too */
+    if (c.group && p.pc.signalingState !== 'have-local-offer') return;
+    var tag = c.group && /^s=tem-(\d+)/m.exec(String(sdp || ''));
+    if (tag && tag[1] !== cvSid(p.pc.localDescription && p.pc.localDescription.sdp)) { rcvLog('old answer left alone'); return; }
+    p.ansAt = Date.now();
+    p.pc.setRemoteDescription({ type: 'answer', sdp: cvOpus(String(sdp || '')) }).catch(function () {
+      if (!c.group) { cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(ct('failed')); }
+      /* 2.2.8: a group call / Ride Talk offers again (it dropped the rider before) */
+      else if (CV === c && c.peers[peer] === p) { p.connected = false; p.ansAt = 0; cvPeerUi(); cvRejoin(c, peer, 3000); }
+    });
   }
   function cvLive() {
     var c = CV; if (!c) return;
@@ -2235,19 +2400,29 @@ var APP_URL = String(window.TRIP_APP_URL || '');
      again within about 2 s, quietly (no "Microphone restarted" note in the first 15 s: you only notice that it works). */
   function cvMicWatch(c) {
     if (c.micT) return;
-    var bad = 0, lastE = -1, fixes = 0, lastFix = 0;
+    var bad = 0, lastE = -1;
+    c.fixes = 0; c.lastFix = 0;
     c.liveAt = c.liveAt || Date.now();
     c.micT = setInterval(function () {
       if (CV !== c) { clearInterval(c.micT); return; }
-      try { var au = $('cvAudio'); if (!c.group && au && au.srcObject && au.paused) au.play().catch(function () {}); } catch (e) {}
+      /* 2.2.8: every rider's voice too (it was the one-to-one player only) */
+      cvPlayAll(c);
       if (c.muted || c.micBusy || !c.local) return;
-      /* 2.2.7 Ride Talk: the voice gate sends silence between words (that is not a dead microphone) */
-      if (c.tk && !c.tk.open) { bad = 0; lastE = -1; return; }
+      /* 2.2.8: not while the app is off the screen (locked, another app in front). The phone mutes or silences a web
+         page's microphone then; this watch took that for a dead microphone, stopped it and could not open a new one (a
+         page off the screen may not), three times in a row: after unlocking, the talk had no microphone at all and no try
+         was left. Now the microphone is checked the moment the app is back on the screen (cvWake) */
+      if (document.visibilityState !== 'visible') { bad = 0; lastE = -1; return; }
       var t = c.local.getAudioTracks()[0];
       var dead = !t || t.readyState === 'ended' || t.muted;
+      /* 2.2.7 Ride Talk: the voice gate sends silence between words (that is not a dead microphone).
+         2.2.8: a stopped, missing or muted microphone is fixed also then */
+      if (c.tk && !c.tk.open && !dead) { bad = 0; lastE = -1; return; }
       var go = function (energyDead) {
         bad = dead || energyDead ? bad + 1 : 0;
-        if (bad >= 2 && fixes < 3 && Date.now() - lastFix > 12000) { bad = 0; fixes++; lastFix = Date.now(); cvMicFix(c, Date.now() - c.liveAt < 15000); }
+        /* 2.2.8: 3 tries, 12 s apart, and 3 more after 2 minutes without a try (a Ride Talk can last hours; before, 3 per call) */
+        if (Date.now() - c.lastFix > 120000) c.fixes = 0;
+        if (bad >= 2 && c.fixes < 3 && Date.now() - c.lastFix > 12000) { bad = 0; c.fixes++; c.lastFix = Date.now(); cvMicFix(c, Date.now() - c.liveAt < 15000); }
       };
       var p = cvPeerList()[0];
       if (dead || !p || !p.pc || !p.pc.getStats || c.st !== 'live') { go(false); return; }
@@ -2263,6 +2438,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   }
   function cvMicFix(c, quiet) {
     if (CV !== c || !c.local || !navigator.mediaDevices) return;
+    /* 2.2.8: only with the app on the screen: a page off the screen may not open a microphone, and the old one would be
+       stopped for nothing */
+    if (document.visibilityState !== 'visible' || c.micBusy) return;
     c.micBusy = true;
     var old = c.local.getAudioTracks()[0];
     /* the old one first: a new request would only get another copy of the same stopped microphone */
