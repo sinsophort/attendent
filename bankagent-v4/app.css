@@ -1552,3 +1552,9 @@ button.sh-chip:hover { border-color: var(--violet); }
 .rs-pick .rs-year { min-width: 92px; }
 .rs-pick .rs-month { min-width: 158px; }
 @media (max-width: 640px) { .rs-pick { width: 100%; } .rs-pick .rs-year { flex: 0 0 104px; } .rs-pick .rs-month { flex: 1 1 auto; min-width: 0; } }
+
+/* v4.20.1: Monthly roster — Nº (table: its own column, fixed on the left with the bank; cards: a badge) */
+.roster .sticky.rs-no { left: 0; width: 42px; min-width: 42px; max-width: 42px; padding: 0 4px; text-align: center; font-family: var(--num); font-weight: 800; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.roster th.sticky.rs-no { color: var(--muted); }
+.roster .sticky.rs-bk { left: 42px; }
+.rs-ch .bk-no { align-self: center; }
