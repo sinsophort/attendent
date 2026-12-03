@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.20.0';
+const APP_VERSION = '4.20.1';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -2878,8 +2878,9 @@ function drawRoster(box, r, updating) {
     const sum = html`<div class="rs-sum"><span><b>${rows.length}</b> ${L('ធនាគារ', 'banks')}</span><span><i class="sw B"></i><b>${tot.B}</b> ${L('ថ្ងៃ Big', 'Big days')}</span><span><i class="sw S"></i><b>${tot.S}</b> ${L('ថ្ងៃ Small', 'Small days')}</span>${tot.X ? html`<span><i class="sw X"></i><b>${tot.X}</b> Stop</span>` : ''}</div>`;
     if (!rows.length) { mount(box, html`${sum}${emptyBox('🔍', L('រកមិនឃើញ', 'No match'))}`); return; }
     if (rosterView() === 'cards') {
-      mount(box, html`${sum}<div class="rs-cards">${rows.map(x => { const p = splitDays(x.monthDays); const c = rosterCount(x.days); return html`<button type="button" class="rs-card" data-act="rosterBank" data-rec="${x.recordId}" style="${x.color ? '--rc:' + x.color : ''}">
-        <div class="rs-ch">${bankIcon(x.bankType, 'logo')}
+      // v4.20.1: Nº = position in the list shown (1, 2, 3 … after a search too)
+      mount(box, html`${sum}<div class="rs-cards">${rows.map((x, i) => { const p = splitDays(x.monthDays); const c = rosterCount(x.days); return html`<button type="button" class="rs-card" data-act="rosterBank" data-rec="${x.recordId}" style="${x.color ? '--rc:' + x.color : ''}">
+        <div class="rs-ch"><span class="bk-no" aria-label="Nº ${i + 1}">${i + 1}</span>${bankIcon(x.bankType, 'logo')}
           <div class="grow"><div class="b ellipsis">${x.bankType} • <span class="mono">${x.bankNumber}</span></div><div class="xs muted ellipsis">${x.bankName}${agentVisible() && x.agent ? ' • ' + x.agent : ''}${x.staff ? ' • 👤 ' + x.staff : ''}</div></div>
           <div class="rs-num"><b>${p.main}</b><span>${L('ខែនេះ', 'this month')}</span></div></div>
         <div class="rs-strip" style="grid-template-columns:repeat(${x.days.length},minmax(0,1fr))">${x.days.map((v, i) => html`<i class="${v || 'none'} ${isCur && i + 1 === now.d ? 'today' : ''}" title="${i + 1}${v ? ' • ' + v : ''}"></i>`)}</div>
@@ -2889,8 +2890,8 @@ function drawRoster(box, r, updating) {
       return;
     }
     const dow = d => ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(r.year, r.month - 1, d).getDay()];
-    mount(box, html`${sum}<div class="roster-wrap"><table class="roster"><thead><tr><th class="sticky">${t('banks')} (${rows.length})</th>${days.map(d => html`<th class="${isCur && d === now.d ? 'today' : ''}">${d}<br><span class="xs">${dow(d)}</span></th>`)}<th>${t('count1M')}</th><th>${t('totalUse')}</th><th>${t('staffInUse')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}</tr></thead>
-      <tbody>${rows.map(x => html`<tr class="rs-row" data-act="rosterBank" data-rec="${x.recordId}" title="${L('ចុចដើម្បីមើលព័ត៌មាន', 'Tap to see details')}"><td class="sticky" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><span class="rs-bank b">${x.bankType} • ${x.bankNumber} <span class="rs-i">ⓘ</span></span><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
+    mount(box, html`${sum}<div class="roster-wrap"><table class="roster"><thead><tr><th class="sticky rs-no">Nº</th><th class="sticky rs-bk">${t('banks')} (${rows.length})</th>${days.map(d => html`<th class="${isCur && d === now.d ? 'today' : ''}">${d}<br><span class="xs">${dow(d)}</span></th>`)}<th>${t('count1M')}</th><th>${t('totalUse')}</th><th>${t('staffInUse')}</th>${agentVisible() ? html`<th>${t('agent')}</th>` : ''}</tr></thead>
+      <tbody>${rows.map((x, i) => html`<tr class="rs-row" data-act="rosterBank" data-rec="${x.recordId}" title="${L('ចុចដើម្បីមើលព័ត៌មាន', 'Tap to see details')}"><td class="sticky rs-no">${i + 1}</td><td class="sticky rs-bk" style="${x.color ? 'box-shadow:inset 4px 0 0 ' + x.color : ''}"><span class="rs-bank b">${x.bankType} • ${x.bankNumber} <span class="rs-i">ⓘ</span></span><div class="xs muted ellipsis" style="max-width:200px">${x.bankName} • ${hv(x.startDate)}${x.stopDate ? ' → ' + x.stopDate : ''}</div></td>
         ${x.days.map(v => html`<td class="d ${v}">${v}</td>`)}<td class="sum">${useCell(x.monthDays)}</td><td class="sum">${useCell(x.totalDays)}</td><td class="sum">${hv(x.staff)}</td>${agentVisible() ? html`<td class="sum">${hv(x.agent)}</td>` : ''}</tr>`)}</tbody></table></div>`);
     if (updating) box.insertAdjacentHTML('afterbegin', rv(html`<div class="upd-row">${updatingTag()}</div>`));
     const w = $('.roster-wrap', box);
