@@ -418,7 +418,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 53, LUPD = false;
+  var LAUNCHER_V = 54, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -1442,7 +1442,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
        checked 1.5 s later (iOS can take the call's sound away when the music comes back up). tap: the iPhone app 2.2.9
        raises the music during the talk only for this tap */
     on('cvDuck', function () { TALK_OPT.duck = !TALK_OPT.duck; talkOptSave(); if (!TALK_OPT.duck && CV.tk && CV.tk.duck) { CV.tk.duck = false; CV.tk.duckNow = false; natSend({ t: 'duck', on: false, tap: true }); if (talkDuckKeep()) { var c0 = CV; setTimeout(function () { if (CV === c0) cvWake('music back'); }, 1500); } } cvDraw(); });
-    on('cvGate', function () { TALK_OPT.gate = !TALK_OPT.gate; talkOptSave(); cvDraw(); });
+    /* website 54: the meter is opened / closed at the next tick (the iPhone has no meter while the gate is off) */
+    on('cvGate', function () { talkGateSet(!talkGate()); if (CV.tk) CV.tk.src = null; rcvLog('ride talk: voice gate ' + (talkGate() ? 'on' : 'off') + ' (tapped)'); cvDraw(); });
     cvPeerUi();
   }
   /* ===== 2.2.7: the route menu =====
@@ -2040,6 +2041,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var servers = (Array.isArray(ice) ? ice : []).filter(function (s) { return s && s.urls; }).slice(0, 6);
     var p = { id: id, name: name || '', ini: ini || '', pc: new RTCPeerConnection({ iceServers: servers, bundlePolicy: 'max-bundle' }), connected: false, ice: servers, at: Date.now() };
     c.peers[id] = p;
+    c.ixs = c.ixs || {}; p.ix = c.ixs[id] || (c.ixs[id] = Object.keys(c.ixs).length + 1);
     var w = c.who && c.who[id]; if (w) { p.photo = w.photo || ''; p.color = w.color || ''; }
     c.local.getTracks().forEach(function (t) { p.pc.addTrack(t, c.local); });
     /* a small direct line next to the call: "I hung up", "muted", "camera off" arrive at once (no server round trip) */
@@ -2072,6 +2074,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       } else {
         var au = c.group ? cvPeerAudio(id) : $('cvAudio');
         if (au.srcObject !== st) { au.srcObject = st; au.play().catch(function () {}); if (c.group) cvSpeakWatch(); }
+        /* website 54: see cvKick */
+        if (cvIos() && !e.track.__kickOn) { e.track.__kickOn = 1; e.track.addEventListener('unmute', function () { if (CV === c && c.peers[id] === p && document.visibilityState === 'visible' && Date.now() - (au.__kick || 0) > 30000) cvKick(au, true); }); }
         if (NAT.on && c.natOn) setTimeout(function () { if (CV === c) natSend({ t: 'call', st: 'live', video: !!c.video && !c.camOff, spk: !!c.spk, talk: !!c.talk }); }, 250);
       }
     };
@@ -2083,7 +2087,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (CV !== c || c.peers[id] !== p) return;
       var s = p.pc.connectionState;
       if (s !== 'connecting') { clearTimeout(p.connT); p.connT = 0; }
-      if (s === 'connected') { p.connected = true; if (!p.upAt) p.upAt = Date.now(); cvRejoinDone(c, id); cvVoiceFirst(p); cvLive(); cvPeerUi(); if (!p.pathSaid) { p.pathSaid = 1; setTimeout(function () { cvPathLog(p, 'connected'); }, 1500); } }
+      if (s === 'connected') { p.connected = true; if (!p.upAt) p.upAt = Date.now(); cvRejoinDone(c, id); cvVoiceFirst(p); cvLive(); cvPeerUi(); cvUp(c, p); if (!p.pathSaid) { p.pathSaid = 1; setTimeout(function () { cvPathLog(p, 'connected'); }, 1500); } }
       else if (s === 'connecting' && !c.group && !p.connT) {
         /* both phones answered and look for a way to each other: not found within 25 s, it will not come */
         p.connT = setTimeout(function () { if (CV === c && c.peers[id] === p && !p.connected && p.pc.connectionState === 'connecting') { cvPathLog(p, 'not found in 25 s' + (noRelay ? ' (no call relay set up)' : '')); cvSend({ type: 'tem-call-fail', err: 'net' }); cvStop(failMsg()); } }, 25000);
@@ -2122,7 +2126,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
             r.getSynchronizationSources().forEach(function (x) { lv = Math.max(lv, Number(x.audioLevel) || 0); });
           });
         } catch (e) {}
-        q.lvl = Math.max(lv, (q.lvl || 0) * 0.6);
+        q.lvl = Math.max(lv, (q.lvl || 0) * 0.6); if (lv > 0.03 && !q.heard) cvHeard(c, q);
         var t = $('cvt_' + q.id); if (t) t.classList.toggle('speaking', q.lvl > 0.05 && !q.muted);
       });
       /* 2.2.9: "🔊 Dara" at the top while Dara talks */
@@ -2143,9 +2147,20 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var TALK_HOLD = 800, TALK_DUCK = 2500;
   try { var to0 = JSON.parse(localStorage.getItem('tem_talk') || '{}') || {}; if (to0.duck === false) TALK_OPT.duck = false; if (to0.gate === false) TALK_OPT.gate = false; } catch (e) {}
   function talkOptSave() { try { localStorage.setItem('tem_talk', JSON.stringify(TALK_OPT)); } catch (e) {} }
+  /* website 54: two iPhones in a Ride Talk did not hear each other until an Android rider joined. On the iPhone the
+     voice gate (the microphone switched off between words, measured by a Web Audio meter) is off unless the person
+     turns "Voice only" on there (its own setting): an open Web Audio player on the iPhone already broke the call's
+     sound once (2.1.5). Silence still stays off the line (Opus DTX) */
+  var TALK_IOS = { gate: false };
+  try { var ti0 = JSON.parse(localStorage.getItem('tem_talk_ios') || '{}') || {}; if (ti0.gate === true) TALK_IOS.gate = true; } catch (e) {}
+  function talkGate() { return cvIos() ? TALK_IOS.gate : TALK_OPT.gate; }
+  function talkGateSet(v) {
+    if (cvIos()) { TALK_IOS.gate = !!v; try { localStorage.setItem('tem_talk_ios', JSON.stringify(TALK_IOS)); } catch (e) {} }
+    else { TALK_OPT.gate = !!v; talkOptSave(); }
+  }
   function talkOpts() {
     return '<div class="cv-topts">' + (NAT.on && NAT.talk ? '<button type="button" id="cvDuck" class="cv-chip' + (TALK_OPT.duck ? ' on' : '') + '">🎵 ' + ct('duck') + '</button>' : '') +
-      '<button type="button" id="cvGate" class="cv-chip' + (TALK_OPT.gate ? ' on' : '') + '">🎙️ ' + ct('gate') + '</button></div>';
+      '<button type="button" id="cvGate" class="cv-chip' + (talkGate() ? ' on' : '') + '">🎙️ ' + ct('gate') + '</button></div>';
   }
   /* the phone app is told before the microphone opens (iPhone: mixed with other apps' music; Android: the call's sound) */
   function talkEarly(c) {
@@ -2168,8 +2183,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   }
   function talkStart(c) {
     if (c.tk) return;
-    c.tk = { open: true, me: false, duck: false, duckNow: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0, prev: 0 };
+    c.tk = { open: true, me: false, duck: false, duckNow: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0, prev: 0, alive: false };
     talkClock(true);
+    rcvLog('ride talk: voice gate ' + (talkGate() ? 'on' : 'off (iPhone: the microphone stays on)'));
   }
   /* 2.2.9: the iPhone app keeps the music lowered until the Ride Talk ends (see talkTick) */
   function talkDuckKeep() { return !!(NAT.on && NAT.platform === 'ios'); }
@@ -2186,7 +2202,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var tk = c.tk;
     try { if (tk.ctx) tk.ctx.close(); } catch (e) {}
     try { if (tk.clone) tk.clone.stop(); } catch (e) {}
-    tk.ctx = null; tk.an = null; tk.src = t; tk.floor = 0; tk.zero = 0; tk.prev = 0;
+    tk.ctx = null; tk.an = null; tk.src = t; tk.floor = 0; tk.zero = 0; tk.prev = 0; tk.alive = false; tk.zeroSaid = false;
+    /* website 54: the iPhone without the gate has no meter (my level then comes from the call's statistics) */
+    if (cvIos() && !talkGate()) return;
     try {
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       var ac = new AC(), cl = t.clone(); cl.enabled = true;
@@ -2208,12 +2226,18 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       if (ok) { var sum = 0; for (var i = 0; i < tk.buf.length; i++) sum += tk.buf[i] * tk.buf[i]; rms = Math.sqrt(sum / tk.buf.length); }
       /* exactly nothing for 1.5 s: the meter is not getting the microphone (the gate stays open) */
       tk.zero = rms === 0 ? tk.zero + gap : 0;
-      if (tk.zero > 1500) ok = false;
     } else if (tk.ctx && tk.ctx.state !== 'running' && now - (tk.resAt || 0) > 1000) { tk.resAt = now; try { tk.ctx.resume().catch(function () {}); } catch (e) {} }
+    if (ok && tk.zero > 1500 && !tk.zeroSaid) { tk.zeroSaid = true; rcvLog('ride talk: the meter gets no sound (the microphone stays on)'); }
+    if (tk.zero > 1500) ok = false;
+    /* website 54: no meter (the iPhone without the gate): my level comes from the call's own statistics (4 times a
+       second), for the music lowering and the ring on my button only (the microphone stays on) */
+    if (!tk.an && now - (tk.stAt || 0) >= 250) { tk.stAt = now; talkSrcLvl(c, tk); }
+    var ext = !tk.an && tk.extAt > 0 && now - tk.extAt < 1200;
+    if (ext) rms = tk.ext;
     /* 2.2.8: the noise floor follows the level: down fast (0.3 s), up slowly (8 s), and very slowly (30 s) while you talk
        (a long sentence no longer raises it until the gate closes in the middle of it) */
     var talking = tk.voiceAt > 0 && now - tk.voiceAt < TALK_HOLD;
-    if (ok && rms > 0) {
+    if ((ok || ext) && rms > 0) {
       if (!tk.floor) tk.floor = rms;
       else if (gap > 0) tk.floor += (rms - tk.floor) * Math.min(1, gap / (rms < tk.floor ? 300 : talking ? 30000 : 8000));
     }
@@ -2223,19 +2247,22 @@ var APP_URL = String(window.TRIP_APP_URL || '');
        and a 10 s sentence was cut for 2–5 s in the middle, now not at all; noise alone opens it no more than before */
     var thr = talking ? Math.max(0.0035, tk.floor * 2.0) : Math.max(0.006, tk.floor * 2.8);
     var rise = !talking && tk.prev > 0 && rms > tk.prev * 2.5 && rms > Math.max(0.005, tk.floor * 2.2);
-    var voice = ok && (rms > thr || rise);
-    tk.prev = ok ? rms : 0;
+    var voice = (ok || ext) && (rms > thr || rise);
+    tk.prev = ok || ext ? rms : 0;
     if (voice) tk.voiceAt = now;
-    tk.open = !TALK_OPT.gate || !ok || gap > 400 || (tk.voiceAt > 0 && now - tk.voiceAt < TALK_HOLD);
+    /* website 54: the gate closes only after its meter has heard the microphone once (since this microphone opened) */
+    if (voice && ok && !tk.alive) { tk.alive = true; rcvLog('ride talk: the meter hears the microphone'); }
+    tk.open = !talkGate() || !ok || !tk.alive || gap > 400 || (tk.voiceAt > 0 && now - tk.voiceAt < TALK_HOLD);
     if (t) { var en = !c.muted && tk.open; if (t.enabled !== en) t.enabled = en; }
     /* the others' voices (each 200 ms) */
     if (now - (tk.lvAt || 0) >= 200) { tk.lvAt = now; cvPeerList().forEach(function (q) {
       var lv = 0;
       try { q.pc.getReceivers().forEach(function (r) { if (r.track && r.track.kind === 'audio' && r.getSynchronizationSources) r.getSynchronizationSources().forEach(function (x) { lv = Math.max(lv, Number(x.audioLevel) || 0); }); }); } catch (e) {}
-      q.lvl = Math.max(lv, (q.lvl || 0) * 0.6);
+      q.lvl = Math.max(lv, (q.lvl || 0) * 0.6); if (lv > 0.03 && !q.heard) cvHeard(c, q);
     }); }
     var other = cvPeerList().some(function (q) { return !q.muted && (q.lvl || 0) > 0.03; });
-    var me = !c.muted && ok && tk.voiceAt > 0 && now - tk.voiceAt < 400;
+    var me = !c.muted && (ok || ext) && tk.voiceAt > 0 && now - tk.voiceAt < 400;
+    if (me && !tk.meSaid) { tk.meSaid = true; rcvLog('ride talk: my voice is heard (' + (ok ? 'meter' : 'statistics') + ')'); }
     if (me || other) tk.anyAt = now;
     if (me !== tk.me) { tk.me = me; var mb = $('cvMute'); if (mb) mb.classList.toggle('talking', me); var mt = $('cvt___me'); if (mt) mt.classList.toggle('speaking', me); }
     /* the music: lower while anyone talks, back 2.5 s after.
@@ -2252,6 +2279,82 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* the app page checks the call now and then (its own timers are slowed while the screen is off) */
     /* 2.2.9: with how many riders there are and how many lines are up (all up: the page checks the server less often) */
     if (now - (tk.tickAt || 0) >= 2000) { tk.tickAt = now; var tps = cvPeerList(); cvSend({ type: 'tem-call-tick', n: tps.length, up: tps.filter(function (q) { return q.connected; }).length }); }
+  }
+  /* website 54: my microphone's level as the call measures it (the sender's statistics), without Web Audio */
+  function talkSrcLvl(c, tk) {
+    var p = cvPeerList().filter(function (q) { return q.connected && q.pc; })[0]; if (!p) return;
+    var snd = null;
+    try { snd = p.pc.getSenders().filter(function (x) { return x.track && x.track.kind === 'audio'; })[0]; } catch (e) {}
+    var g = snd && snd.getStats ? snd.getStats() : p.pc.getStats ? p.pc.getStats() : null; if (!g) return;
+    g.then(function (r) {
+      var lv = -1;
+      r.forEach(function (x) { if (x.type === 'media-source' && x.kind === 'audio' && x.audioLevel != null) lv = Math.max(lv, Number(x.audioLevel) || 0); });
+      if (lv >= 0 && c.tk === tk) { tk.ext = lv; tk.extAt = Date.now(); }
+    }).catch(function () {});
+  }
+  /* website 54: an iPhone can keep a voice's player silent although the voice arrives (WebKit bug 198545: "calling
+     pause() then play() on the audio element fixes it"). In a Ride Talk of two iPhones nobody heard anybody until an
+     Android rider joined (a new player). The player is started fresh: 1.5 s after a line connects (all players), when a
+     rider's voice first arrives, when the sound comes back after an interruption, and when a muted voice starts again.
+     A fresh start costs about a tenth of a second of the voice. force: also within 4 s of the last one */
+  function cvKick(au, force) {
+    if (!au || !au.srcObject || !cvIos()) return false;
+    var now = Date.now(); if (!force && now - (au.__kick || 0) < 4000) return false;
+    au.__kick = now;
+    var st = au.srcObject;
+    try { au.pause(); } catch (e) {}
+    au.srcObject = null; au.srcObject = st;
+    var pr = au.play(); if (pr && pr.catch) pr.catch(function () {});
+    return true;
+  }
+  function cvKickAll(force) {
+    var n = 0;
+    try { [$('cvAudio')].concat(Array.prototype.slice.call(document.querySelectorAll('#cvAudios audio'))).forEach(function (au) { if (cvKick(au, force)) n++; }); } catch (e) {}
+    return n;
+  }
+  /* a line is up: the players start fresh 1.5 s later (iPhone), and the sound report starts */
+  function cvUp(c, p) {
+    cvSoundWatch(c, p);
+    if (!cvIos() || p.upKick) return;
+    p.upKick = 1;
+    setTimeout(function () { if (CV !== c || c.peers[p.id] !== p || document.visibilityState !== 'visible') return; var n = cvKickAll(true); if (n) rcvLog('voices started fresh (a line connected): ' + n); }, 1500);
+  }
+  /* a rider's voice arrives for the first time on this line */
+  function cvHeard(c, q) {
+    q.heard = Date.now();
+    var k = cvIos() && document.visibilityState === 'visible' && cvKick(c.group ? $('cva_' + q.id) : $('cvAudio'), true);
+    rcvLog((c.group ? 'rider ' + (q.ix || '?') : 'the other phone') + ': voice arrives' + (k ? ' (player started fresh)' : ''));
+  }
+  /* website 54: the iPhone's call sound log: what goes in and out on a line, 12 s after it connects and then each minute
+     (3 times): packets and voice energy received / sent, my microphone, the player, the gate. No names (rider 1, 2 …) */
+  function cvSoundLog(c, p, tag) {
+    if (CV !== c || c.peers[p.id] !== p || !p.pc || !p.pc.getStats) return;
+    p.pc.getStats().then(function (r) {
+      var ip = 0, ie = -1, op = 0, me = -1;
+      r.forEach(function (x) {
+        if (x.kind !== 'audio' && x.mediaType !== 'audio') return;
+        if (x.type === 'inbound-rtp') { ip += Number(x.packetsReceived) || 0; if (x.totalAudioEnergy != null) ie = Math.max(ie, 0) + (Number(x.totalAudioEnergy) || 0); }
+        else if (x.type === 'outbound-rtp') op += Number(x.packetsSent) || 0;
+        else if (x.type === 'media-source' && x.totalAudioEnergy != null) me = Math.max(me, Number(x.totalAudioEnergy) || 0);
+      });
+      if (CV !== c) return;
+      var L = p.slog || (p.slog = { ip: 0, ie: 0, op: 0, me: 0 });
+      var d = function (v, o) { return v < 0 ? '-' : (Math.max(0, v - o)).toFixed(2); };
+      var t = c.local && c.local.getAudioTracks()[0], au = c.group ? $('cva_' + p.id) : $('cvAudio');
+      var tk = c.tk;
+      rcvLog('sound ' + (c.group ? 'rider ' + (p.ix || '?') : 'call') + ' ' + tag + ': in ' + (ip - L.ip) + ' pk e=' + d(ie, L.ie) + ', out ' + (op - L.op) + ' pk e=' + d(me, L.me) +
+        ', mic ' + (!t ? 'none' : t.readyState === 'ended' ? 'ended' : t.muted ? 'muted' : c.muted ? 'off' : 'live') +
+        ', player ' + (!au || !au.srcObject ? 'none' : au.paused ? 'paused' : 'on') +
+        (tk ? ', gate ' + (!talkGate() ? 'off' : !tk.alive ? 'open (meter not sure)' : tk.ctx ? tk.ctx.state : 'no meter') : ''));
+      L.ip = ip; L.ie = Math.max(ie, 0); L.op = op; L.me = Math.max(me, 0);
+    }).catch(function () {});
+  }
+  function cvSoundWatch(c, p) {
+    if (!rcvOn() || p.sw || (p.ix || 0) > 6) return;
+    p.sw = 1;
+    var n = 0;
+    var go = function () { if (CV !== c || c.peers[p.id] !== p) return; cvSoundLog(c, p, n ? n + ' min' : '12 s'); n++; if (n <= 3) setTimeout(go, 60000); };
+    setTimeout(go, 12000);
   }
   function cvPeerAudio(id) {
     var a = $('cva_' + id);
@@ -2354,6 +2457,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     cvPlayAll(c);
     if (c.st !== 'live' || document.visibilityState !== 'visible') return;
     rcvLog('back: ' + why);
+    /* website 54: see cvKick */
+    if (why === 'sound back' || why === 'music back') cvKickAll(true);
     var tk = c.tk;
     if (tk && tk.ctx && tk.ctx.state !== 'running') {
       try { tk.ctx.resume().catch(function () {}); } catch (e) {}
