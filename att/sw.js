@@ -1,14 +1,23 @@
 /* GO/7 Attendance — Service Worker
  * - បើក App លឿន៖ ផ្ទុក App (index.html, icon, font) លើទូរស័ព្ទ ហើយធ្វើបច្ចុប្បន្នភាពនៅពីក្រោយ
  * - មិនផ្ទុកទិន្នន័យ API (Check-in, PIN ...) ទេ — API ជា POST ទៅ Server តែប៉ុណ្ណោះ
- * - ត្រៀមរួចសម្រាប់ Push ពិតប្រាកដ (Cloudflare Worker)
- * ពេលកែ index.html → ប្តូរលេខ VERSION ខាងក្រោម ដើម្បីឱ្យទូរស័ព្ទទាញថ្មី
+ * - Push ពិតប្រាកដ (Cloudflare Worker ផ្ញើ Web Push) ទោះបិទ App ក៏ដោយ
+ * - v4.2: កំណែថ្មីរង់ចាំ → App បង្ហាញប៊ូតុង "Update" → App ផ្ញើ SKIP_WAITING មក
+ * ពេលកែ index.html → ប្តូរលេខ VERSION ខាងក្រោម ដើម្បីឱ្យទូរស័ព្ទដឹងថាមានកំណែថ្មី
  */
-var VERSION = 'go7-v4.0.0';
+var VERSION = 'go7-v4.2.0';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
+  // cache:'reload' = ទាញពី Server ផ្ទាល់ (មិនយកពី HTTP cache ចាស់)
+  e.waitUntil(caches.open(VERSION).then(function (c) {
+    return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); }));
+  }));
+  // មិន skipWaiting ដោយខ្លួនឯងទេ៖ រង់ចាំអ្នកប្រើចុច "Update" (មិនបាត់អ្វីដែលកំពុងវាយ)
+});
+
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', function (e) {

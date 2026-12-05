@@ -203,7 +203,8 @@ button.avatar{padding:0}
   .shell{display:grid;grid-template-columns:252px minmax(0,1fr)}
   .top,.tabs{display:none}
   .side{display:flex;flex-direction:column;position:sticky;top:0;height:100vh;background:var(--night);color:#C9D2EA;padding:22px 14px 16px;overflow-y:auto}
-  .side .logo{width:112px;margin:0 8px 22px}
+  .side>*{flex-shrink:0}
+  .side .logo{width:112px;height:auto;margin:0 8px 22px}
   .side h6{margin:18px 10px 6px;font-size:13px;font-weight:500;color:#7181AB}
   .side a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;color:#C9D2EA;text-decoration:none;font-size:15px;font-weight:500;position:relative}
   .side a:hover{background:rgba(255,255,255,.06);color:#fff}
@@ -832,6 +833,163 @@ button.pd:hover{filter:brightness(1.08)}
 .setup-steps{display:flex;gap:8px;margin:0 0 16px}
 .setup-steps i{flex:1;height:4px;border-radius:3px;background:var(--line)}
 .setup-steps i.on{background:var(--amber)}
+/* ===== v4.2 ===== */
+/* confirm with password (above sheets and the wait box) */
+.pwask{position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:20px;background:rgba(6,11,28,.62);opacity:0;transition:opacity .18s}
+.pwask.show{opacity:1}
+.pwask-card{width:100%;max-width:380px;background:var(--surface);border-radius:var(--r-lg);padding:22px 20px 18px;box-shadow:var(--pop);transform:translateY(10px);transition:transform .2s}
+.pwask.show .pwask-card{transform:none}
+.pwask-card h3{font-size:19px;margin:10px 0 4px}
+.pwask-card .sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+.pwask-ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.pwask-err{color:var(--bad);font-size:13.5px;font-weight:500;min-height:1.2em;margin:-6px 0 10px}
+.pwask-card .btn-row{margin-top:4px}
+.pwask-err:not([hidden]){display:flex;gap:6px;align-items:center}
+/* staff on a computer */
+.pc-note{align-items:flex-start}
+.pc-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pc-links a{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500;font-size:14px}
+.pc-links a:hover{border-color:var(--line-2)}
+/* System Admin home */
+.qtiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:640px){.qtiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.qtile{position:relative;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:92px}
+.qtile:hover{border-color:var(--line-2)}
+.qtile b{font-weight:600;font-size:15px;line-height:1.25}
+.qtile .qi{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--surface-2);color:var(--accent)}
+.qtile .badge{position:absolute;top:10px;right:10px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+/* settings: menu + sub-pages */
+.set-layout{display:block}
+.set-menu-h{margin:0 0 12px}
+.set-menu-h h1{margin:0 0 2px}
+.set-link{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;margin-bottom:8px}
+.set-link:hover{border-color:var(--line-2)}
+.set-link .si{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2);flex:none}
+.set-link .grow{flex:1;min-width:0}
+.set-link b{display:block;font-weight:600;font-size:15px}
+.set-link small{display:block;color:var(--muted);font-size:13px;line-height:1.35;margin-top:1px}
+.set-link .chev{color:var(--muted);flex:none}
+.set-link .pill{display:inline-block;flex:none;max-width:44%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-link.on{border-color:var(--amber);box-shadow:inset 3px 0 0 var(--amber)}
+.set-link.on .si{background:var(--accent-soft);color:var(--accent)}
+.set-link.danger .si{background:var(--bad-soft);color:var(--bad)}
+.set-link.danger b{color:var(--bad)}
+.set-ver{text-align:center;margin:14px 0 4px}
+.set-head{margin-bottom:12px}
+.set-back{display:inline-flex;align-items:center;gap:4px;min-height:36px;color:var(--muted);text-decoration:none;font-weight:500;font-size:14px;margin:-6px 0 4px}
+.set-back:hover{color:var(--ink)}
+.set-desc{margin:-2px 0 0;font-size:14px}
+.set-main>.panel+.panel,.set-main>section+section{margin-top:14px}
+@media (max-width:979px){
+  .set-layout.in-tab .set-menu{display:none}
+  .set-layout:not(.in-tab) .set-main{display:none}
+}
+@media (min-width:980px){
+  .set-layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:24px;align-items:start}
+  .set-menu{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto;padding-right:2px}
+  .set-link{padding:10px 12px;margin-bottom:6px}
+  .set-link small{display:none}
+  .set-link.on small{display:block}
+  .set-link{gap:10px}
+  .set-link b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .set-link .pill{font-size:11.5px;padding:1px 8px;line-height:1.6;max-width:40%}
+  .set-back{display:none}
+}
+/* roles & permissions */
+.rp-wrap{overflow-x:auto;margin:0 -16px;padding:0 16px}
+.rp{border-collapse:separate;border-spacing:0;width:100%;min-width:620px;font-size:14px}
+.rp th,.rp td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:center;vertical-align:middle}
+.rp thead th{font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--surface-2);position:sticky;top:0}
+.rp .rp-k{text-align:left;position:sticky;left:0;background:var(--surface);min-width:170px;max-width:230px;z-index:1}
+.rp thead .rp-k{background:var(--surface-2);z-index:2}
+.rp .rp-k b{display:block;font-weight:600}
+.rp .rp-k small{display:block;color:var(--muted);font-size:12.5px;font-weight:400;line-height:1.35}
+.rp-c{display:inline-grid;place-items:center;cursor:pointer;position:relative}
+.rp-c input{position:absolute;opacity:0;width:30px;height:30px;margin:0;cursor:pointer}
+.rp-c i{width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line-2);display:grid;place-items:center;color:transparent;background:var(--surface);transition:background .12s,border-color .12s}
+.rp-c input:checked+i{background:var(--ok);border-color:var(--ok);color:#fff}
+.rp-c input:focus-visible+i{outline:2px solid var(--info);outline-offset:2px}
+.rp-c.dim{opacity:.4}
+/* storage and clean-up */
+.sto-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.sto-n{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.sto-bar{height:10px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;margin:12px 0 10px}
+.sto-bar i{display:block;height:100%;background:var(--ok);border-radius:6px}
+.sto-bar.warn i{background:var(--amber)} .sto-bar.bad i{background:var(--bad)}
+.sto-facts{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13.5px;color:var(--ink-2)}
+.sto-facts span{display:inline-flex;align-items:center;gap:6px}
+.sto-wrap{overflow-x:auto;margin:0 -16px;padding:0 16px}
+.sto{width:100%;border-collapse:collapse;font-size:13.5px;min-width:480px}
+.sto th,.sto td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.sto th:first-child,.sto td:first-child{text-align:left}
+.sto thead th{font-size:12.5px;color:var(--muted);font-weight:600}
+.sto tbody th{font-weight:600}
+.sto tr.keep{color:var(--muted)}
+.cu-what{display:grid;gap:8px;margin:6px 0 0}
+.cu-what label,.rs-opt{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;background:var(--surface)}
+.cu-what label:has(input:checked){border-color:var(--bad);background:var(--bad-soft)}
+.cu-what input,.rs-opt input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--bad)}
+.rs-opt input{accent-color:var(--ok)}
+.cu-what span,.rs-opt span{display:block}
+.cu-what b,.rs-opt b{display:block;font-weight:600}
+.cu-what small,.rs-opt small{display:block;color:var(--muted);font-size:13px;line-height:1.4;margin-top:2px}
+.rs-opt+.rs-opt{margin-top:8px}
+/* Google Sheet backup */
+.gs-key{display:block;margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px dashed var(--line-2);font-size:13px;word-break:break-all;user-select:all}
+.gs-code{margin-top:12px}
+.gs-code summary{cursor:pointer;font-weight:500;color:var(--info);min-height:32px;display:flex;align-items:center}
+.gs-code pre{margin:8px 0 0;max-height:280px;overflow:auto;padding:12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-size:12px;line-height:1.5;white-space:pre}
+/* reset system */
+.danger-zone{border-color:var(--bad);background:linear-gradient(var(--bad-soft),var(--bad-soft)),var(--surface)}
+.danger-zone .panel-h h2{color:var(--bad)}
+.danger-zone .panel-h .i{color:var(--bad)}
+.rs-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rs-list li{display:flex;gap:8px;align-items:center;font-size:14.5px}
+.rs-list .i{color:var(--bad);flex:none}
+#rsWord{text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+/* photos */
+.pm-seg{display:flex;flex-wrap:wrap;width:100%}
+.pm-seg button{flex:1;min-width:56px}
+/* roster totals */
+.ro th.sm-h,.ro td.sm-c{min-width:34px;padding:0 4px;font-variant-numeric:tabular-nums}
+.ro th.sm-h{font-size:11.5px;cursor:help}
+.ro .sm-h.first,.ro .sm-c.first{border-left:2px solid var(--line-2)}
+.ro td.sm-c{font-weight:600}
+.ro td.sm-c.zero{color:var(--muted);font-weight:400}
+.ro .bal{background:var(--surface-2)}
+.ro thead th.bal{background:var(--accent-soft)}
+.ro-reset{margin:12px 0 0}
+.ro-sum-note{margin-top:8px}
+/* account: notifications, version */
+.row .row-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.row .row-acts:empty{display:none}
+.ver-list{margin-top:6px}
+.ver-list .row{border-bottom:0;padding-bottom:4px}
+.kbd{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:7px;background:var(--surface-2);border:1px solid var(--line-2);font-size:13px;font-weight:600;color:var(--ink);vertical-align:1px;white-space:nowrap}
+.kbd .i{color:var(--info)}
+.inst-steps li{margin:8px 0;line-height:1.6}
+/* "new version" bar */
+.updbar{position:fixed;left:12px;right:12px;bottom:calc(84px + var(--sb));z-index:110;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;background:#0F1B3D;color:#fff;box-shadow:var(--pop);transform:translateY(16px);opacity:0;transition:transform .22s,opacity .22s;max-width:520px;margin:0 auto}
+.updbar.show{transform:none;opacity:1}
+.updbar>.i{color:var(--amber);flex:none}
+.updbar .grow{flex:1;font-size:14.5px;font-weight:500}
+.updbar .btn.primary{background:var(--amber);color:#0F1B3D}
+.updbar .x,.inst .x{background:none;border:0;color:inherit;opacity:.7;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;flex:none}
+.updbar .x:hover,.inst .x:hover{opacity:1;background:rgba(127,127,127,.15)}
+@media (min-width:980px){.updbar{left:auto;right:24px;bottom:24px;margin:0;width:420px}}
+/* install banner (home) */
+.inst{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 12px;margin:0 0 14px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line)}
+.inst-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.inst .grow{flex:1;min-width:0}
+.inst b{display:block;font-size:14.5px;font-weight:600;line-height:1.3}
+.inst .grow span{display:block;font-size:13px;color:var(--muted);line-height:1.35}
+@media (max-width:639px){
+  .inst{display:grid;grid-template-columns:38px minmax(0,1fr) 34px;grid-template-areas:"ic txt x" "ic btn .";column-gap:10px;row-gap:8px;align-items:start;padding:12px 6px 12px 12px}
+  .inst-ic{grid-area:ic}
+  .inst .grow{grid-area:txt}
+  .inst>.btn{grid-area:btn;justify-self:start}
+  .inst>.x{grid-area:x;margin-top:-4px}
+}
 </style>
 </head>
 <body>
@@ -871,7 +1029,7 @@ button.pd:hover{filter:brightness(1.08)}
 <script src="config.js"></script>
 <script>
 /* =====================================================================
- *  GO/7 Attendance — Index.html (v4.1.1)
+ *  GO/7 Attendance — Index.html (v4.2.0)
  *  ដំណើរការ ៣ របៀប៖
  *   1) ក្នុង Apps Script (google.script.run)
  *   2) Host ខាងក្រៅ (Cloudflare Pages) → ដាក់ URL Web App (/exec) ក្នុង CONFIG.API_URL
@@ -886,7 +1044,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.1.1';
+var VERSION = '4.2.0';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -902,17 +1060,36 @@ var store = {
 };
 
 /** លេខសម្គាល់ទូរស័ព្ទនេះ (32 hex, រក្សាក្នុង localStorage) — ប្រើចងគណនីបុគ្គលិកនឹងទូរស័ព្ទមួយ */
+function devCookie(v) {
+  try {
+    if (v) { document.cookie = 'go7_dev=' + v + '; max-age=' + (5 * 365 * 86400) + '; path=/; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : ''); return v; }
+    var m = document.cookie.match(/(?:^|;\s*)go7_dev=([a-f0-9]{32})/);
+    return m ? m[1] : '';
+  } catch (e) { return ''; }
+}
+/** v4.2: iPhone ចម្លងតែ Cookie (មិនមែន localStorage) ទៅ App លើ Home Screen → ទុកលេខទូរស័ព្ទក្នុង Cookie ផង */
 function deviceId() {
   var v = store.get('go7_dev');
+  if (!/^[a-f0-9]{32}$/.test(v || '')) v = devCookie();
   if (!/^[a-f0-9]{32}$/.test(v || '')) {
     var b = new Uint8Array(16);
     try { crypto.getRandomValues(b); } catch (e) { for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
     v = Array.prototype.map.call(b, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
-    store.set('go7_dev', v);
   }
+  if (store.get('go7_dev') !== v) store.set('go7_dev', v);
+  if (devCookie() !== v) devCookie(v);
   return v;
 }
-var DEVICE_ACTIONS = { login: 1, checkIn: 1, changePin: 1 };
+/** v4.2: ទូរស័ព្ទ ឬកុំព្យូទ័រ (កុំព្យូទ័រ៖ ចេញស្វ័យប្រវត្តិពេលទុកចោល, បុគ្គលិក Check-in មិនបាន) */
+function deviceKind() {
+  var ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile|IEMobile|Opera Mini/i.test(ua)) return 'phone';
+  if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return 'phone'; // iPad (Desktop mode)
+  return 'desktop';
+}
+function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1); }
+function isStandalone() { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } }
+var DEVICE_ACTIONS = { login: 1, checkIn: 1, changePin: 1, firstSetup: 1 };
 
 var QS = new URLSearchParams(location.search);
 var HAS_GAS = !!(window.google && google.script && google.script.run);
@@ -1001,9 +1178,70 @@ var Wait = {
   },
   hide: function (now) { var el = document.getElementById('waitBox'); if (!el) return; if (now) { el.remove(); return; } el.classList.remove('show'); setTimeout(function () { el.remove(); }, 220); }
 };
+/* v4.2: ការកែប្រែសំខាន់ៗ ត្រូវវាយ Password បញ្ជាក់ (លើកលែង Approve/Reject)។
+ * Server ឆ្លើយ CONFIRM_NEEDED → App សួរ Password → ផ្ញើម្តងទៀត (ចាំ Action នោះ ដើម្បីសួរមុនលើកក្រោយ) */
+/** v4.2: សកម្មភាពដែល Server តម្រូវ Password (ដូច ACTIONS confirm:true) → សួរមុនផ្ញើ · Approve / Reject មិនសួរ */
+var CONFIRM_ACTS = {};
+('saveEmployee resetPin setEmpStatus rosterCreate rosterSave dayOffReset saveCodeColors saveApprovalRules saveRolePerms paySave payRulesSave payDaySave payOpenSave payClose payReopen ' +
+  'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow')
+  .split(' ').concat((store.sget('go7_cf') || '').split(',')).forEach(function (a) { if (a) CONFIRM_ACTS[a] = 1; });
+/** Reset System សួរ Password រាល់ដង (មិនមានពេលអនុគ្រោះ) */
+var CONFIRM_ALWAYS = { systemReset: 1 };
+/** បញ្ជាក់រួច → មិនសួរទៀតក្នុង X នាទី (Settings → Security · Server ពិនិត្យដដែល) */
+function cfMark(action) {
+  if (CONFIRM_ALWAYS[action]) return;
+  var m = S.home && S.home.flags ? +S.home.flags.confirmMin || 0 : 0;
+  S.cfUntil = m ? Date.now() + m * 60000 - 15000 : 0;
+}
+function cfFresh(action) { return !CONFIRM_ALWAYS[action] && !!S.cfUntil && Date.now() < S.cfUntil; }
 function call(action, data, opt) {
   opt = opt || {};
-  if (DEVICE_ACTIONS[action]) { data = Object.assign({}, data || {}); data.deviceId = deviceId(); }
+  var tryPw = function (msg) {
+    return askPassword(msg).then(function (pw) {
+      return rawCall(action, Object.assign({}, data || {}, { __pw: pw }), opt).then(function (r) { cfMark(action); return r; }, function (e) {
+        if (e.code === 'CONFIRM_BAD' || e.code === 'CONFIRM_NEEDED') return tryPw(errText(e));
+        throw e;
+      });
+    });
+  };
+  if (CONFIRM_ACTS[action] && !(data && data.__pw) && !cfFresh(action)) return tryPw('');
+  return rawCall(action, data, opt).catch(function (e) {
+    if (e.code !== 'CONFIRM_NEEDED' && e.code !== 'CONFIRM_BAD') throw e;
+    if (!CONFIRM_ACTS[action]) { CONFIRM_ACTS[action] = 1; store.sset('go7_cf', Object.keys(CONFIRM_ACTS).join(',')); }
+    return tryPw(e.code === 'CONFIRM_BAD' ? errText(e) : '');
+  });
+}
+/** ផ្ទាំងសួរ Password (លើគ្រប់ផ្ទាំង សូម្បីតែ Sheet និងផ្ទាំងរង់ចាំ) */
+function askPassword(err) {
+  return new Promise(function (resolve, reject) {
+    var old = document.getElementById('pwAsk'); if (old) old.remove();
+    var wb = document.getElementById('waitBox'); if (wb) wb.style.visibility = 'hidden';
+    var el = document.createElement('div');
+    el.className = 'pwask'; el.id = 'pwAsk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pwAskT');
+    el.innerHTML = '<form class="pwask-card" autocomplete="on"><span class="pwask-ic">' + icon('key') + '</span><h3 id="pwAskT">' + esc(t('cf_title')) + '</h3>' +
+      '<p class="sub">' + esc(t('cf_sub')) + '</p>' +
+      '<input type="text" name="username" autocomplete="username" value="' + esc((S.profile && S.profile.id) || '') + '" hidden>' +
+      '<label class="field"><span>Password</span><input class="input" id="pwAskIn" type="password" autocomplete="current-password" required></label>' +
+      '<p class="pwask-err" id="pwAskErr"' + (err ? '' : ' hidden') + '>' + icon('alert', 'i-sm') + '<span>' + esc(err || '') + '</span></p>' +
+      '<div class="btn-row"><button type="button" class="btn ghost" data-pw="no">' + esc(t('cancel')) + '</button><button type="submit" class="btn primary">' + icon('check') + esc(t('cf_ok')) + '</button></div></form>';
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('show'); var i = $('#pwAskIn'); if (i) i.focus(); });
+    var fin = function (pw) {
+      document.removeEventListener('keydown', esc1, true);
+      el.classList.remove('show'); setTimeout(function () { el.remove(); }, 180);
+      var w = document.getElementById('waitBox'); if (w) w.style.visibility = '';
+      if (pw) resolve(pw); else { var e = new Error('cancelled'); e.code = 'CANCELLED'; e.extra = {}; reject(e); }
+    };
+    var esc1 = function (ev) { if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); fin(null); } };
+    document.addEventListener('keydown', esc1, true);
+    el.querySelector('form').addEventListener('submit', function (ev) { ev.preventDefault(); var v = $('#pwAskIn').value; if (v) fin(v); });
+    el.querySelector('[data-pw="no"]').addEventListener('click', function () { fin(null); });
+    el.addEventListener('click', function (ev) { if (ev.target === el) fin(null); });
+  });
+}
+function rawCall(action, data, opt) {
+  opt = opt || {};
+  if (DEVICE_ACTIONS[action]) { data = Object.assign({}, data || {}); data.deviceId = deviceId(); if (!data.kind) data.kind = deviceKind(); }
   if (!opt.quiet) busy(1);
   return new Promise(function (resolve) {
     var fail = function (e) { resolve({ ok: false, code: 'NETWORK', msg: String((e && e.message) || e || '') }); };
@@ -1028,6 +1266,7 @@ function call(action, data, opt) {
 }
 function errText(e) {
   var code = (e && e.code) || 'SERVER';
+  if (code === 'CANCELLED') return '';
   if (lang === 'en' && e && e.msg && code !== 'NETWORK' && code !== 'SERVER') return e.msg; // Server ផ្ញើ English
   var k = 'e_' + code;
   if (L.en[k] !== undefined) return t(k, (e && e.extra) || {});
@@ -1035,6 +1274,7 @@ function errText(e) {
 }
 function handleErr(e) {
   if (!e || !e.code) { console.error(e); toast(t('e_SERVER'), 'bad'); return; }
+  if (e.code === 'CANCELLED') return; // បោះបង់ការវាយ Password
   if (e.code === 'AUTH' || e.code === 'IDLE' || e.code === 'DEVICE_LOCKED') { signOutLocal(); showLogin(errText(e)); return; }
   if (e.code === 'MUST_CHANGE_PIN') { showChangePin(true); return; }
   if (e.code === 'SYSTEM_CLOSED') { showClosed(e.msg); return; }
@@ -1042,6 +1282,7 @@ function handleErr(e) {
 }
 /** ចេញពីគណនីលើទូរស័ព្ទនេះ (មិនហៅ Server) */
 function signOutLocal() {
+  S.cfUntil = 0;
   setToken(null, false); S.profile = null; S.home = null; S.staff = null; S.ro = null; S.unread = 0; S.sel = { shift: null };
   stopTimers(); closeSheet(true); Wait.hide(true);
 }
@@ -1123,6 +1364,7 @@ function initials(name) { var p = String(name || '?').trim().split(/\s+/); retur
 
 /* ---------------- toast / sheet / dialogs ---------------- */
 function toast(msg, kind) {
+  if (!msg) return;
   kind = kind || 'ok';
   var el = $('#toast');
   el.innerHTML = '<div class="toast ' + kind + '">' + icon(kind === 'bad' ? 'alert' : kind === 'warn' ? 'info' : 'check') + '<span>' + esc(msg) + '</span></div>';
@@ -1454,6 +1696,7 @@ ACT.retryClosed = function (btn, silent) {
   });
 };
 ACT.logout = async function () {
+  try { if (S.token && S.pushOn) await Push.off(true); } catch (e) {}
   try { if (S.token) await call('logout'); } catch (e) {}
   signOutLocal(); S.geoSkip = false;
   Cache.clear(); store.set('go7_uid', null);
@@ -1501,7 +1744,7 @@ var NAV_ADMIN = [
   ['/admin/overview', 'grid', 'nav_overview', 'admin'], ['/admin/requests', 'list', 'nav_requests', 'admin'],
   ['/admin/staff', 'users', 'nav_staff', 'admin'], ['/admin/roster', 'cal', 'nav_roster', 'admin'],
   ['/admin/reports', 'chart', 'nav_reports', 'reports'], ['/admin/payroll', 'cash', 'nav_payroll', 'payroll'], ['/admin/settings', 'gear', 'nav_settings', 'settings'],
-  ['/admin/data', 'edit', 'nav_data', 'editData'], ['/activity', 'history', 'nav_my_activity', 'admin'], ['/admin/audit', 'shield', 'nav_audit', 'audit']
+  ['/admin/photos', 'image', 'nav_photos', 'photos'], ['/admin/data', 'edit', 'nav_data', 'editData'], ['/activity', 'history', 'nav_my_activity', 'admin'], ['/admin/audit', 'shield', 'nav_audit', 'audit']
 ];
 var PAGES = {};
 
@@ -1555,8 +1798,15 @@ async function enterApp() {
   startAuto();
   startPoll();
   Idle.start();
+  setTimeout(function () { Push.heal(); }, 2500);
 }
-function currentRoute() { var h = location.hash.replace(/^#/, ''); if (h === '/leave/swap') { S.lvTab = 'swap'; history.replaceState(null, '', '#/leave'); h = '/leave'; } return h || '/home'; }
+function currentRoute() {
+  var h = location.hash.replace(/^#/, ''), m;
+  if (h === '/leave/swap') { S.lvTab = 'swap'; history.replaceState(null, '', '#/leave'); h = '/leave'; }
+  else if ((m = /^\/admin\/requests\/(leave|swap|home)$/.exec(h))) { S.reqType = m[1]; history.replaceState(null, '', '#/admin/requests'); h = '/admin/requests'; }
+  else if (h === '/notifs') { history.replaceState(null, '', '#/home'); h = '/home'; setTimeout(function () { ACT.notifs(); }, 300); }
+  return h || '/home';
+}
 window.addEventListener('hashchange', function () { if (S.screen === 'app') { closeSheet(true); render(); } });
 
 function mountShell() {
@@ -1581,7 +1831,7 @@ function mountShell() {
 function updateNav() {
   var r = S.route;
   $$('#shell [data-r]').forEach(function (a) {
-    var on = a.dataset.r === r || (a.dataset.r === '/admin/overview' && a.closest('.tabs') && r.indexOf('/admin/') === 0);
+    var on = a.dataset.r === r || r.indexOf(a.dataset.r + '/') === 0 || (a.dataset.r === '/admin/overview' && a.closest('.tabs') && r.indexOf('/admin/') === 0);
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -1596,7 +1846,8 @@ function updateBadge() {
 function subnav() {
   if (!can('admin')) return '';
   return '<nav class="subnav" aria-label="admin">' + NAV_ADMIN.filter(function (n) { return can(n[3]); }).map(function (n) {
-    return '<a href="#' + n[0] + '" class="' + (S.route === n[0] ? 'on' : '') + '">' + esc(t(n[2])) + '</a>';
+    var on = S.route === n[0] || S.route.indexOf(n[0] + '/') === 0;
+    return '<a href="#' + n[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(t(n[2])) + '</a>';
   }).join('') + '</nav>';
 }
 async function ensureHome() {
@@ -1724,11 +1975,13 @@ function shiftButtons(h) {
 }
 function drawHome(el) {
   var h = S.home, f = h.flags, active = h.state.active, prof = h.profile;
+  if (f.noCheckin) { drawAdminHome(el); return; }
   if (S.sel.day !== h.today) { S.sel.shift = null; S.sel.day = h.today; }
   if (active) S.sel.shift = h.state.shiftKey;
   else if (h.shiftLocked || !S.sel.shift || h.allowedShifts.indexOf(S.sel.shift) === -1) S.sel.shift = h.shift;
   var sh = h.shifts[S.sel.shift] || SHIFTS_C.Day;
-  var blocked = !f.checkinEnabled ? t('checkin_off') : (!active && h.roster.offToday ? (h.roster.today === 'CS' ? t('off_today_cs') : t('off_today', { c: codeName(h.roster.today) })) : '');
+  var onPc = !active && f.phoneOnly && deviceKind() === 'desktop';
+  var blocked = onPc ? t('pc_staff_block') : !f.checkinEnabled ? t('checkin_off') : (!active && h.roster.offToday ? (h.roster.today === 'CS' ? t('off_today_cs') : t('off_today', { c: codeName(h.roster.today) })) : '');
   S.homeBlocked = blocked;
   var hour = pp(now()).H;
   var greet = hour < 11 ? t('greet_morning') : hour < 17 ? t('greet_afternoon') : t('greet_evening');
@@ -1750,15 +2003,15 @@ function drawHome(el) {
       '<span>' + esc(WDS[lang][p0.wd]) + '</span><b>' + esc(x.code || '–') + '</b><small>' + p0.d + '</small></div>';
   }).join('') + '</div><p class="small muted" style="margin-top:8px">' + esc(t('today')) + ': <b>' + esc(codeName(h.roster.today)) + '</b> · ' + esc(t('tomorrow')) + ': <b>' + esc(codeName(h.roster.tomorrow)) + '</b></p>' : '<div class="roster-mini"><div class="rm c-' + esc(h.roster.today || 'x') + '"><span>' + esc(t('today')) + '</span><b>' + esc(codeName(h.roster.today)) + '</b></div>' +
     '<div class="rm c-' + esc(h.roster.tomorrow || 'x') + '"><span>' + esc(t('tomorrow')) + '</span><b>' + esc(codeName(h.roster.tomorrow)) + '</b></div></div>';
-  el.innerHTML = '<div id="homeRoot">' + pending + closed + ann +
+  el.innerHTML = '<div id="homeRoot">' + Inst.html() + pending + closed + ann +
     '<div class="home-wrap"><div>' +
       '<section class="hello"><h1>' + esc(greet) + ', ' + esc(firstName(prof.name)) + '</h1><p>' + esc(longDate(h.today)) + '</p></section>' +
       '<section class="clock-zone">' +
         '<button class="dial ' + (active ? 'is-on' : '') + (blocked ? ' is-blocked' : '') + '" data-act="openCheck" ' + (blocked ? 'aria-disabled="true"' : '') + ' aria-label="' + esc(active ? t('check_out') : t('check_in')) + '">' + dialSVG() +
-          '<span class="dial-pill">' + icon(blocked ? 'lock' : active ? 'logout' : 'camera') + esc(blocked ? t('unavailable') : active ? t('check_out') : t('check_in')) + '</span></button>' +
+          '<span class="dial-pill">' + icon(onPc ? 'phone' : blocked ? 'lock' : active ? 'logout' : 'camera') + esc(onPc ? t('pc_use_phone') : blocked ? t('unavailable') : active ? t('check_out') : t('check_in')) + '</span></button>' +
         '<div class="digits" id="digits">--:--</div>' +
         '<div class="shift-line" id="shiftLine"></div><div class="shift-sub" id="shiftSub"></div>' +
-        (blocked ? '<div class="note warn" style="margin-top:12px">' + icon('info') + '<div>' + esc(blocked) + '</div></div>' : picker) +
+        (onPc ? pcNote() : blocked ? '<div class="note warn" style="margin-top:12px">' + icon('info') + '<div>' + esc(blocked) + '</div></div>' : picker) +
       '</section></div>' +
       '<div class="home-grid">' +
         '<section class="panel"><div class="panel-h"><h2>' + esc(t('today_records')) + '</h2></div>' + tl + '</section>' +
@@ -1803,6 +2056,29 @@ function homeTick() {
   var L1 = $('#shiftLine'); L1.textContent = line; L1.className = 'shift-line ' + cls;
   $('#shiftSub').textContent = sub;
 }
+/** v4.2: បុគ្គលិកចូលតាមកុំព្យូទ័រ → មិនអាច Check-in (អាចបង្ហោះរូបចាស់បាន) តែមើល Roster, ច្បាប់, ប្រវត្តិបាន */
+function pcNote() {
+  return '<div class="note info pc-note" style="margin-top:12px;text-align:left">' + icon('phone') + '<div><b>' + esc(t('pc_title')) + '</b><br>' + esc(t('pc_body')) +
+    '<div class="pc-links"><a href="#/roster">' + esc(t('nav_team_roster')) + '</a><a href="#/leave">' + esc(t('nav_leave')) + '</a><a href="#/history">' + esc(t('nav_history')) + '</a></div></div></div>';
+}
+/** v4.2: System Admin មិន Check-in → ទំព័រដើមជាផ្លូវកាត់ទៅការគ្រប់គ្រង */
+function drawAdminHome(el) {
+  var h = S.home, prof = h.profile, hour = pp(now()).H;
+  var greet = hour < 11 ? t('greet_morning') : hour < 17 ? t('greet_afternoon') : t('greet_evening');
+  var tiles = [['/admin/overview', 'grid', 'nav_overview', 'admin'], ['/admin/requests', 'list', 'nav_requests', 'admin'], ['/admin/staff', 'users', 'nav_staff', 'admin'],
+    ['/admin/roster', 'cal', 'nav_roster', 'admin'], ['/admin/reports', 'chart', 'nav_reports', 'reports'], ['/admin/payroll', 'cash', 'nav_payroll', 'payroll'],
+    ['/admin/settings', 'gear', 'nav_settings', 'settings'], ['/admin/audit', 'shield', 'nav_audit', 'audit']].filter(function (x) { return can(x[3]); });
+  var ann = h.announcement ? '<div class="ann">' + icon('bell') + '<div>' + esc(h.announcement) + '</div></div>' : '';
+  var closed = !h.flags.systemOpen ? '<div class="note bad" style="margin-bottom:12px">' + icon('power') + '<div>' + esc(t('sys_closed_admin')) + '</div></div>' : '';
+  el.innerHTML = '<div id="homeRoot">' + Inst.html() + closed + ann +
+    '<section class="hello"><h1>' + esc(greet) + ', ' + esc(firstName(prof.name)) + '</h1><p>' + esc(longDate(h.today)) + '</p></section>' +
+    '<div class="note info" style="margin:4px 0 16px">' + icon('shield') + '<div>' + esc(t('sa_home_note')) + '</div></div>' +
+    '<div class="qtiles">' + tiles.map(function (x) {
+      var n = x[0] === '/admin/requests' ? (h.pendingForMe || 0) : 0;
+      return '<a class="qtile" href="#' + x[0] + '"><span class="qi">' + icon(x[1]) + '</span><b>' + esc(t(x[2])) + '</b>' + (n ? '<span class="badge">' + n + '</span>' : '') + '</a>';
+    }).join('') + '</div></div>';
+  clearInterval(S.timers.tick);
+}
 ACT.pickShift = function (el) { S.sel.shift = el.dataset.k; drawHome($('#page')); if (navigator.vibrate) navigator.vibrate(10); };
 ACT.pickShiftBlocked = function () { toast(t('shift_locked'), 'warn'); };
 ACT.openCheckBlocked = function () { if (S.homeBlocked) toast(S.homeBlocked, 'warn'); };
@@ -1843,8 +2119,16 @@ async function startCam() {
   } catch (e) {
     if (!$('#camVideo')) return;
     v.hidden = true; $('#camGuide').hidden = true;
-    $('#camMsg').textContent = t('cam_fallback');
-    $('#btnSnap').hidden = true; $('#btnFile').hidden = false;
+    $('#btnSnap').hidden = true;
+    if (deviceKind() === 'desktop') {
+      // v4.2: កុំព្យូទ័រ → មិនឱ្យ Upload រូប (អាចជ្រើសរូបចាស់បាន) · ត្រូវប្រើ Webcam ឬទូរស័ព្ទ
+      ck.noCam = true;
+      $('#camMsg').innerHTML = '<b>' + esc(t('cam_pc_title')) + '</b><br>' + esc(t('cam_pc_body'));
+      $('#btnFile').hidden = true;
+    } else {
+      $('#camMsg').textContent = t('cam_fallback');
+      $('#btnFile').hidden = false;
+    }
   }
   updateSubmit();
 }
@@ -1891,41 +2175,47 @@ function setPhoto(dataUrl) {
   $('#btnSnap').hidden = true; $('#btnFile').hidden = true; $('#btnRetake').hidden = false;
   updateSubmit();
 }
+var PHOTO_PX = 600, PHOTO_Q = 0.68;
 ACT.snap = function () {
   var v = $('#camVideo'); var w = v.videoWidth, h = v.videoHeight;
   if (!w || !h) { toast(t('cam_not_ready'), 'warn'); return; }
-  var size = Math.min(w, h), out = Math.min(720, size);
+  // v4.2: 600px / 0.68 ≈ 40–50 KB ក្នុងមួយរូប (មុន ~70 KB) → Database ពេញយឺតជាង
+  var size = Math.min(w, h), out = Math.min(PHOTO_PX, size);
   var c = document.createElement('canvas'); c.width = c.height = out;
   var g = c.getContext('2d');
   g.translate(out, 0); g.scale(-1, 1);
   g.drawImage(v, (w - size) / 2, (h - size) / 2, size, size, 0, 0, out, out);
   g.setTransform(1, 0, 0, 1, 0, 0);
   stampPhoto(g, out, out);
-  setPhoto(c.toDataURL('image/jpeg', 0.72));
+  setPhoto(c.toDataURL('image/jpeg', PHOTO_Q));
   if (navigator.vibrate) navigator.vibrate(20);
 };
 ACT.pickFile = function () { var f = $('#camFile'); f.value = ''; f.click(); };
 $('#camFile').addEventListener('change', function () {
   var file = this.files && this.files[0];
   if (!file || !S.ck) return;
+  // v4.2: រូបពី "បើកកាមេរ៉ា" ត្រូវតែថតថ្មីៗ (មិនមែនរូបចាស់ក្នុង Gallery) · Admin ឃើញសញ្ញា PHOTO_FILE
+  if (deviceKind() === 'desktop') { toast(t('cam_pc_title'), 'warn'); return; }
+  if (file.lastModified && Math.abs(Date.now() - file.lastModified) > 3 * 60000) { toast(t('cam_old_photo'), 'bad'); return; }
+  S.ck.src = 'file';
   var url = URL.createObjectURL(file), img = new Image();
   img.onload = function () {
-    var max = 720, r = Math.min(1, max / Math.max(img.width, img.height));
+    var max = PHOTO_PX, r = Math.min(1, max / Math.max(img.width, img.height));
     var w = Math.round(img.width * r), h = Math.round(img.height * r);
     var c = document.createElement('canvas'); c.width = w; c.height = h;
     var g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
     stampPhoto(g, w, h);
     URL.revokeObjectURL(url);
-    if ($('#camShot')) setPhoto(c.toDataURL('image/jpeg', 0.72));
+    if ($('#camShot')) setPhoto(c.toDataURL('image/jpeg', PHOTO_Q));
   };
   img.onerror = function () { URL.revokeObjectURL(url); toast(t('e_photo_read'), 'bad'); };
   img.src = url;
 });
 ACT.retake = function () {
-  S.ck.photo = null;
+  S.ck.photo = null; S.ck.src = '';
   $('#camShot').hidden = true; $('#btnRetake').hidden = true;
   if (S.ck.stream) { $('#camVideo').hidden = false; $('#camGuide').hidden = false; $('#btnSnap').hidden = false; }
-  else { $('#camMsg').hidden = false; $('#btnFile').hidden = false; }
+  else { $('#camMsg').hidden = false; $('#btnFile').hidden = deviceKind() === 'desktop'; }
   updateSubmit();
 };
 function deviceInfo() {
@@ -1941,7 +2231,7 @@ ACT.submitCheck = function (btn) {
   withBtn(btn, async function () {
     Wait.show(t(ck.action === 'IN' ? 'wait_in' : 'wait_out'), t('wait_photo'));
     try {
-      var r = await call('checkIn', { action: ck.action, photo: ck.photo || '', lat: ck.lat, lng: ck.lng, acc: ck.acc, shift: S.sel.shift, reason: reason, device: deviceInfo() });
+      var r = await call('checkIn', { action: ck.action, photo: ck.photo || '', photoSrc: ck.src === 'file' ? 'file' : 'camera', lat: ck.lat, lng: ck.lng, acc: ck.acc, shift: S.sel.shift, reason: reason, device: deviceInfo() });
       Wait.hide();
       stopCam();
       showCheckResult(r.record, r.homeSaved);
@@ -1954,7 +2244,7 @@ ACT.submitCheck = function (btn) {
         $('#ckReason').focus(); toast(errText(e), 'warn');
       } else if (e.code === 'DUP_PHOTO') { toast(errText(e), 'bad'); ACT.retake(); }
       else if (e.code === 'ALREADY_IN' || e.code === 'NOT_IN') { toast(errText(e), 'warn'); closeSheet(); refreshHome(true); }
-      else if (e.code === 'DEVICE_TAKEN' || e.code === 'DEVICE_MISSING' || e.code === 'BAD_PHOTO' || e.code === 'OFF_DAY') { closeSheet(); stopCam(); openSheet('<div class="result"><div class="big warn">' + icon(e.code === 'BAD_PHOTO' ? 'camera' : 'phone') + '</div><h3 style="margin:0 0 6px">' + esc(t('ck_blocked')) + '</h3><p class="muted">' + esc(errText(e)) + '</p><button class="btn primary block lg" data-act="closeSheet" style="margin-top:18px">' + esc(t('ok')) + '</button></div>'); }
+      else if (e.code === 'DEVICE_TAKEN' || e.code === 'DEVICE_MISSING' || e.code === 'BAD_PHOTO' || e.code === 'OFF_DAY' || e.code === 'PHONE_ONLY' || e.code === 'NO_CHECKIN') { closeSheet(); stopCam(); openSheet('<div class="result"><div class="big warn">' + icon(e.code === 'BAD_PHOTO' ? 'camera' : 'phone') + '</div><h3 style="margin:0 0 6px">' + esc(t('ck_blocked')) + '</h3><p class="muted">' + esc(errText(e)) + '</p><button class="btn primary block lg" data-act="closeSheet" style="margin-top:18px">' + esc(t('ok')) + '</button></div>'); }
       else handleErr(e);
     }
   });
@@ -2357,8 +2647,7 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
     '<section class="panel"><ul class="list">' +
       '<li class="row"><span class="mini-av">' + icon('send', 'i-sm') + '</span><div class="grow"><div class="t1">Telegram</div><div class="t2">' + esc(p.telegramLinked ? t('tg_linked') : t('tg_not_linked')) + '</div></div>' +
         '<button class="btn ' + (p.telegramLinked ? 'ghost' : 'primary') + ' sm" data-act="tgLink">' + esc(p.telegramLinked ? t('tg_relink') : t('tg_link')) + '</button></li>' +
-      '<li class="row"><span class="mini-av">' + icon('bell', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('notif_device')) + '</div><div class="t2">' + esc(notifStatus()) + '</div></div>' +
-        (('Notification' in window) && Notification.permission === 'default' ? '<button class="btn primary sm" data-act="enableNotif">' + esc(t('enable')) + '</button>' : '') + '</li>' +
+      '<li class="row" id="pushRow"><span class="mini-av">' + icon('bell', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('push_title')) + '</div><div class="t2">' + esc(t('loading')) + '</div></div><div class="acts row-acts"></div></li>' +
       homeRow(p) +
       '<li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('language')) + '</div></div>' +
         '<div class="seg"><button data-act="lang" data-v="en" class="' + (lang === 'en' ? 'on' : '') + '">English</button><button data-act="lang" data-v="vi" class="' + (lang === 'vi' ? 'on' : '') + '">Tiếng Việt</button></div></li>' +
@@ -2366,7 +2655,9 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
         '<div class="seg">' + ['auto', 'light', 'dark'].map(function (k) { return '<button data-act="theme" data-v="' + k + '" class="' + (theme === k ? 'on' : '') + '">' + esc(t('theme_' + k)) + '</button>'; }).join('') + '</div></li>' +
     '</ul></section></div>' +
     '<section class="panel" style="margin-top:14px"><button class="btn ghost block" data-act="logout">' + icon('logout') + esc(t('logout')) + '</button>' +
-    '<p class="small muted" style="text-align:center;margin-top:12px">GO/7 Attendance v' + VERSION + (S.boot && S.boot.app ? ' · server v' + esc(S.boot.app.VERSION) : '') + (MODE === 'demo' ? ' · DEMO <button class="linkish" data-act="resetDemo">' + esc(t('demo_reset')) + '</button>' : '') + '</p></section>';
+    '<ul class="list ver-list"><li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('ver_title')) + '</div><div class="t2">' + esc(t('ver_app', { v: VERSION })) + (S.boot && S.boot.app ? ' · ' + esc(t('ver_server', { v: S.boot.app.VERSION })) : '') + (MODE === 'demo' ? ' · DEMO' : '') + '</div></div>' +
+      (MODE === 'demo' ? '<button class="btn ghost sm" data-act="resetDemo">' + esc(t('demo_reset')) + '</button>' : '<button class="btn ghost sm" data-act="updCheck">' + esc(t('upd_check')) + '</button>') + '</li></ul></section>';
+  pushPaint();
 } };
 /** ទីតាំងគោលរបស់ខ្ញុំ (ស្ថានភាពប៉ុណ្ណោះ មិនបង្ហាញកូអរដោនេ) */
 function homeRow(p) {
@@ -2553,7 +2844,7 @@ async function ping() {
     if (S.unread > before && r.top) {
       showNotifToast(r.top);
       ringBell();
-      sysNotify(cleanTitle(r.top.title), r.top.body);
+      if (!S.pushOn) sysNotify(cleanTitle(r.top.title), r.top.body);
     }
     if (needGeo() && !Geo.ok) ensureLocation();
   } catch (e) { if (e.code === 'AUTH' || e.code === 'IDLE' || e.code === 'DEVICE_LOCKED' || e.code === 'SYSTEM_CLOSED' || e.code === 'MUST_CHANGE_PIN') handleErr(e); }
@@ -2773,8 +3064,17 @@ ACT.viewPhoto = async function (btn) {
     box.innerHTML = '<img class="photo-view" src="' + esc(r.dataUrl) + '" alt="">' +
       '<dl class="kv" style="margin-top:12px"><dt>' + esc(t('name')) + '</dt><dd>' + esc(r.name) + ' (' + esc(r.id) + ')</dd><dt>' + esc(t('time')) + '</dt><dd class="num">' + esc(r.time) + '</dd>' +
       '<dt>' + esc(t('action')) + '</dt><dd>' + esc(actLabel(r.action)) + ' ' + attPill(r) + '</dd>' + (r.flags ? '<dt>Flag</dt><dd>' + flagTags(r.flags) + '</dd>' : '') +
-      (r.distance !== '' && r.distance !== undefined ? '<dt>' + esc(t('distance')) + '</dt><dd>' + esc(r.distance) + ' m</dd>' : '') + '</dl>';
+      (r.distance !== '' && r.distance !== undefined ? '<dt>' + esc(t('distance')) + '</dt><dd>' + esc(r.distance) + ' m</dd>' : '') + '</dl>' +
+      (can('photos') ? '<button class="btn ghost block" data-act="photoDelOne" data-log="' + esc(btn.dataset.log) + '" data-date="' + esc(btn.dataset.date) + '" style="margin-top:14px;color:var(--bad)">' + icon('trash') + esc(t('pm_del_one')) + '</button>' : '');
   } catch (e) { closeSheet(); handleErr(e); }
+};
+/** v4.2: លុបរូបនេះភ្លាមៗ (Manager + System Admin) · កំណត់ហេតុវត្តមាននៅដដែល */
+ACT.photoDelOne = async function (btn) {
+  var log = btn.dataset.log, date = btn.dataset.date;
+  var ok = await ask({ title: t('pm_del_one_q'), text: esc(t('pm_del_one_txt')), ok: t('pm_del_one'), danger: true });
+  if (!ok) return;
+  try { await call('photoDeleteOne', { logId: log, date: date }); toast(t('pm_del_one_done')); }
+  catch (e) { handleErr(e); }
 };
 
 /* =====================================================================
@@ -3184,19 +3484,19 @@ function drawRoster() {
   var todayD = today().slice(0, 7) === d.month ? +today().slice(8, 10) : 0;
   var head = '<tr><th class="nm">' + esc(t('name')) + '</th>';
   for (var i = 1; i <= d.days; i++) { var wd = pp(at(d.month + '-' + p2(i), '12:00')).wd; head += '<th class="' + (i === todayD ? 'today' : '') + '">' + i + '<small>' + esc(WDS[lang][wd]) + '</small></th>'; }
-  head += '<th>OFF</th></tr>';
+  head += roSumHead() + '</tr>';
   var cur = function (r, idx) { var key = r.id + '|' + (idx + 1); return ro.changes.hasOwnProperty(key) ? ro.changes[key] : r.codes[idx]; };
   var body = rows.map(function (r, ri) {
-    var off = 0;
+    var live = [];
     var cells = r.codes.map(function (c0, idx) {
       var key = r.id + '|' + (idx + 1), chg = ro.changes.hasOwnProperty(key), c = chg ? ro.changes[key] : c0;
-      if (c === 'OFF') off++;
+      live.push(c);
       var wd = pp(at(d.month + '-' + p2(idx + 1), '12:00')).wd;
       return '<td class="cell c-' + esc(c || 'x') + (chg ? ' chg' : '') + (wd === 0 ? ' sun' : '') + '" data-k="' + esc(key) + '">' + esc(c) + '</td>';
     }).join('');
-    return groupRow(r, rows[ri - 1], d.days + 1) + '<tr><td class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '<small>' + esc(r.id) + ' · ' + esc(r.position) + (r.inSheet ? '' : ' · ' + t('ro_not_in')) + '</small></td>' + cells + '<td class="num">' + off + '</td></tr>';
+    return groupRow(r, rows[ri - 1], d.days + RO_SUMC) + '<tr><td class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '<small>' + esc(r.id) + ' · ' + esc(r.position) + (r.inSheet ? '' : ' · ' + t('ro_not_in')) + '</small></td>' + cells + roSumCells(roRowSum(r, live, d)) + '</tr>';
   }).join('');
-  var foot = shiftCountRows(rows, d.days, cur, '<td></td>');
+  var foot = shiftCountRows(rows, d.days, cur, '<td colspan="' + RO_SUMC + '"></td>');
   var nChg = Object.keys(ro.changes).length;
   var editing = !!(d.canEdit && ro.edit);
   var missing = d.rows.filter(function (r) { return !r.inSheet; }).length;
@@ -3209,15 +3509,202 @@ function drawRoster() {
     '<div class="ro-tools">' + (editing ? '<div class="brush" role="radiogroup" aria-label="brush">' + d.codes.map(function (c) {
       return '<button class="c-' + esc(c) + (ro.brush === c ? ' on' : '') + '" data-act="roBrush" data-c="' + esc(c) + '" title="' + esc(codeName(c)) + '">' + esc(c) + '</button>';
     }).join('') + '<button class="clr' + (ro.brush === '' ? ' on' : '') + '" data-act="roBrush" data-c="" title="' + esc(t('clear')) + '">' + icon('x', 'i-sm') + '</button></div>' : '') +
-    placeSelects(d.rows) + '</div>' +
+    placeSelects(d.rows) + (editing ? '' : '<span class="grow"></span><button class="btn ghost sm" data-act="roXlsx">' + icon('download') + 'Excel</button><button class="btn ghost sm" data-act="roPng">' + icon('image') + esc(t('ro_img')) + '</button>') + '</div>' +
+    roResetBar(d) +
     (editing ? '<p class="small muted" style="margin:-4px 0 10px">' + esc(t('ro_help')) + '</p>' : '') +
     '<div class="tbl-wrap" id="roWrap"><table class="ro' + (editing ? ' editing' : '') + '"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
+    '<p class="small muted ro-sum-note">' + esc(t('ro_sum_note', { n: d.allow || 0 })) + '</p>' +
     legendHtml(d.codes) +
     (editing ? '<div class="savebar"><span>' + esc(nChg ? t('ro_changes', { n: nChg }) : t('ro_editing')) + '</span><div class="btn-row" style="flex:none"><button class="btn ghost sm" style="color:#fff;border-color:rgba(255,255,255,.3)" data-act="roCancel">' + esc(t('cancel')) + '</button><button class="btn primary sm" data-act="roSave"' + (nChg ? '' : ' disabled') + '>' + esc(t('save')) + '</button></div></div>' : '');
   bindPlace(drawRoster);
   if (editing) bindPaint();
   stickFoot($('#roWrap'));
 }
+/* ---------- v4.2: សរុបក្នុង Roster + Day off សល់/ជំពាក់ + Reset ចុងឆ្នាំ + Excel / រូបភាព ---------- */
+var RO_SUM = [['work', 'ro_c_work'], ['off', 'OFF'], ['leave', 'ro_c_leave'], ['upl', 'UPL'], ['cs', 'CS'], ['in', 'ro_c_in'], ['out', 'ro_c_out']];
+var RO_SUMC = RO_SUM.length;
+function codeSum(codes) {
+  var s = { work: 0, day: 0, night: 0, off: 0, leave: 0, upl: 0, cs: 0, blank: 0 };
+  codes.forEach(function (c) {
+    if (c === '7' || c === '19') { s.work++; if (c === '7') s.day++; else s.night++; }
+    else if (c === 'OFF') s.off++;
+    else if (c === 'CS') s.cs++;
+    else if (c === 'UPL') s.upl++;
+    else if (LEAVE_CODES_C.indexOf(c) !== -1) s.leave++;
+    else if (!c) s.blank++;
+  });
+  return s;
+}
+function roRowSum(r, codes, d) {
+  var s = codeSum(codes), b = r.bal || { open: 0, allow: d.allow || 0 };
+  s['in'] = +b.open || 0;
+  s.out = d.reset && d.reset.done ? 0 : s['in'] + (+(d.allow || b.allow || 0)) - s.off;
+  s.src = b.src || '';
+  return s;
+}
+function companyName() { return (S.boot && S.boot.company) || 'GO/7'; }
+function signed(n) { n = +n || 0; return n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0'; }
+function roSumHead() {
+  return RO_SUM.map(function (x, i) {
+    return '<th class="sm-h' + (i === 0 ? ' first' : '') + (i >= 5 ? ' bal' : '') + '" title="' + esc(t(x[1] + '_t')) + '">' + esc(t(x[1])) + '</th>';
+  }).join('');
+}
+function roSumCells(s) {
+  return RO_SUM.map(function (x, i) {
+    var v = s[x[0]], cls = 'num sm-c' + (i === 0 ? ' first' : '') + (i >= 5 ? ' bal' : '');
+    if (i >= 5) return '<td class="' + cls + (v > 0 ? ' ok-t' : v < 0 ? ' bad-t' : '') + '"' + (i === 5 && s.src ? ' title="' + esc(t('ro_src_' + s.src)) + '"' : '') + '>' + signed(v) + '</td>';
+    return '<td class="' + cls + (v ? '' : ' zero') + '">' + v + '</td>';
+  }).join('');
+}
+function roResetBar(d) {
+  var r = d.reset; if (!r) return '';
+  var y = d.month.slice(0, 4);
+  if (r.done) return '<div class="note ok ro-reset">' + icon('check') + '<div><b>' + esc(t('dr_done_t', { y: y })) + '</b><br>' + esc(t('dr_done_d', { n: r.by, d: isoLocal(r.at) })) +
+    (r.can ? ' <button class="linkish" data-act="drUndo">' + esc(t('dr_undo')) + '</button>' : '') + '</div></div>';
+  return '<div class="note info ro-reset">' + icon('refresh') + '<div><b>' + esc(t('dr_t', { y: y })) + '</b><br>' + esc(t('dr_d')) +
+    (r.can ? '<div style="margin-top:8px"><button class="btn dark sm" data-act="drRun">' + icon('refresh') + esc(t('dr_btn')) + '</button></div>' : '<br><small>' + esc(t('dr_who')) + '</small>') + '</div></div>';
+}
+ACT.drRun = async function (btn) {
+  var m = S.ro.data.month;
+  var ok = await ask({ title: t('dr_q', { y: m.slice(0, 4) }), text: esc(t('dr_q_txt')), ok: t('dr_btn'), danger: true });
+  if (!ok) return;
+  withBtn(btn, async function () {
+    try { await call('dayOffReset', { month: m }); toast(t('dr_done_toast')); S.ro.data = null; render(); }
+    catch (e) { handleErr(e); }
+  });
+};
+ACT.drUndo = async function () {
+  var m = S.ro.data.month;
+  var why = await ask({ title: t('dr_undo_q'), text: esc(t('dr_undo_txt')), input: true, inputLabel: t('dt_why'), ok: t('dr_undo'), danger: true });
+  if (why === null) return;
+  try { await call('dayOffReset', { month: m, undo: true, why: why }); toast(t('dr_undone')); S.ro.data = null; render(); }
+  catch (e) { handleErr(e); }
+};
+function roExportRows() {
+  var d = S.ro.data, rows = placeFilter(d.rows);
+  return { d: d, rows: rows, title: t('nav_roster') + ' · ' + monthLabel(d.month) + (S.roSite ? ' · ' + S.roSite : '') + (S.roTeam ? ' · ' + S.roTeam : '') };
+}
+function tint(h, a) { return mixHex(h, '#FFFFFF', a === undefined ? 0.62 : a); }
+function codeInk(h) { return mixHex(h, '#0F1B3D', 0.45); }
+ACT.roXlsx = function () {
+  var x = roExportRows(), d = x.d, H = { font: { b: true, color: 'FFFFFF' }, fill: '0F1B3D', align: { h: 'center', v: 'center', wrap: true }, border: 'thin' };
+  var head = [{ v: t('name'), s: Object.assign({}, H, { align: { h: 'left', v: 'center' } }) }, { v: t('position'), s: Object.assign({}, H, { align: { h: 'left', v: 'center' } }) }];
+  for (var i = 1; i <= d.days; i++) head.push({ v: i + '\n' + WDS.en[pp(at(d.month + '-' + p2(i), '12:00')).wd], s: H });
+  RO_SUM.forEach(function (c) { head.push({ v: t(c[1]), s: H }); });
+  var out = [[{ v: x.title, s: 5 }], [{ v: companyName() + ' · ' + t('ro_exported', { d: ymd(now()) + ' ' + hm(now()) }), s: 6 }], head];
+  var cnt = { '7': [], '19': [] };
+  for (var k = 0; k < d.days; k++) { cnt['7'].push(0); cnt['19'].push(0); }
+  x.rows.forEach(function (r, ri) {
+    var prev = x.rows[ri - 1];
+    if (!prev || (prev.site || '') !== (r.site || '') || (prev.team || '') !== (r.team || '')) out.push([{ v: placeTitle(r), s: { font: { b: true }, fill: 'E2E8F0' } }]);
+    var line = [{ v: r.name, s: { border: 'thin' } }, { v: r.position, s: { border: 'thin', font: { color: '64748B' } } }];
+    r.codes.forEach(function (c, j) {
+      if (cnt[c]) cnt[c][j]++;
+      line.push(c ? { v: c, s: { fill: tint(codeColor(c)).slice(1).toUpperCase(), font: { b: true, color: codeInk(codeColor(c)).slice(1).toUpperCase() }, align: { h: 'center' }, border: 'thin' } } : { v: '', s: { border: 'thin' } });
+    });
+    var sm = roRowSum(r, r.codes, d);
+    RO_SUM.forEach(function (c, j) { var v = sm[c[0]]; line.push({ v: v, s: { align: { h: 'center' }, border: 'thin', font: j >= 5 ? { b: true, color: v > 0 ? '15803D' : v < 0 ? 'B91C1C' : '334155' } : {} } }); });
+    out.push(line);
+  });
+  [['7', 'tr_morning'], ['19', 'tr_night']].forEach(function (z) {
+    out.push([{ v: t(z[1]) + ' (' + z[0] + ')', s: { font: { b: true }, fill: 'F1F5F9' } }, { v: '', s: { fill: 'F1F5F9' } }].concat(cnt[z[0]].map(function (v) { return { v: v, s: { align: { h: 'center' }, fill: 'F1F5F9', font: { b: true } } }; })));
+  });
+  out.push([]);
+  out.push([{ v: t('ro_sum_note', { n: d.allow || 0 }), s: 6 }]);
+  out.push([{ v: ROSTER_CODES.map(function (c) { return c + ' = ' + codeName(c); }).join('   ·   '), s: 6 }]);
+  var cols = [26, 18];
+  for (var q = 0; q < d.days; q++) cols.push(4.6);
+  RO_SUM.forEach(function () { cols.push(7); });
+  var blob = XLSX_W.book([{ name: 'Roster ' + d.month, rows: out, freeze: [2, 3], cols: cols, heights: { 0: 24, 2: 30 } }]);
+  saveBlob(blob, 'GO7_Roster_' + d.month + (S.roSite ? '_' + S.roSite : '') + (S.roTeam ? '_' + S.roTeam.replace(/\W+/g, '') : '') + '.xlsx');
+  toast(t('ro_xlsx_done'));
+};
+/** Roster ជារូបភាព PNG (ចែករំលែកក្នុង Telegram ពីទូរស័ព្ទ ឬទាញយកលើកុំព្យូទ័រ) */
+function rosterCanvas(x) {
+  var d = x.d, rows = x.rows, F = '"Be Vietnam Pro","Kantumruy Pro",system-ui,sans-serif';
+  var nmW = 210, cw = 27, sw = 40, rh = 26, top = 78, hh = 38, pad = 20;
+  var lines = [];
+  rows.forEach(function (r, i) { var p = rows[i - 1]; if (!p || (p.site || '') !== (r.site || '') || (p.team || '') !== (r.team || '')) lines.push({ g: placeTitle(r) }); lines.push({ r: r }); });
+  var W = pad * 2 + nmW + d.days * cw + RO_SUMC * sw, Hh = top + hh + (lines.length + 2) * rh + 70;
+  var sc = 2, c = document.createElement('canvas'); c.width = W * sc; c.height = Hh * sc;
+  var g = c.getContext('2d'); g.scale(sc, sc);
+  g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, W, Hh);
+  g.fillStyle = '#0F1B3D'; g.font = '700 22px ' + F; g.textBaseline = 'alphabetic'; g.fillText(x.title, pad, 38);
+  g.fillStyle = '#64748B'; g.font = '400 12.5px ' + F; g.fillText(companyName() + ' · ' + t('ro_exported', { d: ymd(now()) + ' ' + hm(now()) }), pad, 60);
+  var y = top, x0 = pad + nmW, sx0 = x0 + d.days * cw;
+  g.fillStyle = '#0F1B3D'; g.fillRect(pad, y, W - pad * 2, hh);
+  g.fillStyle = '#FFFFFF'; g.font = '600 12px ' + F; g.textAlign = 'left'; g.fillText(t('name'), pad + 10, y + 24);
+  g.textAlign = 'center';
+  for (var i = 1; i <= d.days; i++) {
+    var wd = pp(at(d.month + '-' + p2(i), '12:00')).wd;
+    g.fillStyle = wd === 0 ? '#FBBF24' : '#FFFFFF'; g.font = '600 12px ' + F; g.fillText(String(i), x0 + (i - 0.5) * cw, y + 17);
+    g.font = '400 9px ' + F; g.fillText(WDS[lang][wd], x0 + (i - 0.5) * cw, y + 31);
+  }
+  g.fillStyle = '#FFFFFF'; g.font = '600 10.5px ' + F;
+  RO_SUM.forEach(function (s, j) { g.fillText(t(s[1]), sx0 + (j + 0.5) * sw, y + 24); });
+  y += hh;
+  var cnt = { '7': [], '19': [] };
+  for (var k = 0; k < d.days; k++) { cnt['7'].push(0); cnt['19'].push(0); }
+  lines.forEach(function (L, li) {
+    if (L.g) {
+      g.fillStyle = '#E2E8F0'; g.fillRect(pad, y, W - pad * 2, rh);
+      g.fillStyle = '#0F1B3D'; g.font = '700 12px ' + F; g.textAlign = 'left'; g.fillText(L.g, pad + 10, y + 17);
+      y += rh; return;
+    }
+    var r = L.r;
+    if (li % 2) { g.fillStyle = '#F8FAFC'; g.fillRect(pad, y, W - pad * 2, rh); }
+    g.fillStyle = '#0F1B3D'; g.font = '500 12px ' + F; g.textAlign = 'left';
+    var nm = r.name; while (g.measureText(nm).width > nmW - 16 && nm.length > 3) nm = nm.slice(0, -2);
+    g.fillText(nm === r.name ? nm : nm + '…', pad + 10, y + 17);
+    g.textAlign = 'center';
+    r.codes.forEach(function (cd, j) {
+      if (cnt[cd]) cnt[cd][j]++;
+      if (!cd) return;
+      var col = codeColor(cd);
+      g.fillStyle = tint(col, 0.6); g.fillRect(x0 + j * cw + 1, y + 2, cw - 2, rh - 4);
+      g.fillStyle = codeInk(col); g.font = '700 ' + (cd.length > 2 ? 9 : 11) + 'px ' + F; g.fillText(cd, x0 + (j + 0.5) * cw, y + 17);
+    });
+    var sm = roRowSum(r, r.codes, d);
+    RO_SUM.forEach(function (s, j) {
+      var v = sm[s[0]];
+      g.fillStyle = j >= 5 ? (v > 0 ? '#15803D' : v < 0 ? '#B91C1C' : '#334155') : (v ? '#0F1B3D' : '#94A3B8');
+      g.font = (j >= 5 ? '700 ' : '500 ') + '12px ' + F; g.fillText(j >= 5 ? signed(v) : String(v), sx0 + (j + 0.5) * sw, y + 17);
+    });
+    g.strokeStyle = '#E2E8F0'; g.lineWidth = 1; g.beginPath(); g.moveTo(pad, y + rh - 0.5); g.lineTo(W - pad, y + rh - 0.5); g.stroke();
+    y += rh;
+  });
+  [['7', 'tr_morning'], ['19', 'tr_night']].forEach(function (z) {
+    g.fillStyle = '#F1F5F9'; g.fillRect(pad, y, W - pad * 2, rh);
+    g.fillStyle = codeColor(z[0]); g.fillRect(pad + 10, y + 8, 10, 10);
+    g.fillStyle = '#0F1B3D'; g.font = '600 12px ' + F; g.textAlign = 'left'; g.fillText(t(z[1]) + ' (' + z[0] + ')', pad + 26, y + 17);
+    g.textAlign = 'center';
+    cnt[z[0]].forEach(function (v, j) { g.fillText(String(v), x0 + (j + 0.5) * cw, y + 17); });
+    y += rh;
+  });
+  g.strokeStyle = '#CBD2E0'; g.beginPath(); g.moveTo(x0 - 0.5, top); g.lineTo(x0 - 0.5, y); g.moveTo(sx0 - 0.5, top); g.lineTo(sx0 - 0.5, y); g.stroke();
+  y += 22; g.textAlign = 'left'; var lx = pad;
+  ROSTER_CODES.forEach(function (cd) {
+    var label = cd + ' ' + codeName(cd); g.font = '500 11px ' + F;
+    var w = g.measureText(label).width + 26;
+    if (lx + w > W - pad) { lx = pad; y += 20; }
+    g.fillStyle = tint(codeColor(cd), 0.5); g.fillRect(lx, y - 10, 12, 12);
+    g.fillStyle = '#334155'; g.fillText(label, lx + 17, y); lx += w;
+  });
+  y += 20; g.fillStyle = '#64748B'; g.font = '400 11px ' + F; g.fillText(t('ro_sum_note', { n: d.allow || 0 }), pad, y);
+  return c;
+}
+ACT.roPng = function (btn) {
+  withBtn(btn, async function () {
+    var x = roExportRows(), c = rosterCanvas(x), name = 'GO7_Roster_' + x.d.month + '.png';
+    var blob = await new Promise(function (res) { c.toBlob(res, 'image/png'); });
+    if (!blob) { toast(t('e_SERVER'), 'bad'); return; }
+    try {
+      var file = new File([blob], name, { type: 'image/png' });
+      if (deviceKind() === 'phone' && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: x.title }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    saveBlob(blob, name); toast(t('ro_png_done'));
+  });
+};
 function bindPaint() {
   var wrap = $('#roWrap'); if (!wrap) return;
   var paint = function (td) {
@@ -3424,7 +3911,7 @@ ACT.clSave = function (btn) {
       S.clDone = true; S.clSaved = r.colors; applyCodeColors(r.colors);
       if (S.home) { S.home.codeColors = r.colors; Cache.set('home', S.home); }
       closeSheet(true); toast(t('cl_saved'));
-      if (S.route === '/admin/settings' && S.settings) drawSettings();
+      if (/^\/admin\/settings/.test(S.route) && S.settings) drawSettings();
     } catch (e) { handleErr(e); }
   });
 };
@@ -3459,7 +3946,7 @@ var REP_COLS = [['staffId', 'staff_id'], ['id', 'emp_id'], ['name', 'name'], ['p
 PAGES['/admin/reports'] = { title: 'nav_reports', perm: 'reports', render: async function (el, rid) {
   var m = (S.rep && S.rep.month) || thisMonth();
   el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t('nav_reports')) + '</h1><div class="tools">' + monthNav(m, 'repMonth') +
-    '<button class="btn ghost" data-act="repCsv">' + icon('download') + 'CSV</button><button class="btn ghost" data-act="repCopy">' + icon('copy') + esc(t('copy')) + '</button></div></div><div id="repBody">' + skel(8) + '</div>';
+    '<button class="btn primary" data-act="repXlsx">' + icon('download') + 'Excel</button><button class="btn ghost" data-act="repCsv">CSV</button><button class="btn ghost" data-act="repCopy">' + icon('copy') + esc(t('copy')) + '</button></div></div><div id="repBody">' + skel(8) + '</div>';
   await swr('rep_' + m, 'report', { month: m }, rid, function (d) {
     if (!$('#repBody')) return;
     d.rows.forEach(function (r) { r.workH = Math.round(r.workMin / 6) / 10; });
@@ -3502,6 +3989,30 @@ ACT.repCsv = function () {
   } catch (e) { toast(t('csv_fail'), 'warn'); }
 };
 ACT.repCopy = function () { if (S.rep && S.rep.rows) copyText(repTable('\t')); };
+/** v4.2: របាយការណ៍ជា Excel (.xlsx) */
+ACT.repXlsx = function () {
+  if (!S.rep || !S.rep.rows) return;
+  var rows = repSorted(), H = { font: { b: true, color: 'FFFFFF' }, fill: '0F1B3D', align: { h: 'center', v: 'center', wrap: true }, border: 'thin' };
+  var out = [[{ v: t('rep_x_title', { m: monthLabel(S.rep.month) }), s: 5 }], [{ v: companyName() + ' · ' + t('ro_exported', { d: ymd(now()) + ' ' + hm(now()) }), s: 6 }],
+    REP_COLS.map(function (c) { return { v: t(c[1]), s: H }; })];
+  rows.forEach(function (r) {
+    out.push(REP_COLS.map(function (c) {
+      var v = r[c[0]], bad = (c[0] === 'late' || c[0] === 'missed' || c[0] === 'flagged') && v > 0;
+      return c[2] ? { v: +v || 0, s: { align: { h: 'center' }, border: 'thin', font: bad ? { b: true, color: 'B91C1C' } : {} } } : { v: v === undefined ? '' : String(v), s: { border: 'thin' } };
+    }));
+  });
+  if (rows.length) {
+    var first = 4, last = 3 + rows.length;
+    out.push(REP_COLS.map(function (c, i) {
+      var L = XLSX_W.col(i);
+      return i === 0 ? { v: t('total'), s: { font: { b: true }, fill: 'E2E8F0', border: 'thin' } } : c[2] ? { f: 'SUM(' + L + first + ':' + L + last + ')', s: { font: { b: true }, fill: 'E2E8F0', align: { h: 'center' }, border: 'thin' } } : { v: '', s: { fill: 'E2E8F0', border: 'thin' } };
+    }));
+  }
+  out.push([]); out.push([{ v: t('rep_note'), s: 6 }]);
+  var cols = REP_COLS.map(function (c) { return c[0] === 'name' ? 26 : c[2] ? 11 : 15; });
+  saveBlob(XLSX_W.book([{ name: 'Report ' + S.rep.month, rows: out, freeze: [1, 3], cols: cols, heights: { 0: 24, 2: 32 } }]), 'GO7_Report_' + S.rep.month + '.xlsx');
+  toast(t('rep_x_done'));
+};
 
 /* =====================================================================
  *  ADMIN · PAYROLL (System Admin, HR, Manager)
@@ -4197,55 +4708,102 @@ ACT.payExport = async function (el) {
 };
 
 /* =====================================================================
- *  ADMIN · SETTINGS
+ *  ADMIN · SETTINGS (v4.2: ទំព័ររងៗ — ម៉ឺនុយខាងឆ្វេងលើកុំព្យូទ័រ, បញ្ជីលើទូរស័ព្ទ)
  * ===================================================================== */
-var SET_GROUPS = [
-  ['set_g_system', ['SYSTEM_OPEN', 'MAINTENANCE_MSG', 'ANNOUNCEMENT', 'COMPANY_NAME', 'APP_URL']],
-  ['set_g_features', ['CHECKIN_ENABLED', 'LEAVE_ENABLED', 'SWAP_ENABLED', 'REQUIRE_PHOTO', 'REQUIRE_GPS', 'HOME_AUTO', 'SHIFT_PICK', 'TELEGRAM_ENABLED']],
-  ['set_g_rules', ['GRACE_MIN', 'AUTO_CLOSE_HOURS', 'GPS_RADIUS_M', 'L2_THRESHOLD_DAYS', 'SWAP_SCOPE', 'OFF_CODES']],
-  ['set_g_security', ['DEVICE_LOCK', 'SESSION_HOURS', 'REMEMBER_DAYS', 'ADMIN_IDLE_MIN', 'PHOTO_RETENTION_MONTHS']]
+var SET_TABS = [
+  { id: 'general', ic: 'gear', keys: ['SYSTEM_OPEN', 'COMPANY_NAME', 'ANNOUNCEMENT', 'MAINTENANCE_MSG', 'APP_URL'] },
+  { id: 'features', ic: 'grid', keys: ['CHECKIN_ENABLED', 'LEAVE_ENABLED', 'SWAP_ENABLED', 'REQUIRE_PHOTO', 'REQUIRE_GPS', 'HOME_AUTO', 'SHIFT_PICK'] },
+  { id: 'rules', ic: 'clock', keys: ['GRACE_MIN', 'AUTO_CLOSE_HOURS', 'GPS_RADIUS_M', 'L2_THRESHOLD_DAYS', 'SWAP_SCOPE', 'OFF_CODES'] },
+  { id: 'security', ic: 'key', keys: ['CHECKIN_PHONE_ONLY', 'DEVICE_LOCK', 'ADMIN_IDLE_MIN', 'CONFIRM_GRACE_MIN', 'SESSION_HOURS', 'REMEMBER_DAYS'] },
+  { id: 'notify', ic: 'bell', keys: ['TELEGRAM_ENABLED'] },
+  { id: 'approvals', ic: 'list' },
+  { id: 'roles', ic: 'users' },
+  { id: 'photos', ic: 'image', link: '/admin/photos' },
+  { id: 'storage', ic: 'db' },
+  { id: 'backup', ic: 'download' },
+  { id: 'colors', ic: 'palette' },
+  { id: 'reset', ic: 'alert', danger: true }
 ];
 var SELECT_KEYS = { SWAP_SCOPE: ['SECTION', 'TEAM', 'ALL'] };
-var BOOL_KEYS = ['SYSTEM_OPEN', 'CHECKIN_ENABLED', 'LEAVE_ENABLED', 'SWAP_ENABLED', 'REQUIRE_PHOTO', 'REQUIRE_GPS', 'HOME_AUTO', 'TELEGRAM_ENABLED', 'CONTROLLER_CAN_APPROVE', 'SHIFT_PICK', 'DEVICE_LOCK'];
-var NUM_KEYS = ['GRACE_MIN', 'AUTO_CLOSE_HOURS', 'GPS_RADIUS_M', 'L2_THRESHOLD_DAYS', 'SESSION_HOURS', 'REMEMBER_DAYS', 'PHOTO_RETENTION_MONTHS', 'ADMIN_IDLE_MIN'];
+var BOOL_KEYS = ['SYSTEM_OPEN', 'CHECKIN_ENABLED', 'CHECKIN_PHONE_ONLY', 'LEAVE_ENABLED', 'SWAP_ENABLED', 'REQUIRE_PHOTO', 'REQUIRE_GPS', 'HOME_AUTO', 'TELEGRAM_ENABLED', 'CONTROLLER_CAN_APPROVE', 'SHIFT_PICK', 'DEVICE_LOCK'];
+var NUM_KEYS = ['GRACE_MIN', 'AUTO_CLOSE_HOURS', 'GPS_RADIUS_M', 'L2_THRESHOLD_DAYS', 'SESSION_HOURS', 'REMEMBER_DAYS', 'PHOTO_RETENTION_MONTHS', 'ADMIN_IDLE_MIN', 'CONFIRM_GRACE_MIN'];
 var LONG_KEYS = ['MAINTENANCE_MSG', 'ANNOUNCEMENT'];
-PAGES['/admin/settings'] = { title: 'nav_settings', perm: 'settings', render: async function (el, rid) {
-  el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t('nav_settings')) + '</h1></div><div id="setBody">' + skel(10) + '</div>';
+/** Cloudflare Free plan: Database មួយផ្ទុកបាន 1 GB (Workers Paid: 10 GB) */
+var DB_LIMIT = 1073741824;
+
+function wideScreen() { try { return matchMedia('(min-width:980px)').matches; } catch (e) { return false; } }
+function setTabId() {
+  var m = /^\/admin\/settings\/([a-z]+)$/.exec(S.route || '');
+  if (m) return m[1];
+  return wideScreen() ? 'general' : '';
+}
+function setPill(id) {
+  var d = S.settings;
+  if (!d) return '';
+  if (id === 'notify') return d.telegram && d.telegram.bot ? '<span class="pill ok">@' + esc(d.telegram.bot) + '</span>' : '<span class="pill warn">' + esc(t('tg_off')) + '</span>';
+  if (id === 'backup' && d.backup) return d.backup.last ? '<span class="pill ' + (d.backup.fresh ? 'ok' : 'warn') + '">' + esc(shortDate(isoDay(d.backup.last))) + '</span>' : '<span class="pill warn">' + esc(t('bk_never')) + '</span>';
+  if (id === 'general') return d.list.some(function (x) { return x.key === 'SYSTEM_OPEN' && String(x.value).toUpperCase() !== 'TRUE'; }) ? '<span class="pill bad">' + esc(t('st_closed')) + '</span>' : '';
+  return '';
+}
+function setMenu(cur) {
+  var srv = S.boot && S.boot.app ? S.boot.app.VERSION : '';
+  return '<div class="set-menu-h"><h1>' + esc(t('nav_settings')) + '</h1><p class="small muted">' + esc(t('st_only_admin')) + '</p></div>' +
+    SET_TABS.map(function (x) {
+      var href = x.link || '/admin/settings/' + x.id;
+      return '<a class="set-link' + (cur === x.id ? ' on' : '') + (x.danger ? ' danger' : '') + '" href="#' + href + '"' + (cur === x.id ? ' aria-current="page"' : '') + '>' +
+        '<span class="si">' + icon(x.ic) + '</span><span class="grow"><b>' + esc(t('st_' + x.id)) + '</b><small>' + esc(t('st_' + x.id + '_d')) + '</small></span>' +
+        setPill(x.id) + icon('right', 'i-sm chev') + '</a>';
+    }).join('') +
+    '<p class="set-ver small muted">GO/7 Attendance · App v' + esc(VERSION) + (srv ? ' · Server v' + esc(srv) : '') + '</p>';
+}
+async function settingsPage(el, rid) {
+  var tab = setTabId();
+  el.innerHTML = subnav() + '<div class="set-layout' + (/^\/admin\/settings\/[a-z]+$/.test(S.route) ? ' in-tab' : '') + '"><nav class="set-menu" id="setMenu" aria-label="' + esc(t('nav_settings')) + '">' + setMenu(tab) + '</nav>' +
+    '<div class="set-main" id="setMain">' + skel(8) + '</div></div>';
   var d = await call('getSettings');
   if (rid !== S.rid) return;
-  S.settings = d; S.setDirty = {}; drawSettings();
-} };
+  S.settings = d; S.setDirty = {};
+  $('#setMenu').innerHTML = setMenu(tab);
+  drawSettings();
+}
+PAGES['/admin/settings'] = { title: 'nav_settings', perm: 'settings', render: settingsPage };
+SET_TABS.forEach(function (x) { if (!x.link) PAGES['/admin/settings/' + x.id] = { title: 'nav_settings', perm: 'settings', render: settingsPage }; });
+
+function setHead(id, extra) {
+  return '<div class="set-head"><a class="set-back" href="#/admin/settings">' + icon('left', 'i-sm') + esc(t('nav_settings')) + '</a>' +
+    '<div class="page-head" style="margin-bottom:6px"><h1>' + esc(t('st_' + id)) + '</h1>' + (extra || '') + '</div><p class="muted set-desc">' + esc(t('st_' + id + '_d')) + '</p></div>';
+}
+function setRow(k, val) {
+  if (val[k] === undefined && k !== 'TG_ATT_CHAT' && k !== 'TG_LEAVE_CHAT') return '';
+  var v = val[k] === undefined ? '' : val[k], ctl;
+  if (BOOL_KEYS.indexOf(k) !== -1) ctl = '<label class="sw"><input type="checkbox" data-set="' + k + '" ' + (String(v).toUpperCase() === 'TRUE' ? 'checked' : '') + ' aria-label="' + esc(t('s_' + k)) + '"><i></i></label>';
+  else if (SELECT_KEYS[k]) ctl = '<select class="input" data-set="' + k + '">' + SELECT_KEYS[k].map(function (o) { return '<option value="' + o + '" ' + (String(v).toUpperCase() === o ? 'selected' : '') + '>' + esc(t('swsc_' + o)) + '</option>'; }).join('') + '</select>';
+  else if (LONG_KEYS.indexOf(k) !== -1) ctl = '<textarea class="input" rows="2" data-set="' + k + '">' + esc(v) + '</textarea>';
+  else ctl = '<input class="input" ' + (NUM_KEYS.indexOf(k) !== -1 ? 'type="number" min="0" inputmode="numeric"' : '') + ' data-set="' + k + '" value="' + esc(v) + '">';
+  var full = LONG_KEYS.indexOf(k) !== -1;
+  return '<div class="set-row ' + (full ? 'full' : '') + '" data-row="' + k + '"><div class="grow"><div class="t1">' + esc(t('s_' + k)) + '</div><div class="t2">' + esc(t('sd_' + k)) + '</div></div><div class="ctl ' + (BOOL_KEYS.indexOf(k) !== -1 ? 'sm' : '') + '">' + ctl + '</div></div>';
+}
 function drawSettings() {
-  var d = S.settings, val = {};
+  var d = S.settings, val = {}, box = $('#setMain');
+  if (!d || !box) return;
   d.list.forEach(function (x) { val[x.key] = x.value; });
-  var row = function (k) {
-    if (val[k] === undefined && k !== 'TG_ATT_CHAT' && k !== 'TG_LEAVE_CHAT') return '';
-    var v = val[k] === undefined ? '' : val[k], ctl;
-    if (BOOL_KEYS.indexOf(k) !== -1) ctl = '<label class="sw"><input type="checkbox" data-set="' + k + '" ' + (String(v).toUpperCase() === 'TRUE' ? 'checked' : '') + '><i></i></label>';
-    else if (SELECT_KEYS[k]) ctl = '<select class="input" data-set="' + k + '">' + SELECT_KEYS[k].map(function (o) { return '<option value="' + o + '" ' + (String(v).toUpperCase() === o ? 'selected' : '') + '>' + esc(t('swsc_' + o)) + '</option>'; }).join('') + '</select>';
-    else if (LONG_KEYS.indexOf(k) !== -1) ctl = '<textarea class="input" rows="2" data-set="' + k + '">' + esc(v) + '</textarea>';
-    else ctl = '<input class="input" ' + (NUM_KEYS.indexOf(k) !== -1 ? 'type="number" min="0" inputmode="numeric"' : '') + ' data-set="' + k + '" value="' + esc(v) + '">';
-    var full = LONG_KEYS.indexOf(k) !== -1;
-    return '<div class="set-row ' + (full ? 'full' : '') + '" data-row="' + k + '"><div class="grow"><div class="t1">' + esc(t('s_' + k)) + '</div><div class="t2">' + esc(t('sd_' + k)) + '</div></div><div class="ctl ' + (BOOL_KEYS.indexOf(k) !== -1 ? 'sm' : '') + '">' + ctl + '</div></div>';
-  };
-  var tg = d.telegram;
-  $('#setBody').innerHTML = '<div class="cols two"><div>' + SET_GROUPS.slice(0, 2).map(function (g) { return '<section class="panel"><div class="panel-h"><h2>' + esc(t(g[0])) + '</h2></div>' + g[1].map(row).join('') + '</section>'; }).join('') + '</div>' +
-    '<div>' + SET_GROUPS.slice(2).map(function (g) { return '<section class="panel"><div class="panel-h"><h2>' + esc(t(g[0])) + '</h2></div>' + g[1].map(row).join('') + '</section>'; }).join('') +
-    '<section class="panel"><div class="panel-h"><h2>Telegram</h2><span class="pill ' + (tg.bot ? 'ok' : 'warn') + '">' + esc(tg.bot ? '@' + tg.bot : t('tg_off')) + '</span></div>' +
-      row('TG_ATT_CHAT') + row('TG_LEAVE_CHAT') +
-      (d.isSuper ? '<div style="margin-top:12px"><label class="field"><span>Bot Token</span><input class="input" id="tgToken" type="password" autocomplete="off" placeholder="' + esc(tg.hasToken ? t('tg_token_saved') : '123456:ABC...') + '"></label>' +
-        (d.cf ? '<p class="hint" style="margin:-6px 0 12px">' + esc(t('tg_cf_hint')) + '</p>' : '<label class="field"><span>Web App URL (/exec)</span><input class="input" id="tgUrl" value="' + esc(d.webAppUrl || '') + '" placeholder="https://script.google.com/macros/s/.../exec"></label>') +
-        '<div class="btn-row"><button class="btn dark" data-act="tgSetup">' + icon('link') + esc(t('tg_connect')) + '</button><button class="btn ghost" data-act="tgTest">' + icon('send') + esc(t('tg_test')) + '</button></div></div>'
-        : '<button class="btn ghost" data-act="tgTest" style="margin-top:8px">' + icon('send') + esc(t('tg_test')) + '</button>') +
-      '<ol class="steps" style="margin-top:12px">' + t(d.cf ? 'tg_help_cf' : 'tg_help').split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></section>' +
-      '<section class="panel" id="pmPanel">' + skel(3) + '</section>' +
-      (can('secrets') ? '<section class="panel"><div class="panel-h"><h2>' + esc(t('bk_title')) + '</h2>' + icon('db') + '</div><p class="small muted" style="margin-bottom:12px">' + esc(t('bk_sub')) + '</p>' +
-        '<div class="btn-row"><button class="btn dark" data-act="backupDl">' + icon('download') + esc(t('bk_btn')) + '</button><button class="btn ghost" data-act="goDb">' + icon('db') + esc(t('db_open')) + '</button></div></section>' : '') +
-      approvalPanel(d.approval) +
-      '<section class="panel"><div class="panel-h"><h2>' + esc(t('cl_title')) + '</h2><button class="btn ghost sm" data-act="roColors">' + icon('palette') + esc(t('cl_btn')) + '</button></div>' +
-        '<p class="small muted" style="margin-bottom:10px">' + esc(t('cl_sub')) + '</p><div class="code-prev">' + ROSTER_CODES.map(function (c) { return '<span class="c-' + c + '" title="' + esc(codeName(c)) + '">' + esc(c) + '</span>'; }).join('') + '</div></section></div></div>' +
-    '<div class="savebar" id="setBar" hidden><span id="setCnt"></span><div class="btn-row" style="flex:none"><button class="btn ghost sm" style="color:#fff;border-color:rgba(255,255,255,.3)" data-act="setUndo">' + esc(t('undo_all')) + '</button><button class="btn primary sm" data-act="setSave">' + esc(t('save')) + '</button></div></div>';
-  $$('[data-set]').forEach(function (inp) {
+  var id = setTabId(), tab = SET_TABS.filter(function (x) { return x.id === id; })[0];
+  $$('#setMenu .set-link').forEach(function (a) { var on = a.getAttribute('href') === '#/admin/settings/' + id; a.classList.toggle('on', on); });
+  if (!tab) { box.innerHTML = ''; return; }
+  var html = setHead(id);
+  if (tab.keys && id !== 'notify') html += '<section class="panel">' + tab.keys.map(function (k) { return setRow(k, val); }).join('') + '</section>';
+  if (id === 'security') html += '<div class="note info" style="margin-top:14px">' + icon('phone') + '<div>' + esc(t('st_security_note')) + '</div></div>';
+  if (id === 'notify') html += notifyPanels(d, val);
+  if (id === 'approvals') html += approvalPanel(d.approval);
+  if (id === 'roles') html += '<div id="rpBox">' + rolesPanel(d.roles) + '</div>';
+  if (id === 'storage') html += '<div id="stoBox">' + skel(6) + '</div>';
+  if (id === 'backup') html += backupPanels(d);
+  if (id === 'colors') html += '<section class="panel"><div class="panel-h"><h2>' + esc(t('cl_title')) + '</h2><button class="btn ghost sm" data-act="roColors">' + icon('palette') + esc(t('cl_btn')) + '</button></div>' +
+    '<p class="small muted" style="margin-bottom:10px">' + esc(t('cl_sub')) + '</p><div class="code-prev">' + ROSTER_CODES.map(function (c) { return '<span class="c-' + c + '" title="' + esc(codeName(c)) + '">' + esc(c) + '</span>'; }).join('') + '</div>' + legendHtml() + '</section>';
+  if (id === 'reset') html += resetPanel(d);
+  html += '<div class="savebar" id="setBar" hidden><span id="setCnt"></span><div class="btn-row" style="flex:none"><button class="btn ghost sm" style="color:#fff;border-color:rgba(255,255,255,.3)" data-act="setUndo">' + esc(t('undo_all')) + '</button><button class="btn primary sm" data-act="setSave">' + esc(t('save')) + '</button></div></div>';
+  box.innerHTML = html;
+  $$('#setMain [data-set]').forEach(function (inp) {
     var k = inp.dataset.set, orig = val[k] === undefined ? '' : String(val[k]);
     var h = function () {
       var v = inp.type === 'checkbox' ? (inp.checked ? 'TRUE' : 'FALSE') : inp.value;
@@ -4255,62 +4813,58 @@ function drawSettings() {
     };
     inp.addEventListener('input', h); inp.addEventListener('change', h);
   });
-  pmLoad();
+  if (id === 'storage') stoLoad();
+  if (id === 'reset') resetBind();
 }
-/* ---------- រូបថត Check-in តាមខែ (រក្សា ឬលុប) ---------- */
-function fmtBytes(b) { b = +b || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB'; }
-async function pmLoad() {
-  var box = $('#pmPanel'); if (!box) return;
-  try { S.pm = await call('photoMonths', {}, { quiet: true }); } catch (e) { box.innerHTML = '<div class="note bad">' + icon('alert') + '<div>' + esc(errText(e)) + '</div></div>'; return; }
-  pmDraw();
-}
-function pmDraw() {
-  var d = S.pm, box = $('#pmPanel'); if (!box || !d) return;
-  var max = Math.max.apply(null, [1].concat(d.months.map(function (m) { return m.photos; })));
-  var cut = +d.retention ? shiftMonth(d.current, -(+d.retention)) : '';
-  var total = d.months.reduce(function (a, m) { return a + (+m.bytes || 0); }, 0);
-  box.innerHTML = '<div class="panel-h"><h2>' + esc(t('pm_title')) + '</h2><span class="pill ' + (+d.retention ? 'info' : '') + '">' + esc(+d.retention ? t('pm_keep_n', { n: d.retention }) : t('pm_keep_all')) + '</span></div>' +
-    '<p class="small muted" style="margin-bottom:6px">' + esc(t('pm_sub')) + (d.months.length ? ' ' + esc(t('pm_total', { s: fmtBytes(total) })) : '') + '</p>' +
-    (d.months.length ? '<div>' + d.months.map(function (m) {
-      var old = cut && m.month <= cut, cur = m.month === d.current;
-      return '<label class="pm-row' + (old ? ' old' : '') + '">' + (d.canDelete ? '<input type="checkbox" data-pm="' + esc(m.month) + '" ' + (cur ? 'disabled' : '') + '>' : '') +
-        '<div class="grow"><div class="t1">' + esc(monthLabel(m.month)) + (cur ? ' <span class="pill info">' + esc(t('pm_current')) + '</span>' : '') + (old ? ' <span class="pill warn">' + esc(t('pm_auto')) + '</span>' : '') + '</div>' +
-        '<div class="t2">' + esc(t('pm_count', { n: m.photos, s: fmtBytes(m.bytes) })) + '</div><div class="pm-bar"><i style="width:' + Math.round(100 * m.photos / max) + '%"></i></div></div></label>';
-    }).join('') + '</div>' : emptyBox('image', t('pm_none'))) +
-    (d.canDelete && d.months.length > 1 ? '<button class="btn danger" data-act="pmDelete" style="margin-top:12px">' + icon('trash') + esc(t('pm_delete')) + '</button>' : '') +
-    (!d.canDelete ? '<p class="hint">' + esc(t('pm_only_admin')) + '</p>' : '') +
-    '<p class="hint">' + esc(t('pm_note')) + '</p>';
-}
-ACT.pmDelete = async function (btn) {
-  var months = $$('[data-pm]:checked').map(function (x) { return x.dataset.pm; });
-  if (!months.length) { toast(t('pm_pick'), 'warn'); return; }
-  var n = S.pm.months.filter(function (m) { return months.indexOf(m.month) !== -1; }).reduce(function (a, m) { return a + m.photos; }, 0);
-  var why = await ask({ title: t('pm_delete_q', { n: n }), text: esc(months.map(monthLabel).join(', ')) + '<br>' + esc(t('pm_delete_txt')), input: true, inputLabel: t('dt_why'), placeholder: t('pm_why_ph'), ok: t('pm_delete'), danger: true });
-  if (why === null) return;
-  if (why.length < 3) { toast(t('dt_why_need'), 'warn'); return; }
+ACT.setUndo = function () { S.setDirty = {}; drawSettings(); };
+ACT.setSave = function (btn) {
   withBtn(btn, async function () {
-    try { var r = await call('photoDelete', { months: months, reason: why }); toast(t('pm_deleted', { n: r.deleted.length })); await pmLoad(); }
-    catch (e) { handleErr(e); }
+    try {
+      await call('saveSettings', { values: S.setDirty });
+      toast(t('saved'));
+      S.settings = await call('getSettings'); S.setDirty = {}; drawSettings();
+      if ($('#setMenu')) $('#setMenu').innerHTML = setMenu(setTabId());
+      S.home = null; ensureHome().then(updateBadge, function () {});
+    } catch (e) { handleErr(e); }
   });
 };
-/* ---------- Backup ទាំងអស់ជា Excel (System Admin) ---------- */
-ACT.goDb = function () { S.dt = Object.assign(S.dt || { month: thisMonth(), emp: '', showDel: false }, { tab: 'db' }); location.hash = '#/admin/data'; };
-ACT.backupDl = async function (btn) {
-  Wait.show(t('bk_wait'), t('bk_wait_sub'));
-  try {
-    var d = await call('backupExport');
-    var sheets = d.sheets.map(function (sh) {
-      var w = (sh.rows[0] || []).map(function (h, j) { var m = String(h).length; for (var i = 1; i < Math.min(sh.rows.length, 200); i++) m = Math.max(m, String(sh.rows[i][j] || '').length); return Math.min(48, Math.max(8, m + 2)); });
-      return { name: sh.name, rows: sh.rows.map(function (r, i) { return i === 0 ? r.map(function (v) { return { v: v, s: 1 }; }) : r; }), freeze: [0, 1], cols: w };
-    });
-    var blob = XLSX_W.book(sheets.length ? sheets : [{ name: 'Empty', rows: [['No data']] }]);
-    var p0 = pp(now());
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'GO7_Backup_' + ymd(now()) + '_' + p2(p0.H) + p2(p0.M) + '.xlsx';
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-    Wait.hide(); toast(t('bk_done', { n: sheets.length }));
-  } catch (e) { Wait.hide(); handleErr(e); }
+
+/* ---------- Notifications: Telegram + Push ---------- */
+function notifyPanels(d, val) {
+  var tg = d.telegram;
+  return '<section class="panel"><div class="panel-h"><h2>Telegram</h2><span class="pill ' + (tg.bot ? 'ok' : 'warn') + '">' + esc(tg.bot ? '@' + tg.bot : t('tg_off')) + '</span></div>' +
+      setRow('TELEGRAM_ENABLED', val) + setRow('TG_ATT_CHAT', val) + setRow('TG_LEAVE_CHAT', val) +
+      (d.isSuper ? '<div style="margin-top:12px"><label class="field"><span>Bot Token</span><input class="input" id="tgToken" type="password" autocomplete="off" placeholder="' + esc(tg.hasToken ? t('tg_token_saved') : '123456:ABC...') + '"></label>' +
+        (d.cf ? '<p class="hint" style="margin:-6px 0 12px">' + esc(t('tg_cf_hint')) + '</p>' : '<label class="field"><span>Web App URL (/exec)</span><input class="input" id="tgUrl" value="' + esc(d.webAppUrl || '') + '" placeholder="https://script.google.com/macros/s/.../exec"></label>') +
+        '<div class="btn-row"><button class="btn dark" data-act="tgSetup">' + icon('link') + esc(t('tg_connect')) + '</button><button class="btn ghost" data-act="tgTest">' + icon('send') + esc(t('tg_test')) + '</button></div></div>'
+        : '<button class="btn ghost" data-act="tgTest" style="margin-top:8px">' + icon('send') + esc(t('tg_test')) + '</button>') +
+      '<ol class="steps" style="margin-top:12px">' + t(d.cf ? 'tg_help_cf' : 'tg_help').split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('pu_title')) + '</h2><span class="pill ' + (d.push && d.push.ready ? 'ok' : '') + '">' + esc(t(d.push && d.push.ready ? 'pu_ready' : 'pu_not_ready')) + '</span></div>' +
+      '<p class="small muted">' + esc(t('pu_admin_sub')) + '</p><ol class="steps" style="margin-top:10px">' + t('pu_admin_steps').split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+      '<div class="btn-row" style="margin-top:10px"><a class="btn ghost" href="#/me">' + icon('bell') + esc(t('pu_open_me')) + '</a></div></section>';
+}
+ACT.tgSetup = function (btn) {
+  withBtn(btn, async function () {
+    try {
+      var r = await call('telegramSetup', { token: $('#tgToken').value.trim(), webAppUrl: $('#tgUrl') ? $('#tgUrl').value.trim() : '' });
+      toast(r.webhook ? t('tg_ok', { bot: r.bot }) : t('tg_hook_fail', { msg: r.description || '' }), r.webhook ? 'ok' : 'warn');
+      S.settings = await call('getSettings'); drawSettings();
+    } catch (e) { handleErr(e); }
+  });
 };
+ACT.tgTest = function (btn) {
+  withBtn(btn, async function () {
+    try {
+      var r = await call('telegramTest');
+      var parts = [];
+      if ('attendance' in r) parts.push(t('tg_att') + ': ' + (r.attendance ? '✓' : '✗'));
+      if ('leave' in r) parts.push(t('tg_leave') + ': ' + (r.leave ? '✓' : '✗'));
+      toast(parts.length ? parts.join('  ') : t('tg_no_chat'), parts.join('').indexOf('✗') === -1 && parts.length ? 'ok' : 'warn');
+    } catch (e) { handleErr(e); }
+  });
+};
+
+/* ---------- Approval by role ---------- */
 var AP_LEVELS = ['NONE', 'TEAM', 'L2', 'ALL'];
 function approvalPanel(ap) {
   if (!ap) return '';
@@ -4341,35 +4895,324 @@ ACT.apSave = function (btn) {
     } catch (e) { handleErr(e); }
   });
 };
-ACT.setUndo = function () { S.setDirty = {}; drawSettings(); };
-ACT.setSave = function (btn) {
+
+/* ---------- v4.2: Roles & permissions (System Admin តែម្នាក់គត់ ធីកសិទ្ធិតាម Role) ---------- */
+function rolesPanel(r) {
+  if (!r) return '<div class="note warn">' + icon('lock') + '<div>' + esc(t('rp_only_admin')) + '</div></div>';
+  if (!S.rp) S.rp = JSON.parse(JSON.stringify(r.perms));
+  var head = '<tr><th scope="col" class="rp-k">' + esc(t('rp_right')) + '</th>' + r.roles.map(function (x) { return '<th scope="col">' + esc(x.label) + '</th>'; }).join('') + '</tr>';
+  var body = r.keys.map(function (k) {
+    return '<tr><th scope="row" class="rp-k"><b>' + esc(t('rp_' + k)) + '</b><small>' + esc(t('rp_' + k + '_d')) + '</small></th>' + r.roles.map(function (x) {
+      var on = (S.rp[x.key] || []).indexOf(k) !== -1, need = r.needs[k], off = need && (S.rp[x.key] || []).indexOf(need) === -1;
+      return '<td><label class="rp-c' + (off ? ' dim' : '') + '"><input type="checkbox" data-rp="' + x.key + '" data-k="' + k + '" ' + (on ? 'checked' : '') + ' aria-label="' + esc(x.label + ': ' + t('rp_' + k)) + '"><i>' + icon('check', 'i-sm') + '</i></label></td>';
+    }).join('') + '</tr>';
+  }).join('');
+  var dirty = JSON.stringify(S.rp) !== JSON.stringify(r.perms);
+  return '<section class="panel"><div class="note info" style="margin-bottom:12px">' + icon('shield') + '<div>' + esc(t('rp_sa_note')) + '</div></div>' +
+    '<div class="rp-wrap"><table class="rp"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+    '<p class="hint">' + esc(t('rp_hint')) + '</p>' +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="rpDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
+    '<button class="btn dark" data-act="rpSave" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('rp_save')) + '</button></div></section>';
+}
+document.addEventListener('change', function (ev) {
+  var c = ev.target.closest && ev.target.closest('input[data-rp]');
+  if (!c || !S.settings || !S.settings.roles) return;
+  var r = S.settings.roles, role = c.dataset.rp, k = c.dataset.k, list = (S.rp[role] || []).slice();
+  if (c.checked) {
+    if (list.indexOf(k) === -1) list.push(k);
+    var need = r.needs[k];
+    while (need && list.indexOf(need) === -1) { list.push(need); need = r.needs[need]; }
+  } else {
+    var drop = [k], grew = true;
+    while (grew) { grew = false; Object.keys(r.needs).forEach(function (x) { if (drop.indexOf(r.needs[x]) !== -1 && drop.indexOf(x) === -1) { drop.push(x); grew = true; } }); }
+    list = list.filter(function (x) { return drop.indexOf(x) === -1; });
+  }
+  S.rp[role] = r.keys.filter(function (x) { return list.indexOf(x) !== -1; });
+  var y = window.scrollY, sx = $('.rp-wrap') ? $('.rp-wrap').scrollLeft : 0;
+  $('#rpBox').innerHTML = rolesPanel(r);
+  if ($('.rp-wrap')) $('.rp-wrap').scrollLeft = sx;
+  window.scrollTo(0, y);
+});
+ACT.rpDefault = function () { var r = S.settings.roles; S.rp = JSON.parse(JSON.stringify(r.defaults)); $('#rpBox').innerHTML = rolesPanel(r); };
+ACT.rpSave = function (btn) {
   withBtn(btn, async function () {
     try {
-      await call('saveSettings', { values: S.setDirty });
-      toast(t('saved'));
-      S.settings = await call('getSettings'); S.setDirty = {}; drawSettings();
-      S.home = null; ensureHome().then(updateBadge, function () {});
-    } catch (e) { handleErr(e); }
-  });
-};
-ACT.tgSetup = function (btn) {
-  withBtn(btn, async function () {
-    try {
-      var r = await call('telegramSetup', { token: $('#tgToken').value.trim(), webAppUrl: $('#tgUrl') ? $('#tgUrl').value.trim() : '' });
-      toast(r.webhook ? t('tg_ok', { bot: r.bot }) : t('tg_hook_fail', { msg: r.description || '' }), r.webhook ? 'ok' : 'warn');
+      await call('saveRolePerms', { perms: S.rp });
+      S.rp = null; toast(t('rp_saved'));
       S.settings = await call('getSettings'); drawSettings();
     } catch (e) { handleErr(e); }
   });
 };
-ACT.tgTest = function (btn) {
+
+/* ---------- v4.2: ទំហំទិន្នន័យ និងលុបទិន្នន័យចាស់ ---------- */
+async function stoLoad() {
+  var box = $('#stoBox'); if (!box) return;
+  try { S.sto = await call('storageInfo', {}, { quiet: true }); } catch (e) { box.innerHTML = '<div class="note bad">' + icon('alert') + '<div>' + esc(errText(e)) + '</div></div>'; return; }
+  drawStorage();
+}
+function drawStorage() {
+  var d = S.sto, box = $('#stoBox'); if (!box || !d) return;
+  var used = +d.dbBytes || 0, pct = Math.min(100, Math.round(100 * used / DB_LIMIT)), files = d.files || { count: 0, bytes: 0 };
+  var lvl = pct >= 80 ? 'bad' : pct >= 60 ? 'warn' : 'ok';
+  var bk = d.backup || {}, months = d.months || [];
+  var old = months.filter(function (m) { return m.month <= d.latestBefore; });
+  var opts = old.map(function (m) { return shiftMonth(m.month, 1); }).filter(function (v, i, a) { return a.indexOf(v) === i && v <= d.latestBefore; });
+  if (opts.indexOf(d.latestBefore) === -1 && old.length) opts.unshift(d.latestBefore);
+  var rows = months.map(function (m) {
+    var keep = m.month > d.latestBefore;
+    return '<tr' + (keep ? ' class="keep"' : '') + '><th scope="row">' + esc(monthLabel(m.month)) + (keep ? ' <span class="pill info">' + esc(t('sto_kept')) + '</span>' : '') + '</th>' +
+      '<td class="num">' + (m.att || '–') + '</td><td class="num">' + (m.photos ? m.photos + ' <small class="muted">' + esc(fmtBytes(m.photoBytes)) + '</small>' : '–') + '</td>' +
+      '<td>' + (m.roster ? icon('check', 'i-sm') : '–') + '</td><td class="num">' + (m.reqs || '–') + '</td><td class="num">' + (m.swaps || '–') + '</td></tr>';
+  }).join('');
+  box.innerHTML = '<section class="panel"><div class="sto-top"><div><div class="sto-n">' + esc(used ? fmtBytes(used) : '—') + '</div><div class="small muted">' + esc(t('sto_of', { s: fmtBytes(DB_LIMIT) })) + '</div></div>' +
+      '<span class="pill ' + lvl + '">' + pct + '%</span></div><div class="sto-bar ' + lvl + '"><i style="width:' + Math.max(2, pct) + '%"></i></div>' +
+      '<div class="sto-facts"><span>' + icon('image', 'i-sm') + esc(t('sto_photos', { n: files.count, s: fmtBytes(files.bytes) })) + '</span>' +
+      '<span>' + icon('history', 'i-sm') + esc(t('sto_audit', { n: (d.audit && d.audit.rows) || 0 })) + '</span></div>' +
+      (pct >= 60 ? '<div class="note ' + lvl + '" style="margin-top:12px">' + icon('alert') + '<div>' + esc(t('sto_high')) + '</div></div>' : '') +
+      '<p class="hint">' + esc(t('sto_tip')) + '</p></section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('sto_months')) + '</h2></div>' +
+      (months.length ? '<div class="sto-wrap"><table class="sto"><thead><tr><th scope="col">' + esc(t('month')) + '</th><th scope="col">' + esc(t('sto_c_att')) + '</th><th scope="col">' + esc(t('sto_c_photos')) + '</th><th scope="col">Roster</th><th scope="col">' + esc(t('sto_c_reqs')) + '</th><th scope="col">' + esc(t('sto_c_swaps')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyBox('db', t('no_data'))) +
+    '</section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('cu_title')) + '</h2>' + icon('trash') + '</div>' +
+      '<p class="small muted" style="margin-bottom:10px">' + esc(t('cu_sub', { n: d.keepMonths })) + '</p>' +
+      (bk.fresh ? '<div class="note ok" style="margin-bottom:12px">' + icon('check') + '<div>' + esc(t('cu_bk_ok', { d: isoLocal(bk.last) })) + '</div></div>'
+        : '<div class="note warn" style="margin-bottom:12px">' + icon('alert') + '<div>' + esc(t('cu_bk_need', { n: bk.okDays || 7 })) + ' <a href="#/admin/settings/backup">' + esc(t('cu_bk_go')) + '</a></div></div>') +
+      (opts.length ? '<label class="field"><span>' + esc(t('cu_before')) + '</span><select class="input" id="cuBefore">' + opts.map(function (m) { return '<option value="' + m + '">' + esc(t('cu_before_opt', { m: monthLabel(shiftMonth(m, -1)) })) + '</option>'; }).join('') + '</select></label>' +
+        '<div class="cu-what">' +
+          '<label><input type="checkbox" id="cuAtt" checked> <span><b>' + esc(t('cu_att')) + '</b><small>' + esc(t('cu_att_d')) + '</small></span></label>' +
+          '<label><input type="checkbox" id="cuRo"> <span><b>Roster</b><small>' + esc(t('cu_ro_d')) + '</small></span></label>' +
+          '<label><input type="checkbox" id="cuReq"> <span><b>' + esc(t('cu_req')) + '</b><small>' + esc(t('cu_req_d')) + '</small></span></label>' +
+          '<label><input type="checkbox" id="cuAud"> <span><b>' + esc(t('nav_audit')) + '</b><small>' + esc(t('cu_aud_d', { n: d.auditKeepMonths })) + '</small></span></label></div>' +
+        '<button class="btn danger" data-act="cuRun" style="margin-top:12px" ' + (bk.fresh ? '' : 'disabled') + '>' + icon('trash') + esc(t('cu_btn')) + '</button>'
+        : emptyBox('check', t('cu_nothing', { n: d.keepMonths }))) +
+    '</section>';
+}
+ACT.cuRun = async function (btn) {
+  var what = { attendance: $('#cuAtt').checked, roster: $('#cuRo').checked, requests: $('#cuReq').checked, audit: $('#cuAud').checked };
+  if (!what.attendance && !what.roster && !what.requests && !what.audit) { toast(t('cu_pick'), 'warn'); return; }
+  var before = $('#cuBefore').value;
+  var why = await ask({ title: t('cu_q', { m: monthLabel(shiftMonth(before, -1)) }), text: esc(t('cu_q_txt')), input: true, inputLabel: t('dt_why'), placeholder: t('cu_why_ph'), ok: t('cu_btn'), danger: true });
+  if (why === null) return;
+  if (why.length < 3) { toast(t('dt_why_need'), 'warn'); return; }
   withBtn(btn, async function () {
+    Wait.show(t('cu_wait'));
+    try { var r = await call('cleanupRun', { before: before, what: what, reason: why }); Wait.hide(); toast(t('cu_done', { s: r.summary })); await stoLoad(); }
+    catch (e) { Wait.hide(); handleErr(e); }
+  });
+};
+
+/* ---------- Backup: Excel + Google Sheet + Database ---------- */
+function apiAbs() { try { return new URL(CONFIG.API_URL || '/api', location.href).href; } catch (e) { return CONFIG.API_URL || ''; } }
+function gsScript(key) {
+  return ['/** GO/7 Attendance → Google Sheet backup',
+    ' *  1) Run backupNow once (allow access)   2) Run setupDailyBackup = backup every night at 2 AM */',
+    "var API_URL = '" + apiAbs() + "';",
+    "var BACKUP_KEY = '" + (key || 'PASTE_YOUR_BACKUP_KEY_HERE') + "';",
+    '',
+    'function backupNow() {',
+    '  var ss = SpreadsheetApp.getActiveSpreadsheet(), started = Date.now(), total = 0;',
+    '  var info = go7_({});',
+    '  info.tables.forEach(function (tb) {',
+    '    var rows = [], headers = [], offset = 0, guard = 0;',
+    '    while (guard++ < 500) {',
+    '      var pg = go7_({ table: tb.name, offset: offset });',
+    '      headers = pg.headers; rows = rows.concat(pg.rows); offset += pg.rows.length;',
+    '      if (!pg.rows.length || offset >= pg.total) break;',
+    '    }',
+    '    var sh = ss.getSheetByName(tb.name) || ss.insertSheet(tb.name);',
+    '    var data = [headers].concat(rows), width = 1;',
+    '    data.forEach(function (r) { width = Math.max(width, r.length); });',
+    "    data = data.map(function (r) { r = r.slice(); while (r.length < width) r.push(''); return r; });",
+    '    sh.clearContents();',
+    "    sh.getRange(1, 1, data.length, width).setNumberFormat('@').setValues(data);",
+    '    sh.setFrozenRows(1);',
+    '    total += rows.length;',
+    '  });',
+    "  var log = ss.getSheetByName('_Backup') || ss.insertSheet('_Backup');",
+    "  if (log.getLastRow() === 0) log.appendRow(['Time', 'Tables', 'Rows', 'Seconds']);",
+    '  log.appendRow([new Date(), info.tables.length, total, Math.round((Date.now() - started) / 1000)]);',
+    '  go7_({ done: true, tables: info.tables.length, rows: total });',
+    '}',
+    '',
+    'function setupDailyBackup() {',
+    "  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'backupNow') ScriptApp.deleteTrigger(t); });",
+    "  ScriptApp.newTrigger('backupNow').timeBased().everyDays(1).atHour(2).inTimezone('Asia/Phnom_Penh').create();",
+    '}',
+    '',
+    'function go7_(data) {',
+    '  data.key = BACKUP_KEY;',
+    "  var res = UrlFetchApp.fetch(API_URL, { method: 'post', contentType: 'text/plain', muteHttpExceptions: true,",
+    "    payload: JSON.stringify({ action: 'sheetBackup', data: data }) });",
+    '  var j = JSON.parse(res.getContentText());',
+    '  if (!j.ok) throw new Error(j.msg || j.code);',
+    '  return j.data;',
+    '}'].join('\n');
+}
+function backupPanels(d) {
+  var b = d.backup || {};
+  var status = b.last ? '<div class="note ' + (b.fresh ? 'ok' : 'warn') + '">' + icon(b.fresh ? 'check' : 'alert') + '<div>' + esc(t('bk_last', { d: isoLocal(b.last) })) +
+    (b.lastSheet ? '<br><small>' + esc(t('bk_last_sheet', { d: isoLocal(b.lastSheet), n: b.lastSheetRows })) + '</small>' : '') + '</div></div>'
+    : '<div class="note warn">' + icon('alert') + '<div>' + esc(t('bk_none_yet')) + '</div></div>';
+  var key = S.bkKey || '';
+  return '<section class="panel">' + status + '</section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('bk_title')) + '</h2>' + icon('download') + '</div><p class="small muted" style="margin-bottom:12px">' + esc(t('bk_sub')) + '</p>' +
+      '<div class="btn-row"><button class="btn dark" data-act="backupDl">' + icon('download') + esc(t('bk_btn')) + '</button><button class="btn ghost" data-act="goDb">' + icon('db') + esc(t('db_open')) + '</button></div></section>' +
+    (d.cf ? '<section class="panel"><div class="panel-h"><h2>' + esc(t('gs_title')) + '</h2><span class="pill ' + (b.hasKey ? 'ok' : '') + '">' + esc(t(b.hasKey ? 'gs_on' : 'gs_off')) + '</span></div>' +
+      '<p class="small muted" style="margin-bottom:10px">' + esc(t('gs_sub')) + '</p>' +
+      '<ol class="steps">' + t('gs_steps').split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+      (key ? '<div class="note ok" style="margin-top:12px">' + icon('key') + '<div><b>' + esc(t('gs_key_new')) + '</b><br>' + esc(t('gs_key_once')) + '<code class="gs-key">' + esc(key) + '</code></div></div>'
+        : b.hasKey ? '<p class="hint">' + esc(t('gs_key_has', { d: isoLocal(b.keyAt) })) + '</p>' : '') +
+      '<div class="btn-row" style="margin-top:12px"><button class="btn dark" data-act="gsKey">' + icon('key') + esc(t(b.hasKey ? 'gs_key_renew' : 'gs_key_make')) + '</button>' +
+        '<button class="btn ghost" data-act="gsCopy">' + icon('copy') + esc(t('gs_copy')) + '</button>' +
+        '<a class="btn ghost" href="https://sheets.new" target="_blank" rel="noopener">' + icon('link') + esc(t('gs_new_sheet')) + '</a></div>' +
+      '<details class="gs-code"><summary>' + esc(t('gs_show')) + '</summary><pre>' + esc(gsScript(key)) + '</pre></details>' +
+      (b.hasKey ? '<p style="margin-top:10px"><button class="linkish" data-act="gsRevoke" style="color:var(--bad)">' + esc(t('gs_revoke')) + '</button></p>' : '') +
+    '</section>' : '');
+}
+ACT.gsKey = async function (btn) {
+  var had = S.settings.backup && S.settings.backup.hasKey;
+  if (had) { var ok = await ask({ title: t('gs_key_renew_q'), text: esc(t('gs_key_renew_txt')), ok: t('gs_key_renew') }); if (!ok) return; }
+  withBtn(btn, async function () {
+    try { var r = await call('backupKeyCreate'); S.bkKey = r.key; S.settings.backup = r.info; drawSettings(); toast(t('gs_key_made')); }
+    catch (e) { handleErr(e); }
+  });
+};
+ACT.gsCopy = function () {
+  if (!S.bkKey && !(S.settings.backup && S.settings.backup.hasKey)) toast(t('gs_copy_nokey'), 'warn');
+  copyText(gsScript(S.bkKey));
+};
+ACT.gsRevoke = async function () {
+  var ok = await ask({ title: t('gs_revoke_q'), text: esc(t('gs_revoke_txt')), ok: t('gs_revoke'), danger: true });
+  if (!ok) return;
+  try { var r = await call('backupKeyRevoke'); S.bkKey = ''; S.settings.backup = r.info; drawSettings(); toast(t('gs_revoked')); }
+  catch (e) { handleErr(e); }
+};
+ACT.goDb = function () { S.dt = Object.assign(S.dt || { month: thisMonth(), emp: '', showDel: false }, { tab: 'db' }); location.hash = '#/admin/data'; };
+ACT.backupDl = async function (btn) {
+  Wait.show(t('bk_wait'), t('bk_wait_sub'));
+  try {
+    var d = await call('backupExport');
+    var sheets = d.sheets.map(function (sh) {
+      var w = (sh.rows[0] || []).map(function (h, j) { var m = String(h).length; for (var i = 1; i < Math.min(sh.rows.length, 200); i++) m = Math.max(m, String(sh.rows[i][j] || '').length); return Math.min(48, Math.max(8, m + 2)); });
+      return { name: sh.name, rows: sh.rows.map(function (r, i) { return i === 0 ? r.map(function (v) { return { v: v, s: 1 }; }) : r; }), freeze: [0, 1], cols: w };
+    });
+    var blob = XLSX_W.book(sheets.length ? sheets : [{ name: 'Empty', rows: [['No data']] }]);
+    var p0 = pp(now());
+    saveBlob(blob, 'GO7_Backup_' + ymd(now()) + '_' + p2(p0.H) + p2(p0.M) + '.xlsx');
+    Wait.hide(); toast(t('bk_done', { n: sheets.length }));
+    if (S.settings && /^\/admin\/settings/.test(S.route)) { S.settings = await call('getSettings', {}, { quiet: true }); drawSettings(); if ($('#setMenu')) $('#setMenu').innerHTML = setMenu(setTabId()); }
+  } catch (e) { Wait.hide(); handleErr(e); }
+};
+function saveBlob(blob, name) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+
+/* ---------- v4.2: Reset System (System Admin តែម្នាក់គត់) ---------- */
+function resetPanel(d) {
+  var b = d.backup || {}, rs = d.reset || {}, hours = rs.backupHours || 24;
+  var fresh = !!b.last && Date.now() - Date.parse(b.last) <= hours * 3600000;
+  return '<section class="panel danger-zone"><div class="panel-h"><h2>' + esc(t('rs_what')) + '</h2>' + icon('alert') + '</div>' +
+      '<ul class="rs-list">' + t('rs_list').split('|').map(function (x) { return '<li>' + icon('trash', 'i-sm') + esc(x) + '</li>'; }).join('') + '</ul>' +
+      '<p class="small muted" style="margin-top:8px">' + esc(t('rs_admin_kept')) + '</p></section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('rs_keep')) + '</h2></div>' +
+      '<label class="rs-opt"><input type="checkbox" id="rsStaff" checked><span><b>' + esc(t('rs_keep_staff')) + '</b><small>' + esc(t('rs_keep_staff_d')) + '</small></span></label>' +
+      '<label class="rs-opt"><input type="checkbox" id="rsSet" checked><span><b>' + esc(t('rs_keep_set')) + '</b><small>' + esc(t('rs_keep_set_d')) + '</small></span></label></section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('rs_confirm')) + '</h2></div>' +
+      (fresh ? '<div class="note ok" style="margin-bottom:12px">' + icon('check') + '<div>' + esc(t('rs_bk_ok', { d: isoLocal(b.last) })) + '</div></div>'
+        : '<div class="note warn" style="margin-bottom:12px">' + icon('alert') + '<div>' + esc(t('rs_bk_need', { n: hours })) + '<div style="margin-top:8px"><button class="btn dark sm" data-act="backupDl">' + icon('download') + esc(t('bk_btn')) + '</button></div></div></div>') +
+      '<label class="field"><span>' + esc(t('rs_type', { w: rs.word || 'RESET' })) + '</span><input class="input" id="rsWord" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' + esc(rs.word || 'RESET') + '"></label>' +
+      '<button class="btn danger block lg" id="rsBtn" data-act="resetRun" disabled>' + icon('alert') + esc(t('rs_btn')) + '</button>' +
+      (rs.at ? '<p class="hint" style="text-align:center">' + esc(t('rs_last', { d: isoLocal(rs.at), n: rs.by })) + '</p>' : '') +
+      '<p class="hint" style="text-align:center">' + esc(t('rs_pw_note')) + '</p></section>';
+}
+function resetBind() {
+  var inp = $('#rsWord'), b = $('#rsBtn'), word = (S.settings.reset && S.settings.reset.word) || 'RESET';
+  if (!inp || !b) return;
+  inp.addEventListener('input', function () { b.disabled = inp.value.trim().toUpperCase() !== word; });
+}
+ACT.resetRun = async function (btn) {
+  var keepStaff = $('#rsStaff').checked, keepSettings = $('#rsSet').checked;
+  var lines = [t(keepStaff ? 'rs_sum_staff_keep' : 'rs_sum_staff_drop'), t(keepSettings ? 'rs_sum_set_keep' : 'rs_sum_set_drop')];
+  var ok = await ask({ title: t('rs_q'), text: esc(t('rs_q_txt')) + '<br><br>• ' + lines.map(esc).join('<br>• '), ok: t('rs_btn'), danger: true });
+  if (!ok) return;
+  withBtn(btn, async function () {
+    Wait.show(t('rs_wait'), t('rs_wait_sub'));
     try {
-      var r = await call('telegramTest');
-      var parts = [];
-      if ('attendance' in r) parts.push(t('tg_att') + ': ' + (r.attendance ? '✓' : '✗'));
-      if ('leave' in r) parts.push(t('tg_leave') + ': ' + (r.leave ? '✓' : '✗'));
-      toast(parts.length ? parts.join('  ') : t('tg_no_chat'), parts.join('').indexOf('✗') === -1 && parts.length ? 'ok' : 'warn');
-    } catch (e) { handleErr(e); }
+      var r = await call('systemReset', { word: $('#rsWord').value.trim(), keepStaff: keepStaff, keepSettings: keepSettings });
+      Wait.hide();
+      Cache.clear(); S.staff = null; S.ro = null; S.rep = null; S.sto = null; S.bkKey = ''; S.rp = null;
+      S.home = null; await ensureHome().catch(function () {});
+      openSheet('<div class="result"><div class="big">' + icon('check') + '</div><h3 style="margin:0 0 6px">' + esc(t('rs_done')) + '</h3><p class="muted">' + esc(r.summary) + '</p>' +
+        '<button class="btn primary block lg" data-act="closeSheet" style="margin-top:18px">' + esc(t('done')) + '</button></div>');
+      location.hash = '#/home';
+    } catch (e) { Wait.hide(); handleErr(e); }
+  });
+};
+
+/* =====================================================================
+ *  ADMIN · PHOTOS (v4.2: Manager + System Admin — លុបតាមខែ ឬភ្លាមៗ, រយៈពេលរក្សា)
+ * ===================================================================== */
+PAGES['/admin/photos'] = { title: 'nav_photos', perm: 'photos', render: async function (el, rid) {
+  el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t('nav_photos')) + '</h1></div><p class="muted" style="margin:-8px 0 14px">' + esc(t('pm_page_sub')) + '</p>' +
+    '<div class="cols two"><div><section class="panel" id="pmPanel">' + skel(5) + '</section></div><div><section class="panel" id="pmKeep"></section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('pm_one_title')) + '</h2>' + icon('image') + '</div><p class="small muted">' + esc(t('pm_one_sub')) + '</p>' +
+    '<a class="btn ghost" style="margin-top:10px" href="#/admin/overview">' + icon('grid') + esc(t('nav_overview')) + '</a></section></div></div>';
+  await pmLoad();
+} };
+function fmtBytes(b) { b = +b || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB'; }
+async function pmLoad() {
+  var box = $('#pmPanel'); if (!box) return;
+  try { S.pm = await call('photoMonths', {}, { quiet: true }); } catch (e) { box.innerHTML = '<div class="note bad">' + icon('alert') + '<div>' + esc(errText(e)) + '</div></div>'; return; }
+  pmDraw();
+}
+function pmDraw() {
+  var d = S.pm, box = $('#pmPanel'); if (!box || !d) return;
+  var max = Math.max.apply(null, [1].concat(d.months.map(function (m) { return m.photos; })));
+  var cut = +d.retention ? shiftMonth(d.current, -(+d.retention)) : '';
+  var total = d.months.reduce(function (a, m) { return a + (+m.bytes || 0); }, 0);
+  box.innerHTML = '<div class="panel-h"><h2>' + esc(t('pm_title')) + '</h2><span class="pill ' + (+d.retention ? 'info' : '') + '">' + esc(+d.retention ? t('pm_keep_n', { n: d.retention }) : t('pm_keep_all')) + '</span></div>' +
+    '<p class="small muted" style="margin-bottom:6px">' + esc(t('pm_sub')) + (d.months.length ? ' ' + esc(t('pm_total', { s: fmtBytes(total) })) : '') + '</p>' +
+    (d.months.length ? '<div>' + d.months.map(function (m) {
+      var old = cut && m.month <= cut, cur = m.month === d.current;
+      return '<label class="pm-row' + (old ? ' old' : '') + '">' + (d.canDelete ? '<input type="checkbox" data-pm="' + esc(m.month) + '"' + (cur ? ' data-cur="1"' : '') + '>' : '') +
+        '<div class="grow"><div class="t1">' + esc(monthLabel(m.month)) + (cur ? ' <span class="pill info">' + esc(t('pm_current')) + '</span>' : '') + (old ? ' <span class="pill warn">' + esc(t('pm_auto')) + '</span>' : '') + '</div>' +
+        '<div class="t2">' + esc(t('pm_count', { n: m.photos, s: fmtBytes(m.bytes) })) + '</div><div class="pm-bar"><i style="width:' + Math.round(100 * m.photos / max) + '%"></i></div></div></label>';
+    }).join('') + '</div>' : emptyBox('image', t('pm_none'))) +
+    (d.canDelete && d.months.length ? '<label class="rs-opt" style="margin-top:10px"><input type="checkbox" id="pmCur"><span><b>' + esc(t('pm_cur_tick')) + '</b><small>' + esc(t('pm_cur_tick_d')) + '</small></span></label>' +
+      '<button class="btn danger" data-act="pmDelete" style="margin-top:12px">' + icon('trash') + esc(t('pm_delete')) + '</button>' : '') +
+    (!d.canDelete ? '<p class="hint">' + esc(t('pm_only_admin')) + '</p>' : '') +
+    '<p class="hint">' + esc(t('pm_note')) + '</p>';
+  var k = $('#pmKeep');
+  if (k) k.innerHTML = '<div class="panel-h"><h2>' + esc(t('pm_keep_title')) + '</h2>' + icon('clock') + '</div><p class="small muted" style="margin-bottom:10px">' + esc(t('pm_keep_sub')) + '</p>' +
+    '<div class="seg pm-seg">' + [1, 2, 3, 6, 12, 0].map(function (n) { return '<button data-act="pmKeep" data-v="' + n + '" class="' + (+d.retention === n ? 'on' : '') + '">' + esc(n ? t('pm_n_months', { n: n }) : t('pm_forever')) + '</button>'; }).join('') + '</div>' +
+    '<p class="hint">' + esc(t('pm_keep_hint')) + '</p>';
+}
+ACT.pmKeep = function (el) {
+  var n = +el.dataset.v;
+  if (S.pm && +S.pm.retention === n) return;
+  withBtn(el, async function () {
+    try { var r = await call('photoRetention', { months: n }); S.pm.retention = r.retention; pmDraw(); toast(t('pm_keep_saved')); }
+    catch (e) { handleErr(e); }
+  });
+};
+document.addEventListener('change', function (ev) {
+  if (ev.target && ev.target.id === 'pmCur') { $$('[data-pm][data-cur]').forEach(function (x) { if (ev.target.checked) x.checked = true; }); }
+  if (ev.target && ev.target.matches && ev.target.matches('[data-pm][data-cur]') && ev.target.checked && $('#pmCur')) $('#pmCur').checked = true;
+});
+ACT.pmDelete = async function (btn) {
+  var months = $$('[data-pm]:checked').map(function (x) { return x.dataset.pm; });
+  if (!months.length) { toast(t('pm_pick'), 'warn'); return; }
+  var cur = !!($('#pmCur') && $('#pmCur').checked);
+  if (months.indexOf(S.pm.current) !== -1 && !cur) { toast(t('pm_cur_need'), 'warn'); return; }
+  var n = S.pm.months.filter(function (m) { return months.indexOf(m.month) !== -1; }).reduce(function (a, m) { return a + m.photos; }, 0);
+  var why = await ask({ title: t('pm_delete_q', { n: n }), text: esc(months.map(monthLabel).join(', ')) + '<br>' + esc(t('pm_delete_txt')), input: true, inputLabel: t('dt_why'), placeholder: t('pm_why_ph'), ok: t('pm_delete'), danger: true });
+  if (why === null) return;
+  if (why.length < 3) { toast(t('dt_why_need'), 'warn'); return; }
+  withBtn(btn, async function () {
+    try { var r = await call('photoDelete', { months: months, current: cur, reason: why }); toast(t('pm_deleted', { n: r.deleted.length })); await pmLoad(); }
+    catch (e) { handleErr(e); }
   });
 };
 
@@ -4689,13 +5532,20 @@ function auDraw() {
 var Mock = (function () {
   var KEY = 'go7_demo_v11', db = null, photos = {};
   var PERMS = {
-    SUPER_ADMIN: ['admin', 'viewAll', 'approveAll', 'manageUsers', 'editRoster', 'reports', 'settings', 'secrets', 'audit', 'editData', 'payroll', 'editPay'],
-    MANAGER: ['admin', 'viewAll', 'approveAll', 'manageUsers', 'editRoster', 'reports', 'audit', 'payroll'],
-    HR: ['admin', 'viewAll', 'approveAll', 'manageUsers', 'editRoster', 'reports', 'settings', 'editData', 'payroll', 'editPay'],
+    SUPER_ADMIN: ['admin', 'viewAll', 'approveAll', 'manageUsers', 'editRoster', 'reports', 'settings', 'secrets', 'audit', 'editData', 'payroll', 'editPay', 'photos'],
+    MANAGER: ['admin', 'viewAll', 'approveAll', 'manageUsers', 'editRoster', 'reports', 'audit', 'payroll', 'photos'],
+    HR: ['admin', 'viewAll', 'approveAll', 'manageUsers', 'editRoster', 'reports', 'payroll', 'editPay'],
     EXECUTIVE: ['admin', 'viewAll', 'approveL2', 'approveTeam', 'reports'],
     TEAM_LEAD: ['admin', 'viewTeam', 'approveTeam', 'editRoster', 'reports'],
     SHIFT_LEAD: ['admin', 'viewTeam'], STAFF: []
   };
+  var RP_KEYS = ['admin', 'viewAll', 'manageUsers', 'editRoster', 'reports', 'payroll', 'editPay', 'audit', 'photos', 'editData'];
+  var RP_ROLES = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD', 'STAFF'];
+  var RP_NEEDS = { viewAll: 'admin', manageUsers: 'admin', editRoster: 'admin', reports: 'admin', payroll: 'admin', editPay: 'payroll', audit: 'admin', photos: 'admin', editData: 'admin' };
+  var CONFIRM = {};
+  ('saveEmployee resetPin setEmpStatus rosterCreate rosterSave dayOffReset saveCodeColors saveApprovalRules saveRolePerms paySave payRulesSave payDaySave payOpenSave payClose payReopen ' +
+    'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow')
+    .split(' ').forEach(function (a) { CONFIRM[a] = 1; });
   var ROLE_LABEL = { SUPER_ADMIN: 'System Admin', MANAGER: 'Manager', HR: 'HR Admin', EXECUTIVE: 'Executive (Approver L2)', TEAM_LEAD: 'Team Lead (Approver)', SHIFT_LEAD: 'Shift Lead', STAFF: 'Staff' };
   var POSITIONS = ['Manager', 'HR', 'Executive', 'Senior Supervisor', 'Senior Controller', 'Controller', 'Operator Banking', 'Operator Chat'];
   var SH = { Day: { start: '07:00', end: '19:00', code: '7', en: 'Morning shift', vn: 'Ca Sáng' }, Night: { start: '19:00', end: '07:00', code: '19', en: 'Night shift', vn: 'Ca Đêm' } };
@@ -4705,7 +5555,7 @@ var Mock = (function () {
     ['AUTO_CLOSE_HOURS', '16'], ['OFF_CODES', 'OFF,P,CS,AL,SL,UPL,ML'], ['CONTROLLER_CAN_APPROVE', 'FALSE'], ['L2_THRESHOLD_DAYS', '2'], ['TELEGRAM_ENABLED', 'TRUE'],
     ['TG_ATT_CHAT', ''], ['TG_LEAVE_CHAT', ''], ['TG_BOT_USERNAME', ''], ['SESSION_HOURS', '12'], ['REMEMBER_DAYS', '30'], ['PHOTO_RETENTION_MONTHS', '6'],
     ['APPROVAL_RULES', ''], ['ROSTER_COLORS', ''], ['PAY_RULES', ''], ['SWAP_ENABLED', 'TRUE'], ['SWAP_SCOPE', 'SECTION'],
-    ['SHIFT_PICK', 'TRUE'], ['DEVICE_LOCK', 'TRUE'], ['ADMIN_IDLE_MIN', '30']];
+    ['SHIFT_PICK', 'TRUE'], ['DEVICE_LOCK', 'TRUE'], ['ADMIN_IDLE_MIN', '30'], ['CHECKIN_PHONE_ONLY', 'TRUE'], ['CONFIRM_GRACE_MIN', '5']];
   var HIDDEN = ['APPROVAL_RULES', 'ROSTER_COLORS', 'CONTROLLER_CAN_APPROVE', 'PAY_RULES'];
   var PAY_DEF = { offPerMonth: 4, divisor: '30', extraOff: 'BORROW', borrowMax: 14, owedRule: 'CARRY', unusedOff: 'CARRY', leaveAsOff: true, leavePaid: true, meal: 'MONTH', rent: 'MONTH', currency: 'USD',
     company: '', dept: 'GO / 7   DEPARTMENT', preparedBy: '', payDay: 25 };
@@ -4723,7 +5573,8 @@ var Mock = (function () {
   var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
     adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
     rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'editPay', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
-    auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'settings', photoDelete: 'secrets', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
+    auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
+    backupKeyCreate: 'secrets', backupKeyRevoke: 'secrets', dayOffReset: 'editPay', pushKey: 'any', pushSubscribe: 'any', pushUnsubscribe: 'any', pushTest: '', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
     firstSetup: 'pub', adminRecover: 'pub', dataLogs: 'editData', dataLogSave: 'editData', dataLogDelete: 'editData', dataLogAdd: 'editData', dataReqSave: 'editData', dataReqDelete: 'editData' };
   function E(code, msg, extra) { return { __err: true, code: code, msg: msg, extra: extra || null }; }
   function rnd(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
@@ -4870,7 +5721,7 @@ var Mock = (function () {
     emps.forEach(function (e, i) { if (e.id !== 'ADMIN' && e.id !== 'OC04') pay[e.id] = { salary: (base[e.position] || 500) + (i % 3) * 20, meal: 80, rent: e.team === 'Management' ? 0 : 50 }; });
     return { v: 11, pmGone: [], emps: emps, roster: roster, logs: logs, state: state, reqs: reqs, settings: settings, notifs: notifs, audit: audit, sessions: {}, pay: pay, swaps: swaps };
   }
-  function load() { if (db) return; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; } if (!db || db.v !== 11) db = seed(); }
+  function load() { if (db) return; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; } if (!db || db.v !== 11) db = seed(); DEF.forEach(function (x) { if (db.settings[x[0]] === undefined) db.settings[x[0]] = x[1]; }); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
   function empById(id) { id = String(id || '').toLowerCase(); return db.emps.filter(function (e) { return e.id.toLowerCase() === id; })[0] || null; }
   function rules() {
@@ -4880,8 +5731,13 @@ var Mock = (function () {
     Object.keys(saved).forEach(function (k) { if (out.hasOwnProperty(k) && !AP_FIXED[k] && AP_LEVELS[saved[k]]) out[k] = saved[k]; });
     return out;
   }
+  function rolePerms(role) {
+    var def = (PERMS[role] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; });
+    return db.rolePerms && Array.isArray(db.rolePerms[role]) ? db.rolePerms[role].slice() : def;
+  }
   function permsOf(role) {
     var base = (PERMS[role] || []).filter(function (x) { return AP_PERMS.indexOf(x) === -1; }), add = AP_LEVELS[rules()[role] || 'NONE'] || [];
+    if (role !== 'SUPER_ADMIN') base = base.filter(function (x) { return RP_KEYS.indexOf(x) === -1; }).concat(rolePerms(role));
     if (add.length && base.indexOf('admin') === -1) base = base.concat(['admin', 'viewTeam']);
     return base.concat(add);
   }
@@ -5008,6 +5864,10 @@ var Mock = (function () {
     notify(e.id, '⚠️ Missed check-out', 'The system closed your shift of ' + s.shiftDate + ' automatically', '/history');
   }
   function reqPub(r) { return Object.assign({}, r); }
+  function bkInfo() {
+    var last = db.lastBackup || '';
+    return { hasKey: false, keyAt: '', lastSheet: '', lastSheetRows: 0, lastExport: last, last: last, fresh: !!last && Date.now() - Date.parse(last) <= 7 * 86400000, okDays: 7, page: 500 };
+  }
   function payRules() {
     var out = Object.assign({}, PAY_DEF), saved = {};
     try { saved = JSON.parse(st().PAY_RULES || '{}') || {}; } catch (e) { saved = {}; }
@@ -5062,7 +5922,7 @@ var Mock = (function () {
   }
 
   var H = {
-    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.1.1' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
+    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.2.0' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
     login: function (c, d) {
       var e = empById(String(d.empId || '').trim()), pin = String(d.pin || '').trim();
       if (!d.empId || !pin) throw E('MISSING', 'Please enter your User and password');
@@ -5113,7 +5973,8 @@ var Mock = (function () {
         shift: shift, shiftDate: sd, shiftStart: at(sd, SH[shift].start).toISOString(), shiftEnd: shiftEnd(sd, shift).toISOString(), shiftLocked: !!s.active || (!!lockedShift && !on('SHIFT_PICK')), rosterShift: lockedShift,
         allowedShifts: Object.keys(SH), shifts: SH,
         roster: { today: rt, tomorrow: code(me.id, addDays(t0, 1)), offToday: !lockedShift && !!rt && offCodes().indexOf(rt) !== -1, week: [0, 1, 2, 3, 4, 5, 6].map(function (i) { var ds = addDays(t0, i); return { date: ds, code: code(me.id, ds) }; }) },
-        flags: { checkinEnabled: on('CHECKIN_ENABLED'), leaveEnabled: on('LEAVE_ENABLED'), requirePhoto: on('REQUIRE_PHOTO'), requireGps: on('REQUIRE_GPS'), systemOpen: on('SYSTEM_OPEN'), telegramBot: st().TG_BOT_USERNAME, l2Days: +st().L2_THRESHOLD_DAYS, appUrl: st().APP_URL, swapEnabled: on('SWAP_ENABLED'), homeAuto: on('HOME_AUTO') },
+        flags: { checkinEnabled: on('CHECKIN_ENABLED'), leaveEnabled: on('LEAVE_ENABLED'), requirePhoto: on('REQUIRE_PHOTO'), requireGps: on('REQUIRE_GPS'), systemOpen: on('SYSTEM_OPEN'), telegramBot: st().TG_BOT_USERNAME, l2Days: +st().L2_THRESHOLD_DAYS, appUrl: st().APP_URL, swapEnabled: on('SWAP_ENABLED'), homeAuto: on('HOME_AUTO'),
+          phoneOnly: on('CHECKIN_PHONE_ONLY') && PROTECTED.indexOf(roleOf(me)) === -1, noCheckin: roleOf(me) === 'SUPER_ADMIN', confirmMin: Math.min(60, Math.max(0, +st().CONFIRM_GRACE_MIN || 0)) },
         announcement: st().ANNOUNCEMENT, graceMin: +st().GRACE_MIN, todayLogs: logs, leaveTypes: lt(), pendingForMe: c.perms.indexOf('admin') !== -1 ? pendingFor(c) : 0,
         pendingBy: c.perms.indexOf('admin') !== -1 ? pendingBy(c) : { leave: 0, swap: 0, home: 0 },
         swapAsk: db.swaps.filter(function (r) { return !r.deleted && r.status === 'WAIT_PEER' && r.partnerId === me.id; }).length,
@@ -5135,6 +5996,8 @@ var Mock = (function () {
     checkIn: function (c, d) {
       var me = c.emp, now2 = new Date(), t0 = ymd(now2), flags = [];
       if (!on('CHECKIN_ENABLED')) throw E('CHECKIN_OFF', 'Check-in is turned off for now by Admin');
+      if (roleOf(me) === 'SUPER_ADMIN') throw E('NO_CHECKIN', 'The System Admin account does not check in');
+      if (on('CHECKIN_PHONE_ONLY') && PROTECTED.indexOf(roleOf(me)) === -1 && d.kind === 'desktop') throw E('PHONE_ONLY', 'Please check in from your phone. On a computer you can see your roster, leave and history');
       var action = d.action === 'OUT' ? 'OUT' : 'IN', photo = String(d.photo || '');
       if (on('REQUIRE_PHOTO') && !photo) throw E('PHOTO_REQUIRED', 'Please take a photo before sending');
       var gpsOn = on('REQUIRE_GPS'), hasGps = gpsOn && d.lat !== null && d.lat !== undefined && d.lat !== '';
@@ -5336,7 +6199,14 @@ var Mock = (function () {
       var m = d.month || today().slice(0, 7), r = db.roster[m], days = dim(m);
       var rows = scope(c).filter(function (e) { return e.status === 'Active'; }).map(function (e) { var codes = r && r[e.id] ? r[e.id].slice() : []; while (codes.length < days) codes.push(''); return { id: e.id, name: e.name, position: e.position, team: e.team, site: e.site || '', inSheet: !!(r && r[e.id]), codes: codes }; });
       rows.sort(byPlace);
-      return { month: m, days: days, exists: !!r, rows: rows, canEdit: c.perms.indexOf('editRoster') !== -1, codes: CODES, colors: colors(), canColors: c.perms.indexOf('settings') !== -1, sites: SITES_C };
+      var allow = +payRules().offPerMonth || 0, prev = db.roster[shiftMonth(m, -1)], rs = (db.dayReset || {})[m];
+      rows.forEach(function (x) {
+        var open = 0;
+        if (prev && prev[x.id] && !(db.dayReset || {})[shiftMonth(m, -1)]) open = allow - prev[x.id].filter(function (cd) { return cd === 'OFF'; }).length;
+        x.bal = { open: open, src: prev && prev[x.id] ? 'plan' : 'none', allow: allow };
+      });
+      return { month: m, days: days, exists: !!r, rows: rows, canEdit: c.perms.indexOf('editRoster') !== -1, codes: CODES, colors: colors(), canColors: c.perms.indexOf('settings') !== -1, sites: SITES_C, allow: allow,
+        reset: m.slice(5) === '12' ? { done: !!rs, by: rs ? rs.by : '', at: rs ? rs.at : '', can: c.perms.indexOf('editPay') !== -1 } : null };
     },
     rosterYear: function (c, d) {
       var y = /^\d{4}$/.test(String(d.year || '')) ? String(d.year) : today().slice(0, 4), self = c.perms.indexOf('admin') === -1;
@@ -5637,8 +6507,102 @@ var Mock = (function () {
     getSettings: function (c) {
       return { list: DEF.filter(function (x) { return HIDDEN.indexOf(x[0]) === -1; }).map(function (x) { return { key: x[0], value: st()[x[0]], desc: '' }; }), isSuper: c.role === 'SUPER_ADMIN',
         approval: { rules: rules(), fixed: AP_FIXED, canEdit: c.perms.indexOf('secrets') !== -1, roles: Object.keys(AP_DEF).map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }) },
-        telegram: { hasToken: false, bot: '' }, webAppUrl: '', cf: false };
+        telegram: { hasToken: false, bot: '' }, webAppUrl: '', cf: false,
+        roles: c.role === 'SUPER_ADMIN' ? { roles: RP_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), keys: RP_KEYS, needs: RP_NEEDS,
+          perms: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = rolePerms(r); }); return o; })(),
+          defaults: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = (PERMS[r] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; }); }); return o; })() } : null,
+        backup: c.perms.indexOf('secrets') !== -1 ? bkInfo() : null,
+        reset: c.perms.indexOf('secrets') !== -1 ? { at: db.resetAt || '', by: db.resetBy || '', word: 'RESET', backupHours: 24 } : null,
+        push: { ready: false } };
     },
+    saveRolePerms: function (c, d) {
+      var inp = d.perms || {}, out = {};
+      RP_ROLES.forEach(function (r) {
+        if (!Array.isArray(inp[r])) { out[r] = rolePerms(r); return; }
+        inp[r].forEach(function (k) { if (RP_KEYS.indexOf(k) === -1) throw E('BAD_RULE', 'Unknown permission: ' + k); });
+        var v = RP_KEYS.filter(function (k) { return inp[r].indexOf(k) !== -1; });
+        var ok = function (k) { return v.indexOf(k) !== -1 && (!RP_NEEDS[k] || ok(RP_NEEDS[k])); };
+        out[r] = v.filter(ok);
+      });
+      db.rolePerms = out; audit(c, 'ROLE_PERMS', 'Roles', Object.keys(out).map(function (r) { return r + ': ' + out[r].join(','); }).join(' · '));
+      return { perms: out };
+    },
+    storageInfo: function (c) {
+      var cur = today().slice(0, 7), pm = H.photoMonths(c).months, mm = {};
+      var b = function (m) { return mm[m] = mm[m] || { month: m, att: 0, photos: 0, photoBytes: 0, roster: false, reqs: 0, swaps: 0 }; };
+      db.logs.forEach(function (l) { b(l.date.slice(0, 7)).att++; });
+      Object.keys(db.roster).forEach(function (m) { b(m).roster = true; });
+      pm.forEach(function (p) { var x = b(p.month); x.photos = p.photos; x.photoBytes = p.bytes; });
+      db.reqs.forEach(function (r) { if (r.to || r.from) b(String(r.to || r.from).slice(0, 7)).reqs++; });
+      db.swaps.forEach(function (r) { if (r.days && r.days[0]) b(r.days[0].date.slice(0, 7)).swaps++; });
+      var pb = pm.reduce(function (s0, p) { return s0 + p.bytes; }, 0), pc = pm.reduce(function (s0, p) { return s0 + p.photos; }, 0);
+      return { dbBytes: JSON.stringify(db).length * 2 + pb, tables: [], files: { count: pc, bytes: pb }, audit: { rows: db.audit.length, oldest: db.audit.length ? db.audit[0].time : '', bytes: 0 },
+        months: Object.keys(mm).sort().reverse().map(function (k) { return mm[k]; }), current: cur, latestBefore: shiftMonth(cur, -2), keepMonths: 3,
+        auditKeepMonths: 12, auditBefore: shiftMonth(cur, -12), backup: bkInfo(), reset: { at: db.resetAt || '', by: db.resetBy || '', word: 'RESET', backupHours: 24 } };
+    },
+    cleanupRun: function (c, d) {
+      var why = needWhy(d.reason), before = String(d.before || ''), cur = today().slice(0, 7), what = d.what || {};
+      if (!/^\d{4}-\d{2}$/.test(before)) throw E('BAD_MONTH', 'Please choose a month');
+      if (before > shiftMonth(cur, -2)) throw E('KEEP_RECENT', 'The last 3 months are always kept. Choose ' + shiftMonth(cur, -2) + ' or earlier');
+      if (!bkInfo().fresh) throw E('BACKUP_FIRST', 'Please make a backup first (Excel or Google Sheet)');
+      var n = { att: 0, ro: 0, req: 0, aud: 0 };
+      if (what.attendance) { var keep = db.logs.filter(function (l) { return l.date.slice(0, 7) >= before; }); n.att = db.logs.length - keep.length; db.logs = keep; db.pmGone = (db.pmGone || []).concat(Object.keys(db.roster).filter(function (m) { return m < before; })); }
+      if (what.roster) Object.keys(db.roster).forEach(function (m) { if (m < before) { delete db.roster[m]; n.ro++; } });
+      if (what.requests) { var kr = db.reqs.filter(function (r) { return String(r.to || r.from || '') >= before || r.status === 'PENDING' || r.status === 'PENDING_L2'; }); n.req = db.reqs.length - kr.length; db.reqs = kr; }
+      if (what.audit) { var cut = shiftMonth(cur, -12) < before ? shiftMonth(cur, -12) : before, ka = db.audit.filter(function (a) { return a.time.slice(0, 7) >= cut; }); n.aud = db.audit.length - ka.length; db.audit = ka; }
+      var summary = [n.att + ' check-ins', n.ro + ' roster months', n.req + ' requests', n.aud + ' activity rows'].join(' · ');
+      audit(c, 'DATA_CLEANUP', 'Before ' + before, summary + ' · ' + why);
+      return { done: n, summary: summary };
+    },
+    systemReset: function (c, d) {
+      if (c.role !== 'SUPER_ADMIN') throw E('NO_PERMISSION', 'Only the System Admin can reset the system');
+      if (String(d.word || '').trim() !== 'RESET') throw E('RESET_WORD', 'Type RESET to confirm');
+      var last = bkInfo().last;
+      if (!last || Date.now() - Date.parse(last) > 24 * 3600000) throw E('BACKUP_FIRST', 'Please download a backup first. The last backup must be within 24 hours');
+      var keepStaff = d.keepStaff !== false, keepSettings = d.keepSettings !== false, staff = 0;
+      var rows = db.logs.length + db.reqs.length + db.swaps.length, months = Object.keys(db.roster).length;
+      db.logs = []; db.roster = {}; db.reqs = []; db.swaps = []; db.notifs = []; db.state = {}; db.pmGone = []; db.dayReset = {}; photos = {};
+      for (var i = 0; i < 9; i++) db.pmGone.push(shiftMonth(today().slice(0, 7), -i));
+      if (!keepStaff) {
+        staff = db.emps.length - 1;
+        db.emps = db.emps.filter(function (e) { return e.id === c.emp.id; });
+        Object.keys(db.sessions).forEach(function (k) { if (db.sessions[k].e !== c.emp.id) delete db.sessions[k]; });
+        db.pay = {};
+      }
+      if (!keepSettings) { db.settings = {}; DEF.forEach(function (x) { db.settings[x[0]] = x[1]; }); db.rolePerms = null; }
+      var aud = db.audit.length; db.audit = [];
+      db.resetAt = new Date().toISOString(); db.resetBy = c.emp.id;
+      var summary = months + ' roster months · ' + rows + ' rows' + (keepStaff ? '' : ' · ' + staff + ' staff accounts') + ' · ' + aud + ' activity log rows';
+      audit(c, 'SYSTEM_RESET', 'System', summary + (keepStaff ? '' : ' · staff deleted') + (keepSettings ? '' : ' · settings reset'));
+      return { done: { months: months, rows: rows, photoMonths: 0, staff: staff, audit: aud }, keepStaff: keepStaff, keepSettings: keepSettings, summary: summary, reset: { at: db.resetAt, by: db.resetBy, word: 'RESET', backupHours: 24 } };
+    },
+    backupKeyCreate: function () { throw E('BAD_ACTION', 'Demo: Google Sheet backup needs the Cloudflare server'); },
+    backupKeyRevoke: function () { throw E('BAD_ACTION', 'Demo: Google Sheet backup needs the Cloudflare server'); },
+    photoRetention: function (c, d) {
+      var n = Math.floor(+d.months);
+      if (!(n >= 0 && n <= 60)) throw E('BAD_VALUE', 'Months must be a whole number 0–60');
+      st().PHOTO_RETENTION_MONTHS = String(n); audit(c, 'PHOTO_RETENTION', 'Photos', n ? n + ' months' : 'Forever');
+      return { retention: n };
+    },
+    photoDeleteOne: function (c, d) {
+      var l = db.logs.filter(function (x) { return x.logId === d.logId; })[0];
+      if (!l || !l.photo) throw E('NOT_FOUND', 'Photo not found');
+      l.photo = false; delete photos[l.logId]; audit(c, 'PHOTO_DELETE_ONE', l.empId, l.date + ' ' + l.time);
+      return { done: true };
+    },
+    dayOffReset: function (c, d) {
+      var m = String(d.month || '');
+      if (!/^\d{4}-12$/.test(m)) throw E('BAD_MONTH', 'Day off reset is done in December');
+      db.dayReset = db.dayReset || {};
+      if (d.undo) { needWhy(d.why); delete db.dayReset[m]; audit(c, 'DAYOFF_RESET_UNDO', m, d.why); return { done: false }; }
+      if (db.dayReset[m]) throw E('ALREADY_RESET', 'This year is already reset');
+      db.dayReset[m] = { by: c.emp.name, at: new Date().toISOString() }; audit(c, 'DAYOFF_RESET', m, 'All staff');
+      return { done: true };
+    },
+    pushKey: function () { throw E('PUSH_OFF', 'Push notifications need the Cloudflare server'); },
+    pushSubscribe: function () { throw E('PUSH_OFF', 'Push notifications need the Cloudflare server'); },
+    pushUnsubscribe: function () { return { off: true, removed: 0, devices: 0 }; },
+    pushTest: function () { throw E('NO_PUSH', 'Turn on notifications on this device first'); },
     saveSettings: function (c, d) { var n = 0; Object.keys(d.values || {}).forEach(function (k) { if (st().hasOwnProperty(k) && k !== 'TG_BOT_USERNAME' && HIDDEN.indexOf(k) === -1) { st()[k] = String(d.values[k]); n++; } }); audit(c, 'SETTINGS', Object.keys(d.values || {}).join(',')); return { saved: n }; },
     toggleSystem: function (c, d) { st().SYSTEM_OPEN = d.open ? 'TRUE' : 'FALSE'; audit(c, 'SETTINGS', 'SYSTEM_OPEN'); return { systemOpen: !!d.open }; },
     telegramSetup: function () { throw E('BAD_TOKEN', 'Demo: cannot connect a real Telegram bot'); },
@@ -5684,13 +6648,13 @@ var Mock = (function () {
         var cnt = n[mm] || (k > 1 ? 560 - k * 23 : 0);
         if (cnt) out.push({ month: mm, photos: cnt, bytes: cnt * 61000 });
       }
-      return { months: out, retention: +st().PHOTO_RETENTION_MONTHS || 0, current: cur, canDelete: c.perms.indexOf('secrets') !== -1 };
+      return { months: out, retention: +st().PHOTO_RETENTION_MONTHS || 0, current: cur, canDelete: c.perms.indexOf('photos') !== -1 };
     },
     photoDelete: function (c, d) {
       var why = needWhy(d.reason), cur = today().slice(0, 7);
       var months = [].concat(d.months || []).map(String).filter(function (m) { return /^\d{4}-\d{2}$/.test(m); });
       if (!months.length) throw E('MISSING', 'Please choose at least one month');
-      if (months.indexOf(cur) !== -1) throw E('BAD_MONTH', 'You cannot delete the photos of the current month');
+      if (months.indexOf(cur) !== -1 && !d.current) throw E('BAD_MONTH', 'Tick "Also delete this month" to delete this month\'s photos');
       db.pmGone = (db.pmGone || []).concat(months);
       db.logs.forEach(function (l) { if (months.indexOf(l.date.slice(0, 7)) !== -1) { l.photo = false; delete photos[l.logId]; } });
       audit(c, 'PHOTO_DELETE', months.join(', '), why);
@@ -5700,7 +6664,8 @@ var Mock = (function () {
       var sheets = dbDefs().map(function (t1) { return { name: t1.name, rows: [t1.cols.map(function (x) { return x[0]; })].concat(t1.list.map(function (o) { return dbVals(t1, o, true); })) }; });
       sheets.push({ name: 'AuditLog', rows: [['Time', 'ActorID', 'ActorName', 'Action', 'Target', 'Detail']].concat(db.audit.map(function (a) { return [a.time, a.actorId, a.actor, a.action, a.target, a.detail]; })) });
       audit(c, 'DB_BACKUP', sheets.length + ' tables', '');
-      return { at: new Date().toISOString(), company: st().COMPANY_NAME, sheets: sheets };
+      db.lastBackup = new Date().toISOString();
+      return { at: db.lastBackup, company: st().COMPANY_NAME, sheets: sheets };
     },
     dbTables: function () { return dbDefs().map(function (t1) { return { name: t1.name, rows: t1.list.length, cols: t1.cols.length }; }); },
     dbRows: function (c, d) {
@@ -5789,7 +6754,18 @@ var Mock = (function () {
       if (a !== 'any' && c.emp.must) throw E('MUST_CHANGE_PIN', 'Please change your password first');
       if (a !== 'any' && !on('SYSTEM_OPEN') && c.perms.indexOf('settings') === -1) throw E('SYSTEM_CLOSED', st().MAINTENANCE_MSG);
       if (a && a !== 'any' && c.perms.indexOf(a) === -1) throw E('NO_PERMISSION', 'You do not have permission to do this');
+      if (CONFIRM[action]) {
+        var pw = String((data && data.__pw) || ''), always = action === 'systemReset';
+        db.cfOk = db.cfOk || {};
+        if (pw || always || !(db.cfOk[token] > Date.now())) {
+          if (!pw) throw E('CONFIRM_NEEDED', 'Please enter your password to confirm this change');
+          if (pw !== c.emp.pin) throw E('CONFIRM_BAD', 'Wrong password');
+          var gm = Math.min(60, Math.max(0, +st().CONFIRM_GRACE_MIN || 0));
+          if (gm && !always) db.cfOk[token] = Date.now() + gm * 60000;
+        }
+      }
     }
+    if (data && data.__pw !== undefined) { data = Object.assign({}, data); delete data.__pw; }
     return H[action](c, data || {});
   }
   return {
@@ -7609,13 +8585,743 @@ L.vi = {
   au_DATA_REQ_EDIT: "Sửa đơn xin nghỉ"
 };
 // Server ផ្ញើសារជា English រួចហើយ — key e_ សម្រាប់ករណីគ្មានសារ (L.en មានគ្រប់ code)
+/* ---------- v4.2: ពាក្យថ្មី (English / Tiếng Việt) ---------- */
+Object.assign(L.en, {
+  nav_audit: "Audit Logs",
+  nav_requests: "Approvals",
+  nav_photos: "Photos",
+  month: "Month",
+  // confirm with password
+  cf_title: "Confirm with your password",
+  cf_sub: "This change needs your password. Approve and Reject never ask for it.",
+  cf_ok: "Confirm",
+  // computer / camera
+  cam_pc_title: "Check in from your phone",
+  cam_pc_body: "Staff can't check in on a computer. Open GO/7 on your phone to take the photo.",
+  cam_old_photo: "This photo is old. Take a new photo with the camera now.",
+  pc_title: "You're on a computer",
+  pc_body: "Check-in and check-out work only on your phone. Here you can still see your roster, leave and history.",
+  pc_staff_block: "Check in from your phone",
+  pc_use_phone: "Use your phone",
+  sa_home_note: "You are the System Admin. This account doesn't check in and isn't counted in the roster, reports or payroll.",
+  // settings pages
+  st_only_admin: "Only the System Admin can open and change these settings.",
+  st_closed: "Closed",
+  st_general: "General", st_general_d: "Company name, announcement, open or close the system",
+  st_features: "Features", st_features_d: "Turn check-in, leave, swaps, photo and GPS on or off",
+  st_rules: "Rules", st_rules_d: "Late minutes, auto check-out, GPS distance, level 2 approval",
+  st_security: "Security & sign-in", st_security_d: "Phone-only check-in, phone lock, auto sign-out",
+  st_notify: "Notifications", st_notify_d: "Telegram bot and phone notifications",
+  st_approvals: "Who approves", st_approvals_d: "Approval levels for each role",
+  st_roles: "Roles & permissions", st_roles_d: "Tick what each role can do",
+  st_photos: "Photos", st_photos_d: "Delete photos and choose how long to keep them",
+  st_storage: "Storage & clean-up", st_storage_d: "Database size and deleting old data",
+  st_backup: "Backup", st_backup_d: "Excel download and daily Google Sheet backup",
+  st_colors: "Roster colors", st_colors_d: "Colors of the roster codes",
+  st_reset: "Reset System", st_reset_d: "Make the system like new",
+  st_security_note: "Phones are never signed out automatically. On a computer, System Admin, Manager and HR are signed out after the idle minutes above.",
+  s_CHECKIN_PHONE_ONLY: "Staff check in from a phone only",
+  s_CONFIRM_GRACE_MIN: "Don't ask for the password again for (minutes)",
+  sd_CONFIRM_GRACE_MIN: "After a change is confirmed with the password, the next changes in this many minutes don't ask again (0 = ask every time). Reset System always asks.",
+  sd_CHECKIN_PHONE_ONLY: "On a computer, staff can see their roster, leave and history but can't check in, so an old picture can't be uploaded. Admin, Manager and HR may use a webcam.",
+  // roles & permissions
+  rp_right: "Right",
+  rp_only_admin: "Only the System Admin can change roles and permissions.",
+  rp_sa_note: "The System Admin always has every right. Only the System Admin can change this table, the settings and the database.",
+  rp_hint: "Some rights need another one first. For example, Edit pay needs See payroll.",
+  rp_default: "Back to default",
+  rp_save: "Save permissions",
+  rp_saved: "Permissions saved",
+  rp_admin: "Admin area", rp_admin_d: "See the management menu",
+  rp_viewAll: "See all staff", rp_viewAll_d: "Everyone, not only their own team",
+  rp_manageUsers: "Manage staff accounts", rp_manageUsers_d: "Add staff, edit details, reset passwords",
+  rp_editRoster: "Edit the roster", rp_editRoster_d: "Plan shifts and days off",
+  rp_reports: "Reports", rp_reports_d: "Open and export reports",
+  rp_payroll: "See payroll", rp_payroll_d: "Open the payroll page",
+  rp_editPay: "Edit pay", rp_editPay_d: "Change salary, meal and accommodation",
+  rp_audit: "Audit Logs", rp_audit_d: "See everyone's activity",
+  rp_photos: "Delete photos", rp_photos_d: "Delete check-in photos and set how long to keep them",
+  rp_editData: "Edit attendance records", rp_editData_d: "Add, edit or delete check-in records",
+  // phone notifications (admin page)
+  pu_title: "Phone notifications",
+  pu_ready: "Ready",
+  pu_not_ready: "Not ready",
+  pu_admin_sub: "Each person turns them on for each phone or computer. They arrive even when the app is closed.",
+  pu_admin_steps: "Open Account on the phone|Tap Turn on next to Phone notifications, then Allow|iPhone: add GO/7 to the Home Screen first (iOS 16.4 or newer)",
+  pu_open_me: "Turn on for this device",
+  // storage
+  sto_of: "used of {s} (Cloudflare Free plan)",
+  sto_photos: "{n} photos · {s}",
+  sto_audit: "{n} log rows",
+  sto_high: "The database is getting full. Download a backup, then delete old photos or old months below.",
+  sto_tip: "Photos take most of the space. Keeping 3 months of photos is usually enough.",
+  sto_months: "By month",
+  sto_c_att: "Check-ins",
+  sto_c_photos: "Photos",
+  sto_c_reqs: "Requests",
+  sto_c_swaps: "Swaps",
+  sto_kept: "Kept",
+  // clean-up
+  cu_title: "Delete old data",
+  cu_sub: "Free up space by deleting old months. The last {n} months are always kept.",
+  cu_bk_ok: "Backup made {d}. You can delete now.",
+  cu_bk_need: "Make a backup first (Excel or Google Sheet, within the last {n} days).",
+  cu_bk_go: "Go to Backup",
+  cu_before: "Delete",
+  cu_before_opt: "{m} and earlier",
+  cu_att: "Check-ins and photos",
+  cu_att_d: "Attendance records and their photos",
+  cu_ro_d: "Monthly roster plans",
+  cu_req: "Requests and swaps",
+  cu_req_d: "Finished leave requests, day-off swaps and pay notes (pending ones stay)",
+  cu_aud_d: "Activity older than {n} months",
+  cu_btn: "Delete old data",
+  cu_pick: "Tick what to delete",
+  cu_q: "Delete data of {m} and earlier?",
+  cu_q_txt: "This can't be undone. Keep your backup file safe.",
+  cu_why_ph: "e.g. database almost full",
+  cu_wait: "Deleting old data…",
+  cu_done: "Deleted: {s}",
+  cu_nothing: "Nothing to delete. The last {n} months are always kept.",
+  // backup
+  bk_never: "No backup",
+  bk_none_yet: "No backup yet. Download an Excel file or set up the Google Sheet below.",
+  bk_last: "Last backup {d}",
+  bk_last_sheet: "Google Sheet: {d} · {n} rows",
+  gs_title: "Daily backup to Google Sheet",
+  gs_on: "On",
+  gs_off: "Off",
+  gs_sub: "Every night at 2 AM your Google Sheet copies all data from GO/7. Photos stay in GO/7.",
+  gs_steps: "Tap Create backup key, then Copy script|Open a new Google Sheet → Extensions → Apps Script|Delete what's there, paste, then Save|Choose setupDailyBackup and tap Run once (allow access)|Choose backupNow and tap Run to make the first copy",
+  gs_key_make: "Create backup key",
+  gs_key_renew: "New backup key",
+  gs_key_new: "Your backup key",
+  gs_key_once: "It's shown only once and is already in the script. Copy the script now.",
+  gs_key_has: "A backup key was made {d}.",
+  gs_key_made: "Backup key created",
+  gs_key_renew_q: "Make a new backup key?",
+  gs_key_renew_txt: "The old key stops working. Paste the new script into your Google Sheet again.",
+  gs_copy: "Copy script",
+  gs_copy_nokey: "Copied without the key. Create a backup key first, or paste your saved key into the script.",
+  gs_new_sheet: "New Google Sheet",
+  gs_show: "Show the script",
+  gs_revoke: "Turn off Google Sheet backup",
+  gs_revoke_q: "Turn off Google Sheet backup?",
+  gs_revoke_txt: "The backup key stops working. Your Google Sheet keeps what it already has.",
+  gs_revoked: "Google Sheet backup is off",
+  // photos
+  pm_page_sub: "Delete photos by month or one at a time. Attendance records stay.",
+  pm_one_title: "Delete one photo",
+  pm_one_sub: "In Overview, open a check-in photo and tap Delete this photo.",
+  pm_keep_title: "Keep photos for",
+  pm_keep_sub: "Older photos are deleted automatically every night.",
+  pm_n_months: "{n} mo",
+  pm_forever: "Forever",
+  pm_keep_hint: "3 months is a good balance. Photos use most of the database space.",
+  pm_keep_saved: "Saved",
+  pm_cur_tick: "Also delete this month",
+  pm_cur_tick_d: "This month's photos are still being used. Tick only if you are sure.",
+  pm_cur_need: "Tick “Also delete this month” to delete this month's photos",
+  pm_del_one: "Delete this photo",
+  pm_del_one_q: "Delete this photo?",
+  pm_del_one_txt: "The check-in record stays. The photo can't be brought back.",
+  pm_del_one_done: "Photo deleted",
+  pm_only_admin: "Only the System Admin and people with the Delete photos right (Manager) can delete photos.",
+  pm_note: "Attendance records stay after photos are deleted.",
+  // roster totals and day-off balance
+  ro_c_work: "Work", ro_c_work_t: "Working days (7 and 19)",
+  ro_c_leave: "Leave", ro_c_leave_t: "Paid leave days",
+  ro_c_in: "In", ro_c_in_t: "Day off balance from last month (+ left, − owed)",
+  ro_c_out: "Out", ro_c_out_t: "Balance carried to next month",
+  OFF_t: "Days off", UPL_t: "Unpaid leave", CS_t: "Shift change (paid)",
+  ro_sum_note: "Day off balance: Out = In + {n} days off a month − days off taken. + means days left, − means days owed.",
+  ro_src_none: "Start (0)",
+  ro_src_open: "Set by HR",
+  ro_src_closed: "From closed payroll",
+  ro_src_plan: "From last month's roster",
+  ro_img: "Image",
+  ro_exported: "Exported {d}",
+  ro_xlsx_done: "Excel file ready",
+  ro_png_done: "Image ready",
+  rep_x_title: "Attendance report · {m}",
+  rep_x_done: "Excel file ready",
+  // year-end day-off reset
+  dr_t: "Year-end day off reset {y}",
+  dr_d: "Sets everyone's day off balance to 0 for next year. Days left are forfeited (not paid); days owed are deducted from salary.",
+  dr_btn: "Reset day off for all",
+  dr_who: "Only people who can edit pay (HR, System Admin) can do this.",
+  dr_q: "Reset day off for {y}?",
+  dr_q_txt: "Everyone starts next year at 0. Payroll for December still shows days left and days owed.",
+  dr_done_t: "Day off reset done for {y}",
+  dr_done_d: "By {n} · {d}",
+  dr_done_toast: "Day off reset for all staff",
+  dr_undo: "Undo",
+  dr_undo_q: "Undo the day off reset?",
+  dr_undo_txt: "Balances carry to next year again.",
+  dr_undone: "Reset undone",
+  // reset system
+  rs_what: "What Reset System deletes",
+  rs_list: "All check-ins and photos|All rosters|Leave requests and day-off swaps|Monthly payroll data|Notifications and Audit Logs",
+  rs_admin_kept: "The System Admin account is always kept.",
+  rs_keep: "Keep",
+  rs_keep_staff: "Staff accounts",
+  rs_keep_staff_d: "Keep every staff account, password, salary and phone link. Untick to delete all staff (they are signed out).",
+  rs_keep_set: "Settings",
+  rs_keep_set_d: "Keep company name, rules, leave types, Telegram bot, colors and backup key. Untick to go back to default settings.",
+  rs_confirm: "Confirm",
+  rs_bk_ok: "Backup made {d}.",
+  rs_bk_need: "Download a backup first. It must be from the last {n} hours.",
+  rs_type: "Type {w} to confirm",
+  rs_btn: "Reset System",
+  rs_last: "Last reset {d} by {n}",
+  rs_pw_note: "You'll be asked for your password.",
+  rs_q: "Reset the whole system?",
+  rs_q_txt: "This deletes all attendance data and can't be undone.",
+  rs_sum_staff_keep: "Staff accounts are kept",
+  rs_sum_staff_drop: "All staff accounts are deleted",
+  rs_sum_set_keep: "Settings are kept",
+  rs_sum_set_drop: "Settings go back to default",
+  rs_wait: "Resetting the system…",
+  rs_wait_sub: "Please don't close the app",
+  rs_done: "The system is like new",
+  // phone notifications (Account)
+  push_title: "Phone notifications",
+  push_on: "On for this device. They arrive even when the app is closed.",
+  push_off_sub: "Get approvals and reminders even when the app is closed",
+  push_denied: "Blocked in this browser's settings. Allow notifications for this site, then come back.",
+  push_ios_home: "On iPhone, add GO/7 to the Home Screen first, then open it from there",
+  push_on_ok: "Notifications are on for this device",
+  push_off_ok: "Notifications are off for this device",
+  push_fail: "Couldn't turn on notifications on this device",
+  push_test: "Test",
+  push_test_sent: "Test sent. It should arrive in a few seconds.",
+  push_retry: "This device was registered again. Tap Test once more.",
+  push_turn_off: "Turn off",
+  // version and update
+  ver_title: "Version",
+  ver_app: "App v{v}",
+  ver_server: "Server v{v}",
+  upd_check: "Check for updates",
+  upd_latest: "You have the latest version (v{v})",
+  upd_ready: "A new version of GO/7 is ready",
+  upd_btn: "Update",
+  upd_applying: "Updating…",
+  // install
+  inst_title: "Add GO/7 to your Home Screen",
+  inst_and_sub: "Opens faster, full screen, like an app",
+  inst_ios_sub: "Opens faster and can get notifications",
+  inst_btn: "Install",
+  inst_how: "Show me how",
+  inst_later: "Not now",
+  inst_ios_t: "Add to Home Screen",
+  inst_ios_why: "GO/7 then opens like an app and can send notifications (iOS 16.4 or newer).",
+  inst_ios_1: "Tap Share at the bottom of Safari",
+  inst_ios_1b: "Tap Share in your browser (or open this page in Safari)",
+  inst_ios_2: "Scroll down and tap",
+  inst_ios_2b: "Add to Home Screen",
+  inst_ios_3: "Tap Add",
+  inst_ios_4: "Open GO/7 from the Home Screen and sign in once more",
+  inst_ios_note: "Your phone stays linked. Allow Location when asked, because check-in needs it.",
+  // errors
+  e_CONFIRM_NEEDED: "Please enter your password to confirm this change",
+  e_CONFIRM_BAD: "Wrong password",
+  e_PHONE_ONLY: "Please check in from your phone. On a computer you can see your roster, leave and history",
+  e_NO_CHECKIN: "The System Admin account does not check in",
+  e_ONE_ADMIN: "There can be only one System Admin",
+  e_BACKUP_FIRST: "Please download a backup first (Excel or Google Sheet)",
+  e_RESET_WORD: "Type RESET to confirm",
+  e_KEEP_RECENT: "The last months are always kept. Choose an earlier month",
+  e_ALREADY_RESET: "This year is already reset",
+  e_BAD_VALUE: "Please check the value",
+  e_BAD_BACKUP_KEY: "Wrong backup key",
+  e_NO_BACKUP_KEY: "Google Sheet backup is off. Create a backup key in Settings → Backup",
+  e_PUSH_OFF: "Notifications are not ready yet. Please try again",
+  e_BAD_PUSH: "This browser can't receive notifications",
+  e_NO_PUSH: "Turn on notifications on this device first",
+  au_BACKUP_KEY_NEW: "Created a Google Sheet backup key",
+  au_BACKUP_KEY_OFF: "Turned off Google Sheet backup",
+  au_BACKUP_KEY_WRONG: "Wrong backup key used",
+  au_CONFIRM_FAIL: "Wrong password when confirming",
+  au_DATA_CLEANUP: "Deleted old data",
+  au_DAYOFF_RESET: "Year-end day off reset",
+  au_DAYOFF_RESET_UNDO: "Undid day off reset",
+  au_PHOTO_DELETE_ONE: "Deleted a photo",
+  au_PHOTO_RETENTION: "Changed how long photos are kept",
+  au_PUSH_ON: "Turned on phone notifications",
+  au_PUSH_OFF: "Turned off phone notifications",
+  au_REQUEST_CANCELLED: "Cancelled a request",
+  au_ROLE_PERMS: "Changed roles & permissions",
+  au_SHEET_BACKUP: "Google Sheet backup",
+  au_SYSTEM_RESET: "Reset System"
+});
+Object.assign(L.vi, {
+  nav_audit: "Nhật ký kiểm tra",
+  nav_requests: "Phê duyệt",
+  nav_photos: "Ảnh",
+  month: "Tháng",
+  cf_title: "Xác nhận bằng mật khẩu",
+  cf_sub: "Thay đổi này cần mật khẩu của bạn. Duyệt và Từ chối không bao giờ hỏi.",
+  cf_ok: "Xác nhận",
+  cam_pc_title: "Hãy chấm công bằng điện thoại",
+  cam_pc_body: "Nhân viên không chấm công trên máy tính. Mở GO/7 trên điện thoại để chụp ảnh.",
+  cam_old_photo: "Ảnh này đã cũ. Hãy chụp ảnh mới bằng camera ngay bây giờ.",
+  pc_title: "Bạn đang dùng máy tính",
+  pc_body: "Check-in và Check-out chỉ làm được trên điện thoại. Ở đây bạn vẫn xem được lịch ca, nghỉ phép và lịch sử.",
+  pc_staff_block: "Hãy chấm công bằng điện thoại",
+  pc_use_phone: "Dùng điện thoại",
+  sa_home_note: "Bạn là System Admin. Tài khoản này không chấm công và không tính vào lịch ca, báo cáo hay bảng lương.",
+  st_only_admin: "Chỉ System Admin mới mở và đổi được các cài đặt này.",
+  st_closed: "Đang đóng",
+  st_general: "Chung", st_general_d: "Tên công ty, thông báo, mở hoặc đóng hệ thống",
+  st_features: "Tính năng", st_features_d: "Bật hoặc tắt chấm công, nghỉ phép, đổi ngày, ảnh và GPS",
+  st_rules: "Quy định", st_rules_d: "Phút đi trễ, tự Check-out, khoảng cách GPS, duyệt cấp 2",
+  st_security: "Bảo mật & đăng nhập", st_security_d: "Chấm công chỉ bằng điện thoại, khóa điện thoại, tự đăng xuất",
+  st_notify: "Thông báo", st_notify_d: "Bot Telegram và thông báo trên điện thoại",
+  st_approvals: "Ai duyệt", st_approvals_d: "Cấp duyệt cho từng vai trò",
+  st_roles: "Vai trò & quyền", st_roles_d: "Đánh dấu việc mỗi vai trò được làm",
+  st_photos: "Ảnh", st_photos_d: "Xóa ảnh và chọn thời gian giữ ảnh",
+  st_storage: "Dung lượng & dọn dẹp", st_storage_d: "Kích thước Database và xóa dữ liệu cũ",
+  st_backup: "Sao lưu", st_backup_d: "Tải Excel và sao lưu Google Sheet mỗi ngày",
+  st_colors: "Màu lịch ca", st_colors_d: "Màu của các mã lịch ca",
+  st_reset: "Reset System", st_reset_d: "Đưa hệ thống về như mới",
+  st_security_note: "Điện thoại không bao giờ tự đăng xuất. Trên máy tính, System Admin, Manager và HR sẽ bị đăng xuất sau số phút không dùng ở trên.",
+  s_CHECKIN_PHONE_ONLY: "Nhân viên chỉ chấm công bằng điện thoại",
+  s_CONFIRM_GRACE_MIN: "Không hỏi lại mật khẩu trong (phút)",
+  sd_CONFIRM_GRACE_MIN: "Sau khi xác nhận bằng mật khẩu, các thay đổi tiếp theo trong số phút này không hỏi lại (0 = hỏi mỗi lần). Reset System luôn hỏi.",
+  sd_CHECKIN_PHONE_ONLY: "Trên máy tính, nhân viên xem được lịch ca, nghỉ phép và lịch sử nhưng không chấm công được, nên không tải được ảnh cũ. Admin, Manager và HR có thể dùng webcam.",
+  rp_right: "Quyền",
+  rp_only_admin: "Chỉ System Admin mới đổi được vai trò và quyền.",
+  rp_sa_note: "System Admin luôn có mọi quyền. Chỉ System Admin mới đổi được bảng này, cài đặt và Database.",
+  rp_hint: "Một số quyền cần quyền khác trước. Ví dụ: Sửa lương cần Xem bảng lương.",
+  rp_default: "Về mặc định",
+  rp_save: "Lưu quyền",
+  rp_saved: "Đã lưu quyền",
+  rp_admin: "Khu quản lý", rp_admin_d: "Thấy menu quản lý",
+  rp_viewAll: "Xem tất cả nhân viên", rp_viewAll_d: "Mọi người, không chỉ nhóm của mình",
+  rp_manageUsers: "Quản lý tài khoản", rp_manageUsers_d: "Thêm nhân viên, sửa thông tin, đặt lại mật khẩu",
+  rp_editRoster: "Sửa lịch ca", rp_editRoster_d: "Xếp ca và ngày nghỉ",
+  rp_reports: "Báo cáo", rp_reports_d: "Mở và xuất báo cáo",
+  rp_payroll: "Xem bảng lương", rp_payroll_d: "Mở trang bảng lương",
+  rp_editPay: "Sửa lương", rp_editPay_d: "Đổi lương, tiền ăn và nhà ở",
+  rp_audit: "Nhật ký kiểm tra", rp_audit_d: "Xem hoạt động của mọi người",
+  rp_photos: "Xóa ảnh", rp_photos_d: "Xóa ảnh chấm công và đặt thời gian giữ ảnh",
+  rp_editData: "Sửa bản ghi chấm công", rp_editData_d: "Thêm, sửa hoặc xóa bản ghi chấm công",
+  pu_title: "Thông báo trên điện thoại",
+  pu_ready: "Sẵn sàng",
+  pu_not_ready: "Chưa sẵn sàng",
+  pu_admin_sub: "Mỗi người tự bật trên từng điện thoại hoặc máy tính. Thông báo đến cả khi đã đóng App.",
+  pu_admin_steps: "Mở Tài khoản trên điện thoại|Bấm Bật cạnh Thông báo trên điện thoại, rồi Cho phép|iPhone: thêm GO/7 vào Màn hình chính trước (iOS 16.4 trở lên)",
+  pu_open_me: "Bật cho thiết bị này",
+  sto_of: "đã dùng trên {s} (gói Cloudflare Free)",
+  sto_photos: "{n} ảnh · {s}",
+  sto_audit: "{n} dòng nhật ký",
+  sto_high: "Database sắp đầy. Hãy tải bản sao lưu, rồi xóa ảnh cũ hoặc các tháng cũ bên dưới.",
+  sto_tip: "Ảnh chiếm nhiều chỗ nhất. Giữ ảnh 3 tháng thường là đủ.",
+  sto_months: "Theo tháng",
+  sto_c_att: "Chấm công",
+  sto_c_photos: "Ảnh",
+  sto_c_reqs: "Đơn",
+  sto_c_swaps: "Đổi ngày",
+  sto_kept: "Giữ lại",
+  cu_title: "Xóa dữ liệu cũ",
+  cu_sub: "Giải phóng dung lượng bằng cách xóa các tháng cũ. Luôn giữ {n} tháng gần nhất.",
+  cu_bk_ok: "Đã sao lưu {d}. Bây giờ có thể xóa.",
+  cu_bk_need: "Hãy sao lưu trước (Excel hoặc Google Sheet, trong {n} ngày gần đây).",
+  cu_bk_go: "Đến Sao lưu",
+  cu_before: "Xóa",
+  cu_before_opt: "{m} và trước đó",
+  cu_att: "Chấm công và ảnh",
+  cu_att_d: "Bản ghi chấm công và ảnh của chúng",
+  cu_ro_d: "Lịch ca từng tháng",
+  cu_req: "Đơn và đổi ngày",
+  cu_req_d: "Đơn nghỉ, đổi ngày và ghi chú lương đã xong (đơn đang chờ được giữ lại)",
+  cu_aud_d: "Hoạt động cũ hơn {n} tháng",
+  cu_btn: "Xóa dữ liệu cũ",
+  cu_pick: "Đánh dấu mục cần xóa",
+  cu_q: "Xóa dữ liệu {m} và trước đó?",
+  cu_q_txt: "Không thể hoàn tác. Hãy giữ kỹ tệp sao lưu.",
+  cu_why_ph: "vd: Database gần đầy",
+  cu_wait: "Đang xóa dữ liệu cũ…",
+  cu_done: "Đã xóa: {s}",
+  cu_nothing: "Không có gì để xóa. Luôn giữ {n} tháng gần nhất.",
+  bk_never: "Chưa sao lưu",
+  bk_none_yet: "Chưa có bản sao lưu. Hãy tải tệp Excel hoặc cài Google Sheet bên dưới.",
+  bk_last: "Sao lưu gần nhất {d}",
+  bk_last_sheet: "Google Sheet: {d} · {n} dòng",
+  gs_title: "Sao lưu mỗi ngày vào Google Sheet",
+  gs_on: "Bật",
+  gs_off: "Tắt",
+  gs_sub: "Mỗi đêm lúc 2 giờ sáng, Google Sheet của bạn chép toàn bộ dữ liệu từ GO/7. Ảnh vẫn ở GO/7.",
+  gs_steps: "Bấm Tạo khóa sao lưu, rồi Sao chép script|Mở Google Sheet mới → Tiện ích mở rộng → Apps Script|Xóa nội dung cũ, dán vào, rồi Lưu|Chọn setupDailyBackup và bấm Chạy một lần (cho phép truy cập)|Chọn backupNow và bấm Chạy để tạo bản sao đầu tiên",
+  gs_key_make: "Tạo khóa sao lưu",
+  gs_key_renew: "Khóa sao lưu mới",
+  gs_key_new: "Khóa sao lưu của bạn",
+  gs_key_once: "Chỉ hiện một lần và đã có sẵn trong script. Hãy sao chép script ngay.",
+  gs_key_has: "Đã tạo khóa sao lưu {d}.",
+  gs_key_made: "Đã tạo khóa sao lưu",
+  gs_key_renew_q: "Tạo khóa sao lưu mới?",
+  gs_key_renew_txt: "Khóa cũ sẽ không dùng được nữa. Hãy dán lại script mới vào Google Sheet.",
+  gs_copy: "Sao chép script",
+  gs_copy_nokey: "Đã sao chép nhưng chưa có khóa. Hãy tạo khóa sao lưu trước, hoặc dán khóa đã lưu vào script.",
+  gs_new_sheet: "Google Sheet mới",
+  gs_show: "Xem script",
+  gs_revoke: "Tắt sao lưu Google Sheet",
+  gs_revoke_q: "Tắt sao lưu Google Sheet?",
+  gs_revoke_txt: "Khóa sao lưu sẽ không dùng được nữa. Google Sheet vẫn giữ dữ liệu đã có.",
+  gs_revoked: "Đã tắt sao lưu Google Sheet",
+  pm_page_sub: "Xóa ảnh theo tháng hoặc từng ảnh. Bản ghi chấm công vẫn còn.",
+  pm_one_title: "Xóa một ảnh",
+  pm_one_sub: "Trong Tổng quan, mở ảnh chấm công và bấm Xóa ảnh này.",
+  pm_keep_title: "Giữ ảnh trong",
+  pm_keep_sub: "Ảnh cũ hơn sẽ tự động bị xóa mỗi đêm.",
+  pm_n_months: "{n} tháng",
+  pm_forever: "Mãi mãi",
+  pm_keep_hint: "3 tháng là hợp lý. Ảnh chiếm phần lớn dung lượng Database.",
+  pm_keep_saved: "Đã lưu",
+  pm_cur_tick: "Xóa cả tháng này",
+  pm_cur_tick_d: "Ảnh tháng này vẫn đang được dùng. Chỉ đánh dấu khi chắc chắn.",
+  pm_cur_need: "Đánh dấu «Xóa cả tháng này» để xóa ảnh tháng này",
+  pm_del_one: "Xóa ảnh này",
+  pm_del_one_q: "Xóa ảnh này?",
+  pm_del_one_txt: "Bản ghi chấm công vẫn còn. Ảnh không thể khôi phục.",
+  pm_del_one_done: "Đã xóa ảnh",
+  pm_only_admin: "Chỉ System Admin và người có quyền Xóa ảnh (Manager) mới xóa được ảnh.",
+  pm_note: "Bản ghi chấm công vẫn còn sau khi xóa ảnh.",
+  ro_c_work: "Làm", ro_c_work_t: "Ngày làm (7 và 19)",
+  ro_c_leave: "Phép", ro_c_leave_t: "Ngày nghỉ phép có lương",
+  ro_c_in: "Đầu", ro_c_in_t: "Số ngày nghỉ từ tháng trước (+ còn, − nợ)",
+  ro_c_out: "Cuối", ro_c_out_t: "Số dư chuyển sang tháng sau",
+  OFF_t: "Ngày nghỉ", UPL_t: "Nghỉ không lương", CS_t: "Đổi ca (có lương)",
+  ro_sum_note: "Số ngày nghỉ: Cuối = Đầu + {n} ngày nghỉ mỗi tháng − số ngày đã nghỉ. + là còn ngày, − là nợ ngày.",
+  ro_src_none: "Bắt đầu (0)",
+  ro_src_open: "Do HR đặt",
+  ro_src_closed: "Từ bảng lương đã chốt",
+  ro_src_plan: "Từ lịch ca tháng trước",
+  ro_img: "Ảnh",
+  ro_exported: "Xuất lúc {d}",
+  ro_xlsx_done: "Đã tạo tệp Excel",
+  ro_png_done: "Đã tạo ảnh",
+  rep_x_title: "Báo cáo chấm công · {m}",
+  rep_x_done: "Đã tạo tệp Excel",
+  dr_t: "Reset ngày nghỉ cuối năm {y}",
+  dr_d: "Đưa số ngày nghỉ của mọi người về 0 cho năm sau. Ngày còn lại bị hủy (không trả tiền); ngày nợ bị trừ lương.",
+  dr_btn: "Reset ngày nghỉ cho tất cả",
+  dr_who: "Chỉ người được sửa lương (HR, System Admin) làm được việc này.",
+  dr_q: "Reset ngày nghỉ năm {y}?",
+  dr_q_txt: "Mọi người bắt đầu năm sau từ 0. Bảng lương tháng 12 vẫn hiện ngày còn và ngày nợ.",
+  dr_done_t: "Đã reset ngày nghỉ năm {y}",
+  dr_done_d: "Bởi {n} · {d}",
+  dr_done_toast: "Đã reset ngày nghỉ cho mọi nhân viên",
+  dr_undo: "Hoàn tác",
+  dr_undo_q: "Hoàn tác reset ngày nghỉ?",
+  dr_undo_txt: "Số dư lại được chuyển sang năm sau.",
+  dr_undone: "Đã hoàn tác reset",
+  rs_what: "Reset System sẽ xóa",
+  rs_list: "Toàn bộ chấm công và ảnh|Toàn bộ lịch ca|Đơn nghỉ và đổi ngày|Dữ liệu lương hằng tháng|Thông báo và Nhật ký kiểm tra",
+  rs_admin_kept: "Tài khoản System Admin luôn được giữ lại.",
+  rs_keep: "Giữ lại",
+  rs_keep_staff: "Tài khoản nhân viên",
+  rs_keep_staff_d: "Giữ mọi tài khoản, mật khẩu, lương và điện thoại đã gắn. Bỏ chọn để xóa toàn bộ nhân viên (họ bị đăng xuất).",
+  rs_keep_set: "Cài đặt",
+  rs_keep_set_d: "Giữ tên công ty, quy định, loại nghỉ phép, Bot Telegram, màu và khóa sao lưu. Bỏ chọn để về cài đặt mặc định.",
+  rs_confirm: "Xác nhận",
+  rs_bk_ok: "Đã sao lưu {d}.",
+  rs_bk_need: "Hãy tải bản sao lưu trước. Bản sao lưu phải trong {n} giờ gần đây.",
+  rs_type: "Gõ {w} để xác nhận",
+  rs_btn: "Reset System",
+  rs_last: "Lần reset gần nhất {d} bởi {n}",
+  rs_pw_note: "Bạn sẽ được hỏi mật khẩu.",
+  rs_q: "Reset toàn bộ hệ thống?",
+  rs_q_txt: "Việc này xóa mọi dữ liệu chấm công và không thể hoàn tác.",
+  rs_sum_staff_keep: "Giữ tài khoản nhân viên",
+  rs_sum_staff_drop: "Xóa mọi tài khoản nhân viên",
+  rs_sum_set_keep: "Giữ cài đặt",
+  rs_sum_set_drop: "Cài đặt về mặc định",
+  rs_wait: "Đang reset hệ thống…",
+  rs_wait_sub: "Vui lòng không đóng App",
+  rs_done: "Hệ thống đã như mới",
+  push_title: "Thông báo trên điện thoại",
+  push_on: "Đã bật cho thiết bị này. Thông báo đến cả khi đã đóng App.",
+  push_off_sub: "Nhận duyệt đơn và nhắc nhở cả khi đã đóng App",
+  push_denied: "Bị chặn trong cài đặt trình duyệt. Hãy cho phép thông báo cho trang này rồi quay lại.",
+  push_ios_home: "Trên iPhone, hãy thêm GO/7 vào Màn hình chính trước rồi mở từ đó",
+  push_on_ok: "Đã bật thông báo cho thiết bị này",
+  push_off_ok: "Đã tắt thông báo cho thiết bị này",
+  push_fail: "Không bật được thông báo trên thiết bị này",
+  push_test: "Thử",
+  push_test_sent: "Đã gửi thử. Vài giây nữa sẽ đến.",
+  push_retry: "Đã đăng ký lại thiết bị này. Bấm Thử thêm lần nữa.",
+  push_turn_off: "Tắt",
+  ver_title: "Phiên bản",
+  ver_app: "App v{v}",
+  ver_server: "Server v{v}",
+  upd_check: "Kiểm tra cập nhật",
+  upd_latest: "Bạn đang dùng bản mới nhất (v{v})",
+  upd_ready: "Đã có phiên bản GO/7 mới",
+  upd_btn: "Cập nhật",
+  upd_applying: "Đang cập nhật…",
+  inst_title: "Thêm GO/7 vào Màn hình chính",
+  inst_and_sub: "Mở nhanh hơn, toàn màn hình như App",
+  inst_ios_sub: "Mở nhanh hơn và nhận được thông báo",
+  inst_btn: "Cài đặt",
+  inst_how: "Hướng dẫn",
+  inst_later: "Để sau",
+  inst_ios_t: "Thêm vào Màn hình chính",
+  inst_ios_why: "Khi đó GO/7 mở như App và gửi được thông báo (iOS 16.4 trở lên).",
+  inst_ios_1: "Bấm Chia sẻ ở dưới Safari",
+  inst_ios_1b: "Bấm Chia sẻ trong trình duyệt (hoặc mở trang này bằng Safari)",
+  inst_ios_2: "Kéo xuống và bấm",
+  inst_ios_2b: "Thêm vào MH chính",
+  inst_ios_3: "Bấm Thêm",
+  inst_ios_4: "Mở GO/7 từ Màn hình chính và đăng nhập lại một lần",
+  inst_ios_note: "Điện thoại vẫn được gắn với tài khoản. Hãy Cho phép Vị trí khi được hỏi, vì chấm công cần vị trí.",
+  e_CONFIRM_NEEDED: "Vui lòng nhập mật khẩu để xác nhận thay đổi này",
+  e_CONFIRM_BAD: "Sai mật khẩu",
+  e_PHONE_ONLY: "Vui lòng chấm công bằng điện thoại. Trên máy tính bạn xem được lịch ca, nghỉ phép và lịch sử",
+  e_NO_CHECKIN: "Tài khoản System Admin không chấm công",
+  e_ONE_ADMIN: "Chỉ được có một System Admin",
+  e_BACKUP_FIRST: "Vui lòng tải bản sao lưu trước (Excel hoặc Google Sheet)",
+  e_RESET_WORD: "Gõ RESET để xác nhận",
+  e_KEEP_RECENT: "Luôn giữ các tháng gần đây. Hãy chọn tháng cũ hơn",
+  e_ALREADY_RESET: "Năm này đã được reset",
+  e_BAD_VALUE: "Vui lòng kiểm tra lại giá trị",
+  e_BAD_BACKUP_KEY: "Sai khóa sao lưu",
+  e_NO_BACKUP_KEY: "Sao lưu Google Sheet đang tắt. Hãy tạo khóa sao lưu trong Cài đặt → Sao lưu",
+  e_PUSH_OFF: "Thông báo chưa sẵn sàng. Vui lòng thử lại",
+  e_BAD_PUSH: "Trình duyệt này không nhận được thông báo",
+  e_NO_PUSH: "Hãy bật thông báo trên thiết bị này trước",
+  au_BACKUP_KEY_NEW: "Tạo khóa sao lưu Google Sheet",
+  au_BACKUP_KEY_OFF: "Tắt sao lưu Google Sheet",
+  au_BACKUP_KEY_WRONG: "Dùng sai khóa sao lưu",
+  au_CONFIRM_FAIL: "Sai mật khẩu khi xác nhận",
+  au_DATA_CLEANUP: "Xóa dữ liệu cũ",
+  au_DAYOFF_RESET: "Reset ngày nghỉ cuối năm",
+  au_DAYOFF_RESET_UNDO: "Hoàn tác reset ngày nghỉ",
+  au_PHOTO_DELETE_ONE: "Xóa một ảnh",
+  au_PHOTO_RETENTION: "Đổi thời gian giữ ảnh",
+  au_PUSH_ON: "Bật thông báo trên điện thoại",
+  au_PUSH_OFF: "Tắt thông báo trên điện thoại",
+  au_REQUEST_CANCELLED: "Hủy đơn",
+  au_ROLE_PERMS: "Đổi vai trò & quyền",
+  au_SHEET_BACKUP: "Sao lưu Google Sheet",
+  au_SYSTEM_RESET: "Reset System"
+});
+
+/* =====================================================================
+ *  v4.2: PUSH តាមឧបករណ៍ · ប៊ូតុង Update · ណែនាំដំឡើង (Android / iOS)
+ * ===================================================================== */
+IC.share = '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M8 10H6v11h12V10h-2"/>';
+IC.addbox = '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>';
+function b64uBytes(s) {
+  s = String(s || '').replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+  var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u;
+}
+function bytesB64u(buf) { var u = new Uint8Array(buf), s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+async function sha16(s) {
+  var h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)));
+  return Array.from(new Uint8Array(h)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('').slice(0, 16);
+}
+/** ឈ្មោះឧបករណ៍ខ្លី (បង្ហាញក្នុង Audit Logs) */
+function devLabel() {
+  var u = navigator.userAgent || '';
+  var os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Device';
+  var br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : '';
+  return os + (br ? ' · ' + br : '') + (isStandalone() ? ' · App' : '');
+}
+var Push = {
+  ok: function () { return MODE === 'http' && !!(S.boot && S.boot.cf) && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; },
+  reg: function () {
+    return navigator.serviceWorker.getRegistration().then(function (r) { return r || navigator.serviceWorker.register('sw.js'); });
+  },
+  sub: function () { return Push.reg().then(function (r) { return r && r.pushManager ? r.pushManager.getSubscription() : null; }).catch(function () { return null; }); },
+  /** 'on' | 'off' | 'denied' | 'ios_home' (iPhone ត្រូវដាក់លើ Home Screen សិន) | 'none' */
+  state: async function () {
+    if (!Push.ok()) return isIOS() && !isStandalone() && MODE === 'http' ? 'ios_home' : 'none';
+    if (Notification.permission === 'denied') return 'denied';
+    var s = await Push.sub();
+    return s && Notification.permission === 'granted' ? 'on' : 'off';
+  },
+  on: async function () {
+    var perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw { code: 'PUSH_DENIED' };
+    var k = await call('pushKey');
+    if (!k.key) throw { code: 'PUSH_OFF' };
+    var reg = await Push.reg();
+    var s = await reg.pushManager.getSubscription();
+    var cur = s && s.options && s.options.applicationServerKey ? bytesB64u(s.options.applicationServerKey) : '';
+    if (s && cur && cur !== k.key) { await s.unsubscribe().catch(function () {}); s = null; }
+    if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(k.key) });
+    var j = s.toJSON();
+    var r = await call('pushSubscribe', { endpoint: j.endpoint, keys: j.keys, device: devLabel() });
+    S.pushOn = true; store.set('go7_push', '1');
+    return r;
+  },
+  /** keep = ចេញពីគណនី៖ ឈប់ផ្ញើមកឧបករណ៍នេះ តែអ្នកចូលបន្ទាប់នឹងបើកវិញដោយស្វ័យប្រវត្តិ */
+  off: async function (keep) {
+    var s = await Push.sub();
+    if (s) {
+      var ep = s.endpoint;
+      await s.unsubscribe().catch(function () {});
+      await call('pushUnsubscribe', { endpoint: ep, device: devLabel() }).catch(function () {});
+    }
+    S.pushOn = false; if (!keep) store.set('go7_push', null);
+  },
+  /** ពេលចូល App៖ ពិនិត្យថា Server នៅស្គាល់ឧបករណ៍នេះ (ឧ. ក្រោយ Reset ឬ Key ថ្មី) → ចុះឈ្មោះម្តងទៀតដោយស្ងាត់ */
+  heal: async function () {
+    try {
+      if (!Push.ok() || Notification.permission !== 'granted') { S.pushOn = false; return; }
+      var s = await Push.sub();
+      if (!s) { S.pushOn = false; if (store.get('go7_push') === '1') await Push.on(); return; }
+      var k = await call('pushKey', {}, { quiet: true });
+      var cur = s.options && s.options.applicationServerKey ? bytesB64u(s.options.applicationServerKey) : k.key;
+      if (cur !== k.key || (k.endpoints || []).indexOf(await sha16(s.endpoint)) < 0) await Push.on();
+      S.pushOn = true;
+    } catch (e) { /* មិនរំខានអ្នកប្រើ */ }
+  }
+};
+async function pushPaint() {
+  var row = $('#pushRow');
+  if (!row) return;
+  var st = await Push.state(), txt, btn = '';
+  row = $('#pushRow');
+  if (!row) return;
+  if (st === 'on') {
+    txt = t('push_on');
+    btn = '<button class="btn ghost sm" data-act="pushTest">' + esc(t('push_test')) + '</button><button class="btn ghost sm" data-act="pushOff">' + esc(t('push_turn_off')) + '</button>';
+  } else if (st === 'off') {
+    txt = t('push_off_sub');
+    btn = '<button class="btn primary sm" data-act="pushOn">' + esc(t('enable')) + '</button>';
+  } else if (st === 'denied') txt = t('push_denied');
+  else if (st === 'ios_home') { txt = t('push_ios_home'); btn = '<button class="btn ghost sm" data-act="iosGuide">' + esc(t('inst_how')) + '</button>'; }
+  else {
+    // Push មិនដំណើរការ (Demo / Browser ចាស់) → ប្រើសារលើអេក្រង់ពេលបើក App ដដែល
+    txt = notifStatus();
+    if (('Notification' in window) && Notification.permission === 'default') btn = '<button class="btn primary sm" data-act="enableNotif">' + esc(t('enable')) + '</button>';
+  }
+  row.querySelector('.t2').textContent = txt;
+  row.querySelector('.acts').innerHTML = btn;
+}
+ACT.pushOn = function (btn) {
+  withBtn(btn, async function () {
+    try { await Push.on(); toast(t('push_on_ok'), 'ok'); }
+    catch (e) { if (e && e.code === 'PUSH_DENIED') toast(t('push_denied'), 'warn'); else if (e && e.code) handleErr(e); else toast(t('push_fail'), 'bad'); }
+    pushPaint();
+  });
+};
+ACT.pushOff = function (btn) {
+  withBtn(btn, async function () { await Push.off(); toast(t('push_off_ok'), 'ok'); pushPaint(); });
+};
+ACT.pushTest = function (btn) {
+  withBtn(btn, async function () {
+    try { await call('pushTest'); toast(t('push_test_sent'), 'ok'); }
+    catch (e) { if (e && e.code === 'NO_PUSH') { await Push.heal(); toast(t('push_retry'), 'warn'); } else handleErr(e); }
+  });
+};
+
+/* ---------- កំណែថ្មី (Service Worker) ---------- */
+var SW = {
+  reg: null, applying: false,
+  init: function () {
+    if (MODE === 'gas' || location.protocol !== 'https:' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (SW.applying) { SW.applying = false; location.reload(); } });
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      SW.reg = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) SW.show();
+      reg.addEventListener('updatefound', function () {
+        var nw = reg.installing;
+        if (nw) nw.addEventListener('statechange', function () { if (nw.state === 'installed' && navigator.serviceWorker.controller) SW.show(); });
+      });
+      setInterval(function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); }, 30 * 60000);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && Date.now() - (SW.last || 0) > 10 * 60000) { SW.last = Date.now(); reg.update().catch(function () {}); }
+      });
+    }).catch(function () {});
+  },
+  show: function () {
+    if ($('#updBar')) return;
+    var d = document.createElement('div');
+    d.id = 'updBar'; d.className = 'updbar'; d.setAttribute('role', 'status');
+    d.innerHTML = icon('refresh') + '<span class="grow">' + esc(t('upd_ready')) + '</span><button class="btn primary sm" data-act="updApply">' + esc(t('upd_btn')) + '</button><button class="x" data-act="updLater" aria-label="' + esc(t('close')) + '">' + icon('x', 'i-sm') + '</button>';
+    document.body.appendChild(d);
+    requestAnimationFrame(function () { d.classList.add('show'); });
+  },
+  apply: function () {
+    var w = SW.reg && SW.reg.waiting;
+    if (!w) { location.reload(); return; }
+    SW.applying = true;
+    Wait.show(t('upd_applying'));
+    w.postMessage({ type: 'SKIP_WAITING' });
+    setTimeout(function () { if (SW.applying) location.reload(); }, 4000);
+  },
+  /** ប៊ូតុង "ពិនិត្យកំណែថ្មី" ក្នុងទំព័រគណនី */
+  check: async function () {
+    if (!SW.reg) { toast(t('upd_latest', { v: VERSION }), 'ok'); return; }
+    try { await SW.reg.update(); } catch (e) { toast(t('e_NETWORK'), 'bad'); return; }
+    var nw = SW.reg.installing;
+    if (nw) await new Promise(function (res) { var to = setTimeout(res, 10000); nw.addEventListener('statechange', function () { if (nw.state !== 'installing') { clearTimeout(to); res(); } }); });
+    if (SW.reg.waiting) { SW.show(); return; }
+    toast(t('upd_latest', { v: VERSION }), 'ok');
+  }
+};
+ACT.updApply = function () { SW.apply(); };
+ACT.updLater = function () { var b = $('#updBar'); if (b) b.remove(); };
+ACT.updCheck = function (btn) { withBtn(btn, SW.check); };
+
+/* ---------- ណែនាំដាក់ App លើអេក្រង់ទូរស័ព្ទ ---------- */
+var Inst = {
+  evt: null,
+  init: function () {
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); Inst.evt = e; Inst.refresh(); });
+    window.addEventListener('appinstalled', function () { Inst.evt = null; store.set('go7_inst_no', String(Date.now() + 3650 * 864e5)); Inst.refresh(); });
+  },
+  kind: function () {
+    if (MODE === 'gas' || isStandalone() || deviceKind() !== 'phone') return '';
+    if (Number(store.get('go7_inst_no') || 0) > Date.now()) return '';
+    if (isIOS()) return 'ios';
+    return Inst.evt ? 'android' : '';
+  },
+  html: function () {
+    var k = Inst.kind();
+    if (!k) return '';
+    return '<div class="inst" id="instBar"><span class="inst-ic">' + icon('addbox') + '</span><div class="grow"><b>' + esc(t('inst_title')) + '</b><span>' + esc(t(k === 'ios' ? 'inst_ios_sub' : 'inst_and_sub')) + '</span></div>' +
+      '<button class="btn primary sm" data-act="instGo">' + esc(t(k === 'ios' ? 'inst_how' : 'inst_btn')) + '</button>' +
+      '<button class="x" data-act="instNo" aria-label="' + esc(t('inst_later')) + '" title="' + esc(t('inst_later')) + '">' + icon('x', 'i-sm') + '</button></div>';
+  },
+  refresh: function () {
+    var el = $('#instBar'), h = Inst.html();
+    if (el) { if (h) el.outerHTML = h; else el.remove(); }
+    else if (h && $('#homeRoot')) $('#homeRoot').insertAdjacentHTML('afterbegin', h);
+  }
+};
+ACT.instGo = async function () {
+  if (Inst.evt) {
+    var e = Inst.evt; Inst.evt = null;
+    try { e.prompt(); var c = await e.userChoice; if (c && c.outcome === 'dismissed') store.set('go7_inst_no', String(Date.now() + 7 * 864e5)); } catch (x) {}
+    Inst.refresh();
+    return;
+  }
+  ACT.iosGuide();
+};
+ACT.instNo = function () { store.set('go7_inst_no', String(Date.now() + 7 * 864e5)); Inst.refresh(); };
+ACT.iosGuide = function () {
+  var safari = !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent || '');
+  openSheet('<h3>' + esc(t('inst_ios_t')) + '</h3><p class="sub">' + esc(t('inst_ios_why')) + '</p>' +
+    '<ol class="steps inst-steps">' +
+      '<li>' + esc(t(safari ? 'inst_ios_1' : 'inst_ios_1b')) + ' <span class="kbd">' + icon('share', 'i-sm') + '</span></li>' +
+      '<li>' + esc(t('inst_ios_2')) + ' <span class="kbd">' + icon('addbox', 'i-sm') + ' ' + esc(t('inst_ios_2b')) + '</span></li>' +
+      '<li>' + esc(t('inst_ios_3')) + '</li>' +
+      '<li>' + esc(t('inst_ios_4')) + '</li>' +
+    '</ol><p class="small muted" style="margin-top:10px">' + esc(t('inst_ios_note')) + '</p>' +
+    '<button class="btn primary block" style="margin-top:14px" data-act="closeSheet">' + esc(t('ok')) + '</button>');
+};
+Inst.init();
 
 /* ---------- PWA (ពេល Host ខាងក្រៅ ហើយមាន sw.js) ---------- */
 if (MODE !== 'gas' && location.protocol === 'https:') {
   [['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'icon-192.png']].forEach(function (x) {
     var l = document.createElement('link'); l.rel = x[0]; l.href = x[1]; document.head.appendChild(l);
   });
-  if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  if (document.readyState === 'complete') SW.init(); else window.addEventListener('load', SW.init);
 }
 
 start();
