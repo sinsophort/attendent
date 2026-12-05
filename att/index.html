@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1330">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -523,6 +523,7 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .at-sum .pill b{font-size:14px}
 .at-det .row{padding:10px 0}
 .at-v{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;text-align:right}
+.at-det .row>.grow{flex:0 0 auto;white-space:nowrap}.at-det .at-v{flex:1 1 0;min-width:0}
 .code-chip{display:inline-grid;place-items:center;min-width:34px;height:26px;padding:0 6px;border-radius:8px;font-weight:700;font-size:12.5px;background:var(--surface-2);color:var(--ink-2);flex:none}
 .at-day{cursor:pointer;border-radius:12px;transition:background .12s}
 .at-day:active{background:var(--surface-2)}
@@ -1366,6 +1367,38 @@ html[data-fs] body.fs-on #page{zoom:1}
 .ptr.anim{transition:transform .22s,opacity .22s}
 .ptr.go .i{animation:spin .75s linear infinite}
 @media (min-width:980px){.ptr{left:calc(50% + 120px)}}
+/* v4.4.2: PIN screen sized from the screen itself (width and height), so it fills the phone even when the page is zoomed out */
+.keypad{--kp:clamp(60px,min(23vw,10.4vh),132px);grid-template-columns:repeat(3,var(--kp));gap:calc(var(--kp)*.17) calc(var(--kp)*.3);margin-top:calc(var(--kp)*.16)}
+@supports (height:1dvh){.keypad{--kp:clamp(60px,min(23vw,10.4dvh),132px)}}
+.keypad button{width:var(--kp);height:var(--kp);font-size:calc(var(--kp)*.4)}
+.keypad button.k-fn{font-size:calc(var(--kp)*.19)}
+.keypad button.k-fn .i{width:calc(var(--kp)*.36);height:calc(var(--kp)*.36)}
+.lock-main{max-width:min(100%,600px);padding:12px 16px 4px}
+.lock-av{width:clamp(66px,min(24vw,11vh),140px);height:clamp(66px,min(24vw,11vh),140px);font-size:clamp(23px,min(8.4vw,3.9vh),50px)}
+.lock h1{font-size:clamp(22px,min(6.6vw,3.1vh),38px);margin-top:clamp(8px,1.8vh,20px)}
+.lock-sub{font-size:clamp(15px,min(4.4vw,2.1vh),24px)}
+.lock-err{font-size:clamp(14px,min(4vw,1.9vh),22px)}
+.pin-dots{gap:clamp(16px,5vw,30px);height:auto;margin:clamp(12px,2.4vh,30px) 0 clamp(4px,.8vh,10px)}
+.pin-dots i{width:clamp(15px,min(4.4vw,2vh),26px);height:clamp(15px,min(4.4vw,2vh),26px)}
+.lock .linkish{font-size:clamp(16px,min(4.6vw,2.2vh),24px)}
+.lock-foot{font-size:clamp(12.5px,3.4vw,17px)}
+.pat{width:min(86vw,48vh,560px)}
+@media (max-height:720px){
+  .keypad{--kp:clamp(56px,min(22vw,9.2vh),132px)}
+  @supports (height:1dvh){.keypad{--kp:clamp(56px,min(22vw,9.2dvh),132px)}}
+  .lock-av{width:clamp(52px,8.6vh,140px);height:clamp(52px,8.6vh,140px);font-size:clamp(19px,3vh,50px)}
+  .lock h1{margin-top:6px}
+  .pin-dots{margin:10px 0 2px}
+  .lock-main{padding-top:4px}
+  .lock-foot{padding-top:2px;gap:0}
+  .lock .auth-top{padding-top:calc(8px + var(--st));padding-bottom:0}
+}
+.sheet .keypad{--kp:clamp(58px,min(21vw,8.4vh),112px)}
+@supports (height:1dvh){.sheet .keypad{--kp:clamp(58px,min(21vw,8.4dvh),112px)}}
+.sheet .pat{width:min(80vw,40vh,440px)}
+.zoom-note{margin:0 0 14px}
+.zoom-note ol{margin:6px 0 0;padding-left:20px}
+.zoom-note li{margin:2px 0}
 </style>
 </head>
 <body>
@@ -1420,7 +1453,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.4.0';
+var VERSION = '4.4.2';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1688,7 +1721,7 @@ function handleErr(e) {
   // v4.3: ទូរស័ព្ទនេះមាន PIN/Pattern → ផ្ទាំងចាក់សោ (បើកវិញដោយ PIN) ជំនួស Sign in
   // v4.4: Sign in នៅកន្លែងផ្សេង → ប្រាប់មូលហេតុ (មាន PIN លើទូរស័ព្ទនេះ → បើកវិញដោយ PIN បាន ហើយកន្លែងផ្សេងនឹងចេញវិញ)
   if (e.code === 'SIGNED_ELSEWHERE') { if (Quick.get() && (!S.profile || sameId(Quick.get().id, S.profile.id))) { Wait.hide(true); closeSheet(true); Lock.show(errText(e)); } else { signOutLocal(); showLogin(errText(e)); } return; }
-  if ((e.code === 'AUTH' || e.code === 'IDLE') && Quick.get() && (!S.profile || sameId(Quick.get().id, S.profile.id))) { Lock.show(e.code === 'IDLE' ? t('lk_idle') : ''); return; }
+  if ((e.code === 'AUTH' || e.code === 'IDLE') && Quick.get() && (!S.profile || sameId(Quick.get().id, S.profile.id))) { Lock.show(e.code === 'IDLE' ? lockMsg() : ''); return; }
   if (e.code === 'AUTH' || e.code === 'IDLE' || e.code === 'DEVICE_LOCKED') { signOutLocal(); showLogin(errText(e)); return; }
   if (e.code === 'ACCOUNT_OFF' || e.code === 'INACTIVE' || e.code === 'QUICK_OFF' || e.code === 'CONFIRM_LOGOUT') { Quick.forget(); signOutLocal(); showLogin(errText(e)); return; }
   if (e.code === 'MUST_CHANGE_PIN') { showChangePin(true); return; }
@@ -2161,7 +2194,7 @@ var Idle = {
     if (Date.now() - Idle.last < min * 60000) return;
     clearInterval(S.timers.idle);
     // v4.3: មាន PIN/Pattern → ចាក់សោ (Session នៅ Server ផុតដោយខ្លួនឯង) · បើកវិញដោយ PIN
-    if (Quick.mine()) { Lock.show(t('lk_idle')); return; }
+    if (Quick.mine()) { Lock.show(lockMsg()); return; }
     call('logout', {}, { quiet: true }).catch(function () {});
     signOutLocal();
     showLogin(t('e_IDLE', { minutes: min }));
@@ -2180,7 +2213,7 @@ document.addEventListener('visibilitychange', function () {
   if (document.visibilityState !== 'visible') { if (Quick.mine() && !(Quick.pickUntil > Date.now())) Quick.touch(Date.now()); return; }
   if (Quick.pickUntil > Date.now()) { Quick.pickUntil = 0; Quick.touch(); Idle.last = Date.now(); return; } // ត្រឡប់ពីកាមេរ៉ា / ជ្រើសរូប
   Quick.pickUntil = 0;
-  if (Quick.mine() && Quick.stale()) { clearInterval(S.timers.idle); Lock.show(Quick.lockMin() === 0 ? t('lk_open') : t('lk_idle')); return; }
+  if (Quick.mine() && Quick.stale()) { clearInterval(S.timers.idle); Lock.show(lockMsg()); return; }
   if (S.timers.idle) Idle.check();
 });
 // v4.4: បើកកាមេរ៉ា ឬជ្រើសឯកសារ មិនរាប់ថា "ចេញពី App" ទេ
@@ -3242,7 +3275,9 @@ function drawHistory(d) {
   var list = keys.length ? keys.map(function (k) {
     return '<div style="margin-top:12px"><div class="small muted" style="font-weight:600">' + esc(longDate(k)) + '</div><ul class="list">' + groups[k].map(function (r) {
       return '<li class="row"><time class="num" style="font-weight:600;min-width:48px">' + esc(String(r.time).slice(0, 5)) + '</time><div class="grow"><div class="t1">' + esc(actLabel(r.action)) + ' <span class="muted small">' + esc(shiftName(r.shift)) + '</span></div>' +
-        (r.reason ? '<div class="t2">' + esc(r.reason) + '</div>' : '') + (r.action === 'OUT' && r.workMin ? '<div class="t2">' + esc(t('worked', { d: dur(r.workMin) })) + '</div>' : '') + '</div>' + attPill(r) + '</li>';
+        (r.reason ? '<div class="t2">' + esc(r.reason) + '</div>' : '') + (r.action === 'OUT' && r.workMin ? '<div class="t2">' + esc(t('worked', { d: dur(r.workMin) })) + '</div>' : '') +
+        // v4.4.2: មានរូប → ស្លាកលទ្ធផលនៅក្រោមចំណងជើង (ទូរស័ព្ទតូចមិនលើសអេក្រង់)
+        (r.photo && r.id ? '<div class="tags">' + attPill(r) + '</div></div>' + phThumb(r.id, String(r.date).slice(0, 10), actLabel(r.action), true) : '</div>' + attPill(r)) + '</li>';
     }).join('') + '</ul></div>';
   }).join('') : emptyBox('history', t('no_history'));
   $('#histBody').innerHTML =
@@ -3251,7 +3286,8 @@ function drawHistory(d) {
     '<div><b class="' + (s.missed ? 'bad-t' : '') + '">' + s.missed + '</b><span>' + esc(t('sum_missed')) + '</span></div><div><b>' + (Math.round(s.workMin / 6) / 10) + '</b><span>' + esc(t('sum_hours')) + '</span></div></div>' +
     '<div class="cols side-r"><section class="panel"><div class="panel-h"><h2>' + esc(t('roster_month')) + '</h2></div>' + (d.roster ? cal : emptyBox('cal', t('no_roster_me'))) +
     legendHtml() + '</section>' +
-    '<section class="panel"><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' + list + '</section></div>';
+    '<section class="panel" data-pv><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' + list + '</section></div>';
+  PV.thumbs($('#histBody')); // v4.4.2: រូប Check-in/out របស់ខ្លួនឯង
 }
 
 /* =====================================================================
@@ -3260,7 +3296,7 @@ function drawHistory(d) {
 PAGES['/me'] = { title: 'nav_me', render: function (el) {
   var p = S.profile, h = S.home;
   var theme = store.get('go7_theme') || 'auto';
-  el.innerHTML = '<div class="page-head"><h1>' + esc(t('nav_me')) + '</h1></div>' +
+  el.innerHTML = '<div class="page-head"><h1>' + esc(t('nav_me')) + '</h1></div>' + zoomNote() +
     '<div class="cols two"><div><section class="panel" style="display:flex;gap:18px;align-items:center">' +
       '<div class="ph-edit"><span class="avatar lg' + (p.avatar ? ' has-img' : '') + '" style="background:var(--navy)">' + avatarInner(p) + '</span>' +
         '<button type="button" data-act="avatarPick" aria-label="' + esc(t('av_change')) + '" title="' + esc(t('av_change')) + '">' + icon('camera') + '</button></div>' +
@@ -3286,11 +3322,30 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
       fsRow() +
     '</ul></section></div>' +
     '<section class="panel" style="margin-top:14px"><button class="btn ghost block" data-act="logout">' + icon('logout') + esc(t('logout')) + '</button>' +
-    '<ul class="list ver-list me-list"><li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('ver_title')) + '</div><div class="t2">' + esc(t('ver_app', { v: VERSION })) + (S.boot && S.boot.app ? ' · ' + esc(t('ver_server', { v: S.boot.app.VERSION })) : '') + (MODE === 'demo' ? ' · DEMO' : '') + '</div></div>' +
+    '<ul class="list ver-list me-list"><li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('ver_title')) + '</div><div class="t2">' + esc(t('ver_app', { v: VERSION })) + (S.boot && S.boot.app ? ' · ' + esc(t('ver_server', { v: S.boot.app.VERSION })) : '') + (MODE === 'demo' ? ' · DEMO' : '') + (pageZoom() !== 1 ? ' · ' + esc(t('zm_ver', { p: Math.round(pageZoom() * 100) })) : '') + '</div></div>' +
       (MODE === 'demo' ? '<button class="btn ghost sm" data-act="resetDemo">' + esc(t('demo_reset')) + '</button>' : '<button class="btn ghost sm" data-act="updCheck">' + esc(t('upd_check')) + '</button>') + '</li></ul></section>';
   pushPaint();
   meSync();
 } };
+/** v4.4.2: iPhone បង្ហាញ App តូចជាងអេក្រង់ (ឧ. Safari aA → Page Zoom 75%) → គ្រប់យ៉ាងតូច រួមទាំង PIN។
+ *  វាស់ទទឹងអេក្រង់ ធៀបនឹងទទឹងទំព័រ ហើយប្រាប់របៀបកំណត់ 100% វិញ */
+function pageZoom() {
+  try {
+    if (!/iPhone|iPod/.test(navigator.userAgent || '')) return 1;
+    var a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height);
+    var w = document.documentElement.clientWidth || innerWidth, dev = innerHeight >= innerWidth ? a : b;
+    if (!dev || !w) return 1;
+    var z = dev / w;
+    return Math.abs(z - 1) < 0.06 ? 1 : Math.round(z * 100) / 100;
+  } catch (e) { return 1; }
+}
+function zoomNote() {
+  var z = pageZoom();
+  if (z === 1) return '';
+  var pct = Math.round(z * 100);
+  return '<div class="note warn zoom-note" id="zoomNote">' + icon('alert') + '<div><b>' + esc(t('zm_title', { p: pct })) + '</b><div>' + esc(t(z < 1 ? 'zm_small' : 'zm_big')) + '</div>' +
+    '<ol><li>' + esc(t('zm_step1')) + '</li><li>' + esc(t('zm_step2')) + '</li><li>' + esc(t('zm_step3')) + '</li></ol></div></div>';
+}
 /** v4.4: ជួរ "ទំហំអក្សរ" ក្នុងទំព័រ Me */
 function fsRow() {
   var v = store.get('go7_fs'); if (FS_KEYS.indexOf(v) < 0) v = 'm';
@@ -3326,11 +3381,18 @@ function phoneRow(p) {
   var phone = p.deviceLock ? (p.deviceBound ? t('me_phone_bound') : t('me_phone_first')) : t('me_phone_free');
   return '<li class="row" id="mePhone"><span class="mini-av">' + icon('phone', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('me_phone')) + '</div><div class="t2">' + esc(phone) + '</div></div>' + (p.deviceLock ? '<span class="pill ' + (p.deviceBound ? 'ok' : '') + '">' + esc(t(p.deviceBound ? 'me_bound' : 'me_unbound')) + '</span>' : '') + '</li>';
 }
+/** v4.4.2: ប្រាប់ឈ្មោះអ្នក Confirm (ឧ. Manager ត្រូវ System Admin Confirm) ជំនួស «មេក្រុម» ទូទៅ */
+function homeWaitTxt(hm) {
+  if (!hm.waitFor) return t('hm_pending_me');
+  if (!hm.waitFor.length) return t('hm_wait_none');
+  var who = hm.waitFor.map(function (a) { return a.name + (a.role && String(a.role).toLowerCase() !== String(a.name).toLowerCase() ? ' (' + a.role + ')' : ''); }).join(', ');
+  return t('hm_wait_who', { n: who + (hm.waitMore ? ' ' + t('hm_wait_more', { c: hm.waitMore }) : '') });
+}
 /** ទីតាំងគោលរបស់ខ្ញុំ (ស្ថានភាពប៉ុណ្ណោះ មិនបង្ហាញកូអរដោនេ) */
 function homeRow(p) {
   var hm = p.home || { status: 'NONE' }, auto = !S.home || !S.home.flags || S.home.flags.homeAuto !== false, txt, pill;
   if (hm.status === 'SET') { txt = hm.by ? t('hm_set_by', { n: hm.by.replace(/ \(manual\)$/, ''), d: hm.at ? shortDate(isoDay(hm.at)) : '' }) : t('hm_set'); pill = '<span class="pill ok">' + esc(t('hm_st_SET')) + '</span>'; }
-  else if (hm.status === 'PENDING') { txt = t('hm_pending_me'); pill = '<span class="pill warn">' + esc(t('hm_st_PENDING')) + '</span>'; }
+  else if (hm.status === 'PENDING') { txt = homeWaitTxt(hm); pill = '<span class="pill warn">' + esc(t('hm_st_PENDING')) + '</span>'; }
   else { txt = auto ? t('hm_none_auto') : t('hm_none_hr'); pill = '<span class="pill">' + esc(t('hm_st_NONE')) + '</span>'; }
   return '<li class="row" id="meHome"><span class="mini-av">' + icon('pin', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('hm_title')) + '</div><div class="t2">' + esc(txt) + '</div></div>' + pill + '</li>';
 }
@@ -3739,18 +3801,20 @@ ACT.nudge = function (btn) {
  *        អូសឆ្វេង/ស្តាំ = រូបបន្ទាប់ · អូសចុះ = បិទ · ចុចពីរដង ឬច្របាច់ = Zoom
  *  រូបរក្សាតែក្នុង Memory (មិនទុកលើទូរស័ព្ទ ព្រោះជាទិន្នន័យឯកជន)
  * ===================================================================== */
-function phThumb(log, date, name) {
-  return '<button type="button" class="ph-th" data-act="viewPhoto" data-log="' + esc(log) + '" data-date="' + esc(date) + '" aria-label="' + esc(t('photo') + (name ? ' · ' + name : '')) + '">' + icon('image', 'i-sm') + '</button>';
+function phThumb(log, date, name, own) {
+  return '<button type="button" class="ph-th" data-act="viewPhoto" data-log="' + esc(log) + '" data-date="' + esc(date) + '"' + (own ? ' data-own="1"' : '') +
+    ' aria-label="' + esc(t('photo') + (name ? ' · ' + name : '')) + '">' + icon('image', 'i-sm') + '</button>';
 }
 var PV = {
   full: {}, keys: [], pend: {}, small: {}, smallN: 0, busy: 0, queue: [], obs: null, el: null, items: [], i: 0,
   key: function (log, date) { return String(date) + '|' + String(log); },
   /** រូបពេញ (Cache ក្នុង Memory ២៤ រូបចុងក្រោយ) */
-  get: function (log, date) {
+  get: function (log, date, own) {
     var k = PV.key(log, date);
     if (PV.full[k]) return Promise.resolve(PV.full[k]);
     if (PV.pend[k]) return PV.pend[k];
-    var p = call('adminPhoto', { logId: log, date: date }, { quiet: true }).then(function (r) {
+    // v4.4.2: own = រូបខ្លួនឯង (បុគ្គលិកគ្រប់គ្នា) · ក្រៅពីនេះ = Admin មើលរូបបុគ្គលិកក្នុងវិសាលភាព
+    var p = call(own ? 'myPhoto' : 'adminPhoto', { logId: log, date: date }, { quiet: true }).then(function (r) {
       delete PV.pend[k];
       PV.full[k] = r; PV.keys.push(k);
       while (PV.keys.length > 24) delete PV.full[PV.keys.shift()];
@@ -3785,7 +3849,7 @@ var PV = {
       PV.busy++;
       (function (el) {
         var log = el.dataset.log, date = el.dataset.date, k = PV.key(log, date);
-        PV.get(log, date).then(function (r) { return PV.shrink(r.dataUrl); }).then(function (u) {
+        PV.get(log, date, el.dataset.own === '1').then(function (r) { return PV.shrink(r.dataUrl); }).then(function (u) {
           if (PV.smallN++ > 400) { PV.small = {}; PV.smallN = 0; }
           PV.small[k] = u;
           $$('.ph-th').forEach(function (x) { if (x.dataset.log === log && x.dataset.date === date) PV.paint(x, u); });
@@ -3821,7 +3885,7 @@ var PV = {
   open: function (btn) {
     var box = btn.closest('[data-pv]') || btn.closest('ul') || btn.parentNode;
     var list = Array.prototype.filter.call(box.querySelectorAll('.ph-th'), function (b) { return !b.classList.contains('gone') || b === btn; });
-    PV.items = list.map(function (b) { return { log: b.dataset.log, date: b.dataset.date }; });
+    PV.items = list.map(function (b) { return { log: b.dataset.log, date: b.dataset.date, own: b.dataset.own === '1' }; });
     PV.i = Math.max(0, list.indexOf(btn));
     PV.close(true);
     var el = document.createElement('div');
@@ -3863,7 +3927,7 @@ var PV = {
       var r = PV.full[key];
       if (r) { sl.innerHTML = '<img src="' + esc(r.dataUrl) + '" alt="">'; return; }
       sl.innerHTML = '<span class="pv-spin"></span>';
-      PV.get(it.log, it.date).then(function (r) {
+      PV.get(it.log, it.date, it.own).then(function (r) {
         if (sl.dataset.k !== key) return;
         sl.innerHTML = '<img src="' + esc(r.dataUrl) + '" alt="">';
         if (k === 0 || PV.items[PV.i] === it) PV.cap();
@@ -3880,11 +3944,11 @@ var PV = {
     if (!PV.el) return;
     var it = PV.items[PV.i], r = it && PV.full[PV.key(it.log, it.date)], box = PV.el.querySelector('.pv-cap');
     if (!r) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div class="t1">' + esc(r.name) + ' <span style="opacity:.7;font-weight:500">' + esc(r.id) + '</span></div>' +
+    box.innerHTML = (it.own ? '' : '<div class="t1">' + esc(r.name) + ' <span style="opacity:.7;font-weight:500">' + esc(r.id) + '</span></div>') +
       '<div class="t2 num">' + esc(r.time) + (r.distance !== '' && r.distance !== undefined ? ' · ' + esc(r.distance) + ' m' : '') + '</div>' +
       '<div class="tags"><span class="pill ' + (r.action === 'IN' ? 'info' : 'vio') + '">' + esc(actLabel(r.action)) + '</span>' + attPill(r) + flagTags(r.flags && r.flags !== 'NO_GPS' ? r.flags : '') + '</div>' +
-      '<div class="pv-hint">' + esc(t(PV.items.length > 1 ? 'pv_hint' : 'pv_hint1')) + '</div>' +
-      (can('photos') ? '<button type="button" class="btn sm del" data-pv-act="del">' + icon('trash', 'i-sm') + esc(t('pm_del_one')) + '</button>' : '');
+      '<div class="pv-hint">' + esc(t(PV.items.length > 1 ? (it.own ? 'pv_hint_own' : 'pv_hint') : 'pv_hint1')) + '</div>' +
+      (can('photos') && !it.own ? '<button type="button" class="btn sm del" data-pv-act="del">' + icon('trash', 'i-sm') + esc(t('pm_del_one')) + '</button>' : '');
   },
   go: function (d) {
     var j = PV.i + d, tr = PV.el && PV.el.querySelector('.pv-track');
@@ -3927,7 +3991,7 @@ var PV = {
   },
   del: async function () {
     var it = PV.items[PV.i];
-    if (!it) return;
+    if (!it || it.own) return;
     var ok = await ask({ title: t('pm_del_one_q'), text: esc(t('pm_del_one_txt')), ok: t('pm_del_one'), danger: true });
     if (!ok || !PV.el) return;
     try {
@@ -4791,22 +4855,24 @@ function drawAttend() {
 function attRow(id) { var d = S.ra; return d ? d.rows.filter(function (x) { return x.id === id; })[0] : null; }
 ACT.attDay = function (el) {
   var x = S.attDL && S.attDL[el.dataset.id];
-  if (x) openSheet(attDetail(x.d, x.r, +el.dataset.d));
+  if (x) PV.thumbs(openSheet(attDetail(x.d, x.r, +el.dataset.d)));
 };
 ACT.attCell = function (el) {
   var d = S.ra, r = attRow(el.dataset.id);
   if (!r) return;
-  openSheet(attDetail(d, r, +el.dataset.d));
+  PV.thumbs(openSheet(attDetail(d, r, +el.dataset.d)));
 };
 function attDetail(d, r, day) {
   var c = r.cells[day - 1], date = d.month + '-' + p2(day);
   var line = function (k, v) { return '<li class="row"><span class="grow muted">' + esc(t(k)) + '</span><span class="at-v">' + v + '</span></li>'; };
   var plan = c.c ? '<span class="code-chip c-' + esc(c.c) + '">' + esc(c.c) + '</span> ' + esc(codeName(c.c)) : esc(t('at_no_plan'));
   var far = function (m) { return m === undefined ? '' : '<span class="muted small" style="flex-basis:100%">' + esc(t('at_dist', { m: m })) + '</span>'; };
-  var inV = c.in ? '<b class="num">' + esc(c.in) + '</b> ' + (c.late > 0 ? '<span class="pill warn">' + esc(t('at_late_min', { d: dur(c.late) })) + '</span>' : '<span class="pill ok">' + esc(t('at_OK')) + '</span>') + far(c.idm) : '';
-  var outV = c.out ? (c.od ? '<span class="muted small">' + esc(shortDate(c.od)) + '</span> ' : '') + '<b class="num">' + esc(c.out) + '</b> ' + (c.early > 0 ? '<span class="pill warn">' + esc(t('at_early_min', { d: dur(c.early) })) + '</span>' : '<span class="pill ok">' + esc(t('at_full')) + '</span>') + far(c.odm)
+  // v4.4.2: រូប Check-in/out របស់ខ្លួនឯង (Server ផ្ញើ ip/op តែក្នុងទំព័រ «វត្តមានខ្ញុំ»)
+  var ph = function (log, dt, k) { return log && dt ? phThumb(log, dt, t(k), true) : ''; };
+  var inV = c.in ? '<b class="num">' + esc(c.in) + '</b> ' + (c.late > 0 ? '<span class="pill warn">' + esc(t('at_late_min', { d: dur(c.late) })) + '</span>' : '<span class="pill ok">' + esc(t('at_OK')) + '</span>') + ph(c.ip, c.ipd, 'at_in') + far(c.idm) : '';
+  var outV = c.out ? (c.od ? '<span class="muted small">' + esc(shortDate(c.od)) + '</span> ' : '') + '<b class="num">' + esc(c.out) + '</b> ' + (c.early > 0 ? '<span class="pill warn">' + esc(t('at_early_min', { d: dur(c.early) })) + '</span>' : '<span class="pill ok">' + esc(t('at_full')) + '</span>') + ph(c.op, c.opd, 'at_out') + far(c.odm)
     : '<span class="pill ' + (c.s === 'W' ? 'info' : 'bad') + '">' + esc(t(c.s === 'W' ? 'at_W' : 'at_MISS')) + '</span>';
-  return '<h3>' + esc(r.name) + '</h3><p class="sub">' + esc(longDate(date)) + (r.site || r.team ? ' · ' + esc(placeTitle(r)) : '') + '</p><ul class="list at-det">' +
+  return '<h3>' + esc(r.name) + '</h3><p class="sub">' + esc(longDate(date)) + (r.site || r.team ? ' · ' + esc(placeTitle(r)) : '') + '</p><ul class="list at-det" data-pv>' +
     line('at_plan', plan) +
     (c.in ? line('at_in', inV) + (c.ir ? line('at_in_why', '<span class="at-why">' + esc(c.ir) + '</span>') : '') + line('at_out', outV) + (c.or ? line('at_out_why', '<span class="at-why">' + esc(c.or) + '</span>') : '') : '') +
     (c.work ? line('at_work', esc(dur(c.work))) : '') +
@@ -6811,7 +6877,7 @@ var Mock = (function () {
   var AP_FIXED = { SUPER_ADMIN: 'ALL', STAFF: 'NONE' };
   var PROTECTED = ['SUPER_ADMIN', 'MANAGER', 'HR'];
   var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
-    adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
+    adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', myPhoto: '', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
     rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'editPay', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
     auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
     backupKeyCreate: 'secrets', backupKeyRevoke: 'secrets', dayOffReset: 'editPay', pushKey: 'any', pushSubscribe: 'any', pushUnsubscribe: 'any', pushTest: '', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
@@ -7241,7 +7307,7 @@ var Mock = (function () {
   function payParts(r) { return { s: r2((+r.salaryPay || 0) + (+r.unusedPay || 0) + (+r.adjSalary || 0)), m: r2((+r.mealPay || 0) + (+r.adjMeal || 0)), r: r2((+r.rentPay || 0) + (+r.adjRent || 0)) }; }
 
   var H = {
-    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.0' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
+    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.2' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
     login: function (c, d) {
       var e = empById(String(d.empId || '').trim()), pin = String(d.pin || '').trim();
       if (!d.empId || !pin) throw E('MISSING', 'Please enter your User and password');
@@ -7390,7 +7456,7 @@ var Mock = (function () {
     },
     myHistory: function (c, d) {
       var m = /^\d{4}-\d{2}$/.test(d.month || '') ? d.month : today().slice(0, 7);
-      var list = db.logs.filter(function (l) { return live(l) && l.empId === c.emp.id && l.date.slice(0, 7) === m; }).map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0, workMin: +l.workMin || 0, reason: l.reason, flags: l.flags }; });
+      var list = db.logs.filter(function (l) { return live(l) && l.empId === c.emp.id && l.date.slice(0, 7) === m; }).map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0, workMin: +l.workMin || 0, reason: l.reason, flags: l.flags, id: l.logId, photo: true }; });
       var sum = { days: 0, late: 0, lateMin: 0, early: 0, missed: 0, workMin: 0 };
       list.forEach(function (r) { if (r.action === 'IN') { sum.days++; if (r.status === 'LATE') { sum.late++; sum.lateMin += r.lateMin; } } else { if (r.status === 'EARLY') sum.early++; if (r.status === 'MISSED_OUT') sum.missed++; sum.workMin += r.workMin; } });
       var rm = db.roster[m] && db.roster[m][c.emp.id], roster = null;
@@ -7579,8 +7645,8 @@ var Mock = (function () {
         if (!live(l) || !ids[l.empId]) return;
         var sd = l.shiftDate || l.date; if (sd.slice(0, 7) !== m) return;
         var byDay = logs[l.empId] = logs[l.empId] || {}, dd = +sd.slice(8, 10), o = byDay[dd] = byDay[dd] || {};
-        if (l.action === 'IN' && !o.in) o.in = { t: String(l.time).slice(0, 5), late: +l.lateMin || 0, sh: l.shift };
-        if (l.action === 'OUT') o.out = { t: String(l.time).slice(0, 5), st: l.status, early: +l.earlyMin || 0, work: +l.workMin || 0 };
+        if (l.action === 'IN' && !o.in) o.in = { t: String(l.time).slice(0, 5), late: +l.lateMin || 0, sh: l.shift, p: admin ? '' : l.logId, d: l.date };
+        if (l.action === 'OUT') o.out = { t: String(l.time).slice(0, 5), st: l.status, early: +l.earlyMin || 0, work: +l.workMin || 0, p: admin ? '' : l.logId, d: l.date };
         if (l.flags && l.flags !== 'NO_GPS' && l.flags !== 'AUTO_CLOSED') o.flag = l.flags;
       });
       db.reqs.forEach(function (r) { if (r.deleted || r.status !== 'APPROVED' || !ids[r.empId]) return; for (var x = r.from, i = 0; x <= r.to && i < 62; x = addDays(x, 1), i++) if (x.slice(0, 7) === m) (leave[r.empId] = leave[r.empId] || {})[+x.slice(8, 10)] = r.type; });
@@ -7591,7 +7657,8 @@ var Mock = (function () {
           var date = m + '-' + p2(day), cd = rr ? (rr[day - 1] || '') : '', lg = logs[e.id] && logs[e.id][day], lv = leave[e.id] && leave[e.id][day], cc = { c: cd };
           if (lg && lg.in) {
             cc.in = lg.in.t; cc.late = lg.in.late; cc.sh = lg.in.sh;
-            if (lg.out) { cc.out = lg.out.t; cc.early = lg.out.early; cc.work = lg.out.work; }
+            if (lg.in.p) { cc.ip = lg.in.p; cc.ipd = lg.in.d; }
+            if (lg.out) { cc.out = lg.out.t; cc.early = lg.out.early; cc.work = lg.out.work; if (lg.out.p) { cc.op = lg.out.p; cc.opd = lg.out.d; } }
             if (lg.flag) cc.f = lg.flag;
             var s0 = db.state[e.id];
             if (!lg.out && s0 && s0.active && s0.shiftDate === date) cc.s = 'W';
@@ -8163,6 +8230,10 @@ var Mock = (function () {
       audit(c, 'DB_DELETE', t1.name + ' row ' + d.row, t1.cols.map(function (x, j) { return DB_SECRET.indexOf(x[0]) !== -1 || cur[j] === '' ? '' : x[0] + '=' + cur[j]; }).filter(String).join(', ').slice(0, 300) + ' · ' + why);
       return { deleted: true };
     },
+    myPhoto: function (c, d) { // v4.4.2: តែរូបខ្លួនឯង
+      var l = db.logs.filter(function (x) { return x.logId === d.logId && x.empId === c.emp.id && live(x); })[0]; if (!l) throw E('NOT_FOUND', 'Record not found');
+      return this.adminPhoto(c, d);
+    },
     adminPhoto: function (c, d) {
       var l = db.logs.filter(function (x) { return x.logId === d.logId; })[0]; if (!l) throw E('NOT_FOUND', 'Record not found');
       var ph = photos[l.logId] || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#16245A"/><circle cx="200" cy="165" r="70" fill="#2A3A72"/><rect x="95" y="250" width="210" height="110" rx="55" fill="#2A3A72"/><text x="200" y="385" fill="#F59E0B" font-family="sans-serif" font-size="18" text-anchor="middle">DEMO ' + l.empId + ' ' + l.time + '</text></svg>');
@@ -8287,7 +8358,7 @@ var CACHE_FRESH = { staff: 300000, hy_: 300000, roy_: 300000, tr_: 120000, ro_: 
 var READ_ACTS = { home: 1, me: 1, ping: 1, notifs: 1, notifsRead: 1, getSettings: 1, payroll: 1, adminEmployees: 1, notesList: 1, myRequests: 1, adminRequests: 1,
   swapPreview: 1, swapPartners: 1, storageInfo: 1, shiftReports: 1, rosterYear: 1, rosterGet: 1, photoMonths: 1, dbTables: 1, dbRows: 1, mySwaps: 1,
   myHistory: 1, adminOverview: 1, rosterAttend: 1, report: 1, teamRoster: 1, pushKey: 1,
-  adminPhoto: 1, auditList: 1, myActivity: 1, adminHomes: 1, adminSwaps: 1, dataLogs: 1 };
+  adminPhoto: 1, myPhoto: 1, auditList: 1, myActivity: 1, adminHomes: 1, adminSwaps: 1, dataLogs: 1 };
 async function swr(key, action, data, rid, draw) {
   var c = Cache.get(key), drawn = false;
   if (c) { try { draw(c, true); drawn = true; } catch (e) { console.warn(e); } }
@@ -8331,7 +8402,7 @@ async function start() {
     if (c === 'NETWORK' && cachedHome) { toast(t('offline_cached'), 'warn'); return; }
     if (c === 'SIGNED_ELSEWHERE' && Quick.get()) { Lock.show(errText(err)); return; }
     if (c === 'SIGNED_ELSEWHERE') { signOutLocal(); showLogin(errText(err)); return; }
-    if ((c === 'IDLE' || c === 'AUTH') && Quick.get()) { Lock.show(c === 'IDLE' ? t('lk_idle') : ''); return; }
+    if ((c === 'IDLE' || c === 'AUTH') && Quick.get()) { Lock.show(c === 'IDLE' ? lockMsg() : ''); return; }
     if (c === 'ACCOUNT_OFF' || c === 'INACTIVE' || c === 'QUICK_OFF') { Quick.forget(); signOutLocal(); showLogin(errText(err)); return; }
     if (c === 'IDLE' || c === 'DEVICE_LOCKED') { signOutLocal(); showLogin(errText(err)); return; }
     if (c !== 'AUTH') toast(errText(err), 'bad');
@@ -8707,6 +8778,9 @@ L.en = {
   hm_set: "Your home location is set.",
   hm_set_by: "Confirmed by {n} · {d}",
   hm_pending_me: "Your first check-in location was sent to your team lead to confirm.",
+  hm_wait_who: "Your first check-in location is waiting for {n} to confirm it.",
+  hm_wait_more: "and {c} more",
+  hm_wait_none: "Your first check-in location is waiting, but no one can confirm it yet. Ask the System Admin.",
   hm_none_auto: "Check in from home: that location will be sent to your team lead to confirm.",
   hm_none_hr: "Not set yet. HR will add it.",
   hm_saved_new: "This location was saved as your home location. Your team lead will confirm it.",
@@ -9012,6 +9086,7 @@ L.en = {
   e_NO_PHOTO: "This record has no photo",
   pv_hint: "Swipe left or right for the next staff · swipe down to close · double tap to zoom",
   pv_hint1: "Swipe down to close · double tap to zoom",
+  pv_hint_own: "Swipe left or right for your next photo · swipe down to close · double tap to zoom",
   e_BAD_ACTION: "Invalid action",
   e_BAD_EDIT: "Invalid edit",
   prev: "Previous",
@@ -9515,7 +9590,7 @@ L.vi = {
   hm_acc: '±{m} m', hm_from_checkin: 'Từ lần chấm công {t}', hm_weak: 'Tín hiệu yếu. Lần chấm công rõ hơn sẽ thay thế.', hm_open_map: 'Mở bản đồ',
   hm_confirm: 'Xác nhận là nhà', hm_confirmed: 'Đã xác nhận vị trí nhà', hm_reject_q: 'Từ chối vị trí này?', hm_no_pending: 'Không có vị trí nhà nào chờ bạn',
   hm_st_SET: 'Đã xác nhận', hm_st_PENDING: 'Chờ xác nhận', hm_st_NONE: 'Chưa có', hm_set: 'Đã có vị trí nhà.', hm_set_by: 'Xác nhận bởi {n} · {d}',
-  hm_pending_me: 'Vị trí lần chấm công đầu đã gửi trưởng nhóm xác nhận.', hm_none_auto: 'Hãy chấm công tại nhà: vị trí đó sẽ gửi trưởng nhóm xác nhận.',
+  hm_pending_me: 'Vị trí lần chấm công đầu đã gửi trưởng nhóm xác nhận.', hm_wait_who: 'Vị trí lần chấm công đầu đang chờ {n} xác nhận.', hm_wait_more: 'và {c} người khác', hm_wait_none: 'Vị trí lần chấm công đầu đang chờ, nhưng chưa ai có quyền xác nhận. Hãy báo System Admin.', hm_none_auto: 'Hãy chấm công tại nhà: vị trí đó sẽ gửi trưởng nhóm xác nhận.',
   hm_none_hr: 'Chưa có. HR sẽ thêm.', hm_saved_new: 'Vị trí này đã được lưu làm vị trí nhà của bạn. Trưởng nhóm sẽ xác nhận.',
   hm_saved_upd: 'Đã lưu vị trí rõ hơn để trưởng nhóm xác nhận.', hm_hidden: 'Đã có (ẩn)', hm_wait_info: 'Chờ xác nhận: {c} (±{a} m)',
   s_HOME_AUTO: 'Vị trí nhà từ lần chấm công đầu', sd_HOME_AUTO: 'Nhân viên chưa có vị trí nhà: lưu vị trí lần chấm công đầu, rồi trưởng nhóm hoặc HR xác nhận',
@@ -9634,7 +9709,7 @@ L.vi = {
   e_NOT_FOUND: 'Không tìm thấy dữ liệu', e_NOT_PENDING: 'Đơn này đã được xử lý', e_BAD_ID: 'Mã nhân viên 2–30 ký tự (chữ/số)', e_BAD_NAME: 'Vui lòng nhập họ tên', e_DUP_ID: 'Mã nhân viên đã tồn tại',
   e_BAD_REPORTS_TO: 'Quản lý không hợp lệ', e_NO_ROSTER: 'Chưa có lịch ca tháng này', e_BAD_TOKEN: 'Bot Token không hợp lệ', e_BAD_URL: 'Hãy nhập Web App URL (kết thúc bằng /exec)',
   e_TG_NOT_SETUP: 'Admin chưa kết nối Telegram Bot', e_NO_TELEGRAM: 'Nhân viên chưa liên kết Telegram', e_TOO_SOON: 'Đã nhắc rồi, vui lòng đợi 10 phút', e_TG_FAIL: 'Gửi Telegram thất bại',
-  e_NO_PHOTO: 'Bản ghi này không có ảnh', pv_hint: 'Vuốt trái hoặc phải để xem nhân viên tiếp theo · vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint1: 'Vuốt xuống để đóng · chạm hai lần để phóng to', e_BAD_ACTION: 'Thao tác không hợp lệ', e_BAD_EDIT: 'Dữ liệu sửa không hợp lệ',
+  e_NO_PHOTO: 'Bản ghi này không có ảnh', pv_hint: 'Vuốt trái hoặc phải để xem nhân viên tiếp theo · vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint1: 'Vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint_own: 'Vuốt trái hoặc phải để xem ảnh tiếp theo của bạn · vuốt xuống để đóng · chạm hai lần để phóng to', e_BAD_ACTION: 'Thao tác không hợp lệ', e_BAD_EDIT: 'Dữ liệu sửa không hợp lệ',
   prev: "Trước",
   next: "Sau",
   pick_month: "Chọn tháng",
@@ -10311,6 +10386,13 @@ Object.assign(L.en, {
   push_turn_off: "Turn off",
   // version and update
   ver_title: "Version",
+  zm_title: "This phone shows the app at {p}%",
+  zm_small: "So everything looks smaller than it should, including the PIN screen. This is a Safari setting on this phone, not the app. To show it at 100%:",
+  zm_big: "So everything looks bigger than it should. This is a Safari setting on this phone, not the app. To show it at 100%:",
+  zm_step1: "In Safari: tap aA at the left of the address bar, then tap the A buttons until it shows 100%.",
+  zm_step2: "For the app on the Home Screen: open Settings → Safari (iOS 18: Settings → Apps → Safari) → Page Zoom, and set this website (and Other Websites) to 100%.",
+  zm_step3: "Close the app fully and open it again.",
+  zm_ver: "page zoom {p}%",
   ver_app: "App v{v}",
   ver_server: "Server v{v}",
   upd_check: "Check for updates",
@@ -10574,6 +10656,13 @@ Object.assign(L.vi, {
   push_retry: "Đã đăng ký lại thiết bị này. Bấm Thử thêm lần nữa.",
   push_turn_off: "Tắt",
   ver_title: "Phiên bản",
+  zm_title: "Điện thoại này đang hiển thị ứng dụng ở {p}%",
+  zm_small: "Vì vậy mọi thứ trông nhỏ hơn bình thường, kể cả màn hình PIN. Đây là cài đặt Safari trên điện thoại, không phải lỗi ứng dụng. Để về 100%:",
+  zm_big: "Vì vậy mọi thứ trông lớn hơn bình thường. Đây là cài đặt Safari trên điện thoại, không phải lỗi ứng dụng. Để về 100%:",
+  zm_step1: "Trong Safari: chạm aA bên trái thanh địa chỉ, rồi chạm nút A cho đến khi hiện 100%.",
+  zm_step2: "Với ứng dụng trên Màn hình chính: mở Cài đặt → Safari (iOS 18: Cài đặt → Ứng dụng → Safari) → Thu phóng trang, đặt trang web này (và Trang web khác) về 100%.",
+  zm_step3: "Đóng hẳn ứng dụng rồi mở lại.",
+  zm_ver: "thu phóng {p}%",
   ver_app: "App v{v}",
   ver_server: "Server v{v}",
   upd_check: "Kiểm tra cập nhật",
@@ -11474,6 +11563,8 @@ function codePad(box, type, onDone, opt) {
 }
 
 /* ---------- ផ្ទាំងចាក់សោ ---------- */
+/** v4.4.2: «រាល់ពេលបើក App» → «Unlock to continue» (មិនមែន «ចាក់សោក្រោយប៉ុន្មាននាទី») */
+function lockMsg() { return Quick.mine() && Quick.lockMin() === 0 ? t('lk_open') : t('lk_idle'); }
 var Lock = {
   show: function (msg) {
     var q = Quick.get();
@@ -11549,7 +11640,7 @@ ACT.quickSetup = function () {
     '<div class="qs-stage"><div class="qs-steps" aria-hidden="true"><i class="on"></i><i></i></div><div class="qs-step" id="qsStep"></div><div class="qs-help" id="qsHelp"></div>' +
     '<div id="qsPad"></div><p class="lock-err" id="qsErr" role="alert"></p></div>' +
     '<ul class="small muted qs-notes"><li>' + esc(t('qk_note1')) + '</li><li>' + esc(t('qk_note2')) + '</li><li>' + esc(t('qk_note3')) + '</li></ul>',
-    { onClose: function () { var b = $('#qsPad'); if (b && b._padOff) b._padOff(); } });
+    { full: true, onClose: function () { var b = $('#qsPad'); if (b && b._padOff) b._padOff(); } });
   qsDraw();
 };
 ACT.qsType = function (el) {

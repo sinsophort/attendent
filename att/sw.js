@@ -5,7 +5,7 @@
  * - v4.2: កំណែថ្មីរង់ចាំ → App បង្ហាញប៊ូតុង "Update" → App ផ្ញើ SKIP_WAITING មក
  * ពេលកែ index.html → ប្តូរលេខ VERSION ខាងក្រោម ដើម្បីឱ្យទូរស័ព្ទដឹងថាមានកំណែថ្មី
  */
-var VERSION = 'go7-v4.4.0';
+var VERSION = 'go7-v4.4.2';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
