@@ -5,7 +5,7 @@
  * - v4.2: កំណែថ្មីរង់ចាំ → App បង្ហាញប៊ូតុង "Update" → App ផ្ញើ SKIP_WAITING មក
  * ពេលកែ index.html → ប្តូរលេខ VERSION ខាងក្រោម ដើម្បីឱ្យទូរស័ព្ទដឹងថាមានកំណែថ្មី
  */
-var VERSION = 'go7-v4.3.0';
+var VERSION = 'go7-v4.4.0';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -62,14 +62,20 @@ self.addEventListener('fetch', function (e) {
 self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'GO/7', body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'GO/7', {
-    body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || 'go7', data: { link: d.link || '' }
-  }));
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(d.title || 'GO/7', {
+      body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || 'go7', data: { link: d.link || '' }
+    }),
+    // v4.4: App ដែលកំពុងបើក → ទាញទិន្នន័យថ្មីភ្លាម
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      list.forEach(function (c) { try { c.postMessage({ type: 'PUSH' }); } catch (x) {} });
+    })
+  ]));
 });
 
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
-  var link = (e.notification.data && e.notification.data.link) || '';
+  var link = String((e.notification.data && e.notification.data.link) || '').replace(/^#/, '');
   var target = './' + (link ? '#' + link : '');
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) {
