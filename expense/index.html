@@ -418,7 +418,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var KEY = 'tem_launcher_url';
   var $ = function (id) { return document.getElementById(id); };
   /* 2.2.0: this page's version (the same number as the cache in sw.js); the app shows it under Version */
-  var LAUNCHER_V = 54, LUPD = false;
+  var LAUNCHER_V = 55, LUPD = false;
   function lupdGo() { if (!LUPD || CV || NC) return; LUPD = false; location.reload(); }
   var frame = $('app'), splash = $('splash'), setup = $('setup');
   var slowTimer = null;
@@ -735,6 +735,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       /* 2.2.7: the route menu, and Ride Talk's music lowering, in the phone app */
       if (d.routes === true) NAT.routes = true;
       if (d.talk === true) NAT.talk = true;
+      /* 2.2.10: the iPhone app can make a one-to-one voice call itself (see noutStart) */
+      if (d.nout === true) NAT.nout = true;
       if (typeof d.version === 'string') NAT.version = d.version.slice(0, 30);
       natToApp();
     } else if (d.t === 'go') {
@@ -762,6 +764,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
        during a call: the call is checked at once (see cvWake) */
     else if (d.t === 'audioBack') { if (CV) cvWake('sound back'); }
     else if (d.t === 'nanswer') cvNatAnswer(d);
+    /* 2.2.10: the iPhone app makes the call itself (ok) or cannot (fail) */
+    else if (d.t === 'nout') noutReply(d);
     /* 2.1.7: Speaker on / off on the iPhone's own call screen (or Control Center): the 🔊 button shows it */
     /* 2.1.8: only while the app is not on the screen (the iPhone's call screen is in use). With the app open the 🔊
        button here is the choice: the 2.1.7 iPhone app also reported WebKit's own route changes this way, and the
@@ -1241,7 +1245,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   var CT0 = { video: 'Video', camOn: '{0} turned on the camera', calling: 'Calling…', ringing: 'Ringing…', connecting: 'Connecting…', reconnecting: 'Reconnecting…', inVoice: 'Incoming voice call', inVideo: 'Incoming video call',
     picked: 'Answered on their iPhone — connecting when they open the app…', accept: 'Accept', decline: 'Decline', end: 'End', mute: 'Mute', unmute: 'Unmute', cam: 'Camera', flip: 'Flip', ear: 'Ear', earHint: 'Tap twice to light the screen', ended: 'Call ended', declined: 'Declined', busy: 'Busy',
     noanswer: 'No answer', vidAsk: '{0} wants to switch to video', vidYes: 'Switch to video', vidNot: 'Not now', vidStays: '{0} stays on voice for now', vidWait: 'Asking {0} to turn on the camera…', weak: 'Weak connection — the voice may break up', micFix: 'Microphone restarted', speaker: 'Speaker', rtPick: 'Play the call on', talk: 'Ride Talk', duck: 'Lower music', gate: 'Voice only', leave: 'Leave', rtPhone: 'Phone', rtBt: 'Bluetooth', rtWired: 'Headset', rtCar: 'Car', failed: 'The call could not connect', failedRelay: 'The call could not connect: these two networks need the call relay (TURN). Admin: Settings → Chat & calls → Test calls (TURN)', lockedPick: 'Answered on a locked iPhone — waiting for them to open the app', nomedia: 'Allow the microphone (and camera) for this app', missed: 'Missed call', muted: 'Muted', camOff: 'Camera off', people: '{0} in the call', inGroup: 'Group call', join: 'Join', you: 'You' };
-  function ct(k, a) { var t = (CV && CV.txt && CV.txt[k]) || CT0[k] || k; return a === undefined ? t : String(t).replace('{0}', a); }
+  function ct(k, a) { var t = (CV && CV.txt && CV.txt[k]) || (!CV && NC && NC.txt && NC.txt[k]) || CT0[k] || k; return a === undefined ? t : String(t).replace('{0}', a); }
   function cvSend(m) {
     try { if (CV && CV.src) { CV.src.postMessage(m, CV.org); return; } } catch (e) {}
     if (CV && CV.fast) fastSend(CV, m);
@@ -1872,6 +1876,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     WAKE.want = w0;
     CV = { src: src, org: org, role: d.role === 'in' ? 'in' : 'out', video: !!d.video && !d.talk, group: !!d.group, talk: !!d.talk && !!d.group, txt: d.txt && typeof d.txt === 'object' ? d.txt : {}, st: 'ring',
       accepted: d.role !== 'in', t0: 0, peers: {}, ringApp: !!d.ringApp, cid: String(d.cid || '').slice(0, 80) };
+    /* 2.2.10: a one-to-one voice call made on the iPhone goes to the iPhone app (see noutStart): no microphone, no tone here */
+    CV.nout = !!d.nout && CV.role === 'out' && !CV.group && !CV.video && NAT.on && NAT.platform === 'ios' && !!NAT.nout;
     cvSend({ type: 'tem-call-ack' });
     var av = $('cvAv'), photo = /^data:image\/(jpeg|png|webp);base64,/.test(String(d.photo || '')) ? d.photo : '';
     av.style.background = /^#[0-9a-f]{3,8}$/i.test(String(d.color || '')) ? d.color : '#2563eb';
@@ -1891,7 +1897,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     cvDraw();
     CV.wake0 = WAKE.want; WAKE.want = !CV.talk || !!CV.wake0; wakeApply();
     /* 1.1.39: our app sets the earpiece (voice) / loudspeaker (video) first, then the ringing tone and the microphone start */
-    if (CV.role === 'out') natEarly(CV);
+    if (CV.role === 'out' && !CV.nout) natEarly(CV);
     /* 2.2.8 Ride Talk: the phone app is told at the tap, before the microphone opens (it opens at once below). Before, it
        was told only after the server's answer: the microphone opened first (Android: a moment of silence or the wrong
        side), and with the phone put in the pocket meanwhile, Android did not start the service that keeps the microphone
@@ -1900,12 +1906,12 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     /* the caller's camera / microphone start at once (asked while the other phone rings).
        1.1.46: the "calling…" tone starts once the microphone and the call's sound route are set up: started before,
        it began on the loudspeaker and jumped to the earpiece when the microphone opened (a loud burst, crackles) */
-    if (CV.role === 'out') {
-      var co = CV;
-      cvMedia().then(function () {
-        setTimeout(function () { if (CV === co && co.st === 'ring' && !co.toneDone) cvTone('out'); }, NAT.on && NAT.platform === 'ios' ? 400 : 150);
-      }).catch(function () {});
-    } else cvTone(CV.role);
+    if (CV.role === 'out') { if (!CV.nout) cvOutMedia(CV); } else cvTone(CV.role);
+  }
+  function cvOutMedia(co) {
+    cvMedia().then(function () {
+      setTimeout(function () { if (CV === co && co.st === 'ring' && !co.toneDone) cvTone('out'); }, NAT.on && NAT.platform === 'ios' ? 400 : 150);
+    }).catch(function () {});
   }
   /* ===== 1.1.46: earpiece or loudspeaker inside our Android app =====
      The web view (Chromium) routes the WHOLE call by the microphone "device" that is opened: the default microphone
@@ -2074,8 +2080,6 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       } else {
         var au = c.group ? cvPeerAudio(id) : $('cvAudio');
         if (au.srcObject !== st) { au.srcObject = st; au.play().catch(function () {}); if (c.group) cvSpeakWatch(); }
-        /* website 54: see cvKick */
-        if (cvIos() && !e.track.__kickOn) { e.track.__kickOn = 1; e.track.addEventListener('unmute', function () { if (CV === c && c.peers[id] === p && document.visibilityState === 'visible' && Date.now() - (au.__kick || 0) > 30000) cvKick(au, true); }); }
         if (NAT.on && c.natOn) setTimeout(function () { if (CV === c) natSend({ t: 'call', st: 'live', video: !!c.video && !c.camOff, spk: !!c.spk, talk: !!c.talk }); }, 250);
       }
     };
@@ -2186,6 +2190,11 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     c.tk = { open: true, me: false, duck: false, duckNow: false, voiceAt: 0, anyAt: 0, last: 0, n: 0, floor: 0, zero: 0, prev: 0, alive: false };
     talkClock(true);
     rcvLog('ride talk: voice gate ' + (talkGate() ? 'on' : 'off (iPhone: the microphone stays on)'));
+    /* website 55: the iPhone lowers other apps' music once, now (the app is on the screen). Lowered at the first voice, it
+       was often done while the phone was locked, and each time iOS took Ride Talk's sound 0.1 s later (call sound log
+       2026-12-04: the music stopped and nobody was heard until the app was opened). It stays lowered until the talk ends
+       (2.2.9); the 🎵 chip still brings it back up */
+    if (talkDuckKeep() && TALK_OPT.duck) { c.tk.duck = true; natSend({ t: 'duck', on: true }); rcvLog('ride talk: music lowered at the start'); }
   }
   /* 2.2.9: the iPhone app keeps the music lowered until the Ride Talk ends (see talkTick) */
   function talkDuckKeep() { return !!(NAT.on && NAT.platform === 'ios'); }
@@ -2296,6 +2305,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
      pause() then play() on the audio element fixes it"). In a Ride Talk of two iPhones nobody heard anybody until an
      Android rider joined (a new player). The player is started fresh: 1.5 s after a line connects (all players), when a
      rider's voice first arrives, when the sound comes back after an interruption, and when a muted voice starts again.
+     Website 55: Ride Talk only, and only the first two (the others made iOS take the call's sound again).
      A fresh start costs about a tenth of a second of the voice. force: also within 4 s of the last one */
   function cvKick(au, force) {
     if (!au || !au.srcObject || !cvIos()) return false;
@@ -2315,14 +2325,15 @@ var APP_URL = String(window.TRIP_APP_URL || '');
   /* a line is up: the players start fresh 1.5 s later (iPhone), and the sound report starts */
   function cvUp(c, p) {
     cvSoundWatch(c, p);
-    if (!cvIos() || p.upKick) return;
+    /* website 55: Ride Talk only (in a one-to-one call the fresh start made iOS take the call's sound: log 2026-12-04) */
+    if (!cvIos() || !c.talk || p.upKick) return;
     p.upKick = 1;
     setTimeout(function () { if (CV !== c || c.peers[p.id] !== p || document.visibilityState !== 'visible') return; var n = cvKickAll(true); if (n) rcvLog('voices started fresh (a line connected): ' + n); }, 1500);
   }
   /* a rider's voice arrives for the first time on this line */
   function cvHeard(c, q) {
     q.heard = Date.now();
-    var k = cvIos() && document.visibilityState === 'visible' && cvKick(c.group ? $('cva_' + q.id) : $('cvAudio'), true);
+    var k = cvIos() && c.talk && document.visibilityState === 'visible' && cvKick(c.group ? $('cva_' + q.id) : $('cvAudio'), true);
     rcvLog((c.group ? 'rider ' + (q.ix || '?') : 'the other phone') + ': voice arrives' + (k ? ' (player started fresh)' : ''));
   }
   /* website 54: the iPhone's call sound log: what goes in and out on a line, 12 s after it connects and then each minute
@@ -2457,8 +2468,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     cvPlayAll(c);
     if (c.st !== 'live' || document.visibilityState !== 'visible') return;
     rcvLog('back: ' + why);
-    /* website 54: see cvKick */
-    if (why === 'sound back' || why === 'music back') cvKickAll(true);
+    /* website 55: no fresh start of the players here any more. The call sound log (2026-12-04) showed each one after
+       "sound back" followed by iOS taking the sound again 40 ms later, then "sound back" again, and the call dropped */
     var tk = c.tk;
     if (tk && tk.ctx && tk.ctx.state !== 'running') {
       try { tk.ctx.resume().catch(function () {}); } catch (e) {}
@@ -2597,7 +2608,12 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       talkEarly(c);
       cvStatus(ct('connecting')); cvMedia().then(function () { if (CV === c && !c.t0) cvLive(); }).catch(function () {}); return;
     }
-    if (c.role === 'out') { cvStatus(ct('ringing')); cvOffer('p', '', d.ice); natEarly(c); }
+    if (c.role === 'out') {
+      /* 2.2.10: the iPhone app makes it (the server gave the caller's ticket); else this page, as before */
+      if (c.nout && d.nt && fastUrl()) { noutStart(c, d); return; }
+      if (c.nout) { c.nout = false; cvOutMedia(c); }
+      cvStatus(ct('ringing')); cvOffer('p', '', d.ice); natEarly(c);
+    }
     else { cvStatus(ct('connecting')); cvAnswerTo('p', '', d.ice, d.offer); }
   }
   /* 1.1.37: the earpiece and "screen off at the ear" already while it rings / connects (the phone is at the ear by then) */
@@ -2625,6 +2641,43 @@ var APP_URL = String(window.TRIP_APP_URL || '');
       return;
     }
     cvAccept();
+  }
+  /* ===== 2.2.10: a one-to-one voice call made on the iPhone: the iPhone app makes it itself =====
+     The call sound log (2026-12-04): a voice call made on the iPhone played on the loudspeaker, Speaker off did nothing
+     ("fix speaker=off" 10 times), while a call answered by the iPhone app (since 2.2.3) followed the Speaker button.
+     WebKit plays a web page's call on the loudspeaker whatever the app sets. So the app page starts the call on the
+     server as before; with the caller's ticket of the call (nt) the iPhone app then sends the offer, waits for the
+     answer, connects and ends it itself (also while the iPhone is locked: iOS stops this page then). Its call screen
+     shows here (ncallShow), and the app page lets the call go (tem-call-native). The app says no or does not answer
+     within 6 s: this page makes the call as before. */
+  function noutStart(c, d) {
+    c.noutAsk = true; c.noutGo = d;
+    cvStatus(ct('calling')); cvDraw();
+    rcvLog('the iPhone app is asked to make this call');
+    natSend({ t: 'nout', op: 'start', cid: c.cid, nt: String(d.nt).slice(0, 2000), url: fastUrl(), name: ($('cvName').textContent || '').slice(0, 60),
+      ini: ($('cvAv').textContent || '').slice(0, 3), ice: Array.isArray(d.ice) ? d.ice.slice(0, 6) : [] });
+    c.noutT = setTimeout(function () { if (CV === c && c.noutAsk) { natSend({ t: 'nout', op: 'end', cid: c.cid }); noutPage(c, 'no reply'); } }, 6000);
+  }
+  /* the iPhone app could not make it: this page makes the call (the server's call is the same, the other phone rings on) */
+  function noutPage(c, why) {
+    c.noutAsk = false; c.nout = false; clearTimeout(c.noutT);
+    rcvLog('the page makes this call (' + why + ')');
+    natEarly(c); cvOutMedia(c);
+    cvStatus(ct('ringing')); cvOffer('p', '', c.noutGo ? c.noutGo.ice : []);
+  }
+  function noutReply(d) {
+    var c = CV, cid = String(d.cid || '');
+    if (!c || !c.noutAsk || c.cid !== cid) {
+      /* too late (this page makes the call already, or it is over): the app's call ends again */
+      if (d.op === 'ok' && cid && !(NC && NC.cid === cid)) natSend({ t: 'nout', op: 'end', cid: cid });
+      return;
+    }
+    clearTimeout(c.noutT);
+    if (d.op !== 'ok') { noutPage(c, String(d.why || 'the app cannot').slice(0, 60)); return; }
+    c.noutAsk = false; c.noutOk = true;
+    NTXT = c.txt;
+    cvSend({ type: 'tem-call-native', cid: c.cid, role: 'out' });
+    cvStop('', true);
   }
   function cvNatAnswer(d) {
     var c = CV;
@@ -2823,7 +2876,9 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     clearInterval(c.miniT); cvHistOff(); $('callView').classList.remove('mini', 'can-min');
     if (c.mini) { cvMiniEnd(text); quick = true; } else { CVM_END++; $('cvMini').classList.add('hidden'); }
     var lg = $('cvLog'); if (lg) lg.remove();
-    natSend({ t: 'call', st: 'end' });
+    if (!c.noutOk) natSend({ t: 'call', st: 'end' });
+    /* 2.2.10: hung up while the iPhone app was asked to make the call */
+    if (c.noutAsk) { c.noutAsk = false; clearTimeout(c.noutT); natSend({ t: 'nout', op: 'end', cid: c.cid }); }
     clearInterval(c.timer); if (c.tone) toneOff(); clearInterval(c.vib); clearInterval(c.spkT); clearInterval(c.netT); clearInterval(c.micT); clearTimeout(c.idleT);
     $('callView').classList.remove('cv-idle'); var hh = $('cvHint'); if (hh) hh.classList.add('hidden');
     if (FAST && FAST.cid === c.cid) FAST = null;
@@ -2850,12 +2905,13 @@ var APP_URL = String(window.TRIP_APP_URL || '');
      iOS lets a web page start the microphone only while it is on the screen, so a call answered on the lock screen is
      run by the app itself (its own call engine, on the iPhone's call screen). When the app is opened during that call,
      this screen shows it: the name and the time; Mute, Speaker and End go to the app. */
-  var NC = null;
+  var NC = null, NTXT = null;
   function ncallIni(name) { return (String(name || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2) || '📞').toUpperCase(); }
   function ncallShow(d) {
     var st = String(d.st || '');
-    if (st === 'end') { if (NC) ncallEnd(); return; }
-    if (st !== 'connecting' && st !== 'live') return;
+    if (st === 'end') { if (NC) ncallEnd(String(d.why || '')); return; }
+    /* 2.2.10: ring = a call made on the iPhone that rings at the other phone */
+    if (st !== 'connecting' && st !== 'live' && st !== 'ring') return;
     /* 2.2.2: answered on the iPhone's own call screen while the app's page had already opened its ringing screen for the
        call (its ring arrived while the app was in the background): that screen goes, the iPhone app's call shows. Before,
        opening the app showed the page's ringing screen; its Accept started a second (web) call screen for the same call,
@@ -2864,7 +2920,8 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     if (CV) return;
     var v = $('callView'), c = NC;
     if (!c) {
-      c = NC = { t0: 0, timer: null, wake0: WAKE.want };
+      c = NC = { t0: 0, timer: null, wake0: WAKE.want, txt: NTXT };
+      NTXT = null;
       PRE = null;
       var av = $('cvAv'); av.style.background = '#2563eb'; av.innerHTML = '';
       $('cvBg').style.setProperty('--cv-c', '#2563eb'); $('cvBgImg').style.backgroundImage = ''; $('cvBg').classList.remove('photo');
@@ -2907,7 +2964,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var t0 = Number(d.t0) || 0;
     if (t0 > 0 && t0 <= Date.now() + 5000) c.t0 = t0;
     v.classList.toggle('live', st === 'live');
-    cvStatus(c.t0 ? '' : ct('connecting'));
+    cvStatus(c.t0 ? '' : st === 'ring' ? ct(d.pk ? 'picked' : 'ringing') : ct('connecting'));
     $('cvPeer').textContent = d.pm ? '🔇 ' + ct('muted') : '';
     ncallBtns();
   }
@@ -2937,8 +2994,10 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     };
     $('cvEnd').onclick = function () { if (NC !== c) return; natSend({ t: 'ncall', op: 'end' }); ncallEnd(); };
   }
-  function ncallEnd() {
+  function ncallEnd(why) {
     var c = NC; if (!c) return;
+    /* 2.2.10: a call made on the iPhone: declined, nobody answered, busy, could not connect */
+    var said = ct(why === 'decline' ? 'declined' : why === 'timeout' ? 'noanswer' : why === 'busy' ? 'busy' : why === 'fail' ? 'failed' : 'ended');
     NC = null; clearInterval(c.timer);
     document.documentElement.classList.remove('natvid'); cvAskHide(); rtClose();
     var lg = $('cvLog'); if (lg) lg.remove();
@@ -2947,7 +3006,7 @@ var APP_URL = String(window.TRIP_APP_URL || '');
     var v = $('callView'), dur = c.t0 ? Math.max(0, Math.floor((Date.now() - c.t0) / 1000)) : 0;
     v.classList.remove('opening', 'video', 'has-remote', 'incoming', 'live', 'group');
     v.classList.add('ended', 'closing'); v.__endT = Date.now();
-    cvStatus(ct('ended')); $('cvTime').textContent = dur ? Math.floor(dur / 60) + ':' + ('0' + dur % 60).slice(-2) : '';
+    cvStatus(said); $('cvTime').textContent = dur ? Math.floor(dur / 60) + ':' + ('0' + dur % 60).slice(-2) : '';
     $('cvPeer').textContent = ''; $('cvBtns').innerHTML = '';
     var my = ++CV_END;
     setTimeout(function () { if (!CV && !NC && my === CV_END) { v.classList.add('hidden'); v.classList.remove('ended', 'closing'); } }, 1300);
