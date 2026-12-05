@@ -355,11 +355,25 @@ button.avatar{padding:0}
 .kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500}
 
 /* toast */
-#toast{position:fixed;left:50%;bottom:calc(88px + var(--sb));transform:translate(-50%,20px);z-index:120;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;width:max-content;max-width:calc(100vw - 32px)}
-#toast.show{opacity:1;transform:translate(-50%,0)}
-.toast{display:flex;gap:10px;align-items:center;background:#0F1B3D;color:#fff;padding:12px 16px;border-radius:14px;box-shadow:var(--pop);font-size:15px;font-weight:500}
-.toast.ok .i{color:#4ADE80} .toast.bad .i{color:#F87171} .toast.warn .i{color:var(--amber)}
-@media (min-width:980px){#toast{bottom:28px}}
+/* v4.2.1: ផ្ទាំងលទ្ធផល (ជោគជ័យ / បរាជ័យ) ធំ ច្បាស់ ខាងលើ */
+#toast{position:fixed;left:50%;top:calc(var(--st) + 68px);transform:translate(-50%,-14px);z-index:140;opacity:0;pointer-events:none;transition:opacity .2s,transform .24s cubic-bezier(.2,.9,.3,1.2);width:min(460px,calc(100vw - 24px))}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast{display:flex;gap:12px;align-items:flex-start;background:var(--surface);color:var(--ink);padding:12px 6px 12px 12px;border-radius:16px;box-shadow:var(--pop);border:1px solid var(--line);border-left:6px solid var(--ok)}
+.toast .t-ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--ok-soft);color:var(--ok)}
+.toast .t-ic .i{width:20px;height:20px}
+.toast .t-txt{flex:1;min-width:0;padding-top:1px}
+.toast .t-txt b{display:block;font-size:15.5px;font-weight:700;line-height:1.35}
+.toast .t-txt span{display:block;font-size:14px;color:var(--ink-2);line-height:1.45;margin-top:2px;overflow-wrap:anywhere}
+.toast .t-x{background:none;border:0;color:var(--muted);width:34px;height:34px;display:grid;place-items:center;border-radius:9px;flex:none;cursor:pointer}
+.toast .t-x:hover{background:var(--surface-2);color:var(--ink)}
+.toast .t-bar{position:absolute;left:6px;right:0;bottom:0;height:3px;border-radius:0 0 16px 0;background:currentColor;opacity:.18;transform-origin:left;animation:tbar linear forwards}
+.toast{position:relative;overflow:hidden}
+@keyframes tbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.toast.bad{border-left-color:var(--bad)} .toast.bad .t-ic{background:var(--bad-soft);color:var(--bad)} .toast.bad .t-bar{color:var(--bad)}
+.toast.warn{border-left-color:var(--amber)} .toast.warn .t-ic{background:var(--warn-soft);color:var(--warn)} .toast.warn .t-bar{color:var(--warn)}
+.toast.ok .t-bar{color:var(--ok)}
+@media (min-width:980px){#toast{top:20px;left:auto;right:24px;transform:translateY(-14px)}#toast.show{transform:none}}
+@media (prefers-reduced-motion:reduce){#toast{transition:opacity .15s}.toast .t-bar{animation:none}}
 
 /* ---------- tables ---------- */
 .tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);max-height:calc(100vh - 220px)}
@@ -385,7 +399,8 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .ro thead th.today small{color:#0F1B3D}
 .ro .nm{position:sticky;left:0;background:var(--surface);z-index:2;text-align:left;padding:4px 10px;min-width:170px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ro thead .nm{z-index:4;background:var(--surface-2)}
-.ro .nm small{display:block;color:var(--muted);font-size:11.5px;line-height:1.2}
+.ro .nm small{display:block;color:var(--muted);font-size:11.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.ro .nm small.ro-notin{color:var(--warn);font-weight:600}
 .ro td.cell{font-weight:600}
 .ro.editing td.cell{cursor:pointer}
 .ro.editing td.cell:hover{outline:2px solid var(--amber);outline-offset:-2px}
@@ -876,8 +891,8 @@ button.pd:hover{filter:brightness(1.08)}
 .set-link.danger b{color:var(--bad)}
 .set-ver{text-align:center;margin:14px 0 4px}
 .set-head{margin-bottom:12px}
-.set-back{display:inline-flex;align-items:center;gap:4px;min-height:36px;color:var(--muted);text-decoration:none;font-weight:500;font-size:14px;margin:-6px 0 4px}
-.set-back:hover{color:var(--ink)}
+.set-back{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:14.5px;margin:-4px 0 10px}
+.set-back:hover{border-color:var(--line-2)}
 .set-desc{margin:-2px 0 0;font-size:14px}
 .set-main>.panel+.panel,.set-main>section+section{margin-top:14px}
 @media (max-width:979px){
@@ -948,8 +963,8 @@ button.pd:hover{filter:brightness(1.08)}
 .rs-list .i{color:var(--bad);flex:none}
 #rsWord{text-transform:uppercase;letter-spacing:.12em;font-weight:600}
 /* photos */
-.pm-seg{display:flex;flex-wrap:wrap;width:100%}
-.pm-seg button{flex:1;min-width:56px}
+.pm-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
+.pm-seg button{min-width:0;white-space:nowrap}
 /* roster totals */
 .ro th.sm-h,.ro td.sm-c{min-width:34px;padding:0 4px;font-variant-numeric:tabular-nums}
 .ro th.sm-h{font-size:11.5px;cursor:help}
@@ -963,6 +978,14 @@ button.pd:hover{filter:brightness(1.08)}
 /* account: notifications, version */
 .row .row-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .row .row-acts:empty{display:none}
+/* v4.2.1: Account លើទូរស័ព្ទ — ប៊ូតុង/ជម្រើសធ្លាក់ទៅជួរក្រោម កុំឱ្យអក្សរតូចចង្អៀត */
+@media (max-width:639px){
+  .me-list .row{flex-wrap:wrap;row-gap:8px}
+  .me-list .row>.grow{flex:1 1 55%}
+  .me-list .row>.grow~*{margin-left:auto}
+  .me-list .row.theme-row>.seg{margin-left:48px;flex:1 1 auto}
+  .me-list .row.theme-row>.seg button{flex:1}
+}
 .ver-list{margin-top:6px}
 .ver-list .row{border-bottom:0;padding-bottom:4px}
 .kbd{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:7px;background:var(--surface-2);border:1px solid var(--line-2);font-size:13px;font-weight:600;color:var(--ink);vertical-align:1px;white-space:nowrap}
@@ -1044,7 +1067,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.2.0';
+var VERSION = '4.2.1';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1363,14 +1386,23 @@ function miniAv(e) { return '<span class="mini-av' + (e && e.avatar ? ' has-img'
 function initials(name) { var p = String(name || '?').trim().split(/\s+/); return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
 
 /* ---------------- toast / sheet / dialogs ---------------- */
+/** v4.2.1: ផ្ទាំងលទ្ធផល — ok = ជោគជ័យ (បៃតង) · bad = បរាជ័យ (ក្រហម, នៅយូរ) · warn = ត្រូវពិនិត្យ (លឿង) */
 function toast(msg, kind) {
   if (!msg) return;
   kind = kind || 'ok';
-  var el = $('#toast');
-  el.innerHTML = '<div class="toast ' + kind + '">' + icon(kind === 'bad' ? 'alert' : kind === 'warn' ? 'info' : 'check') + '<span>' + esc(msg) + '</span></div>';
+  var el = $('#toast'), ms = kind === 'bad' ? 8000 : kind === 'warn' ? 5500 : 3200;
+  var title = kind === 'bad' ? t('tt_bad') : kind === 'warn' ? t('tt_warn') : '';
+  el.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  el.setAttribute('aria-live', kind === 'bad' ? 'assertive' : 'polite');
+  el.innerHTML = '<div class="toast ' + kind + '"><span class="t-ic">' + icon(kind === 'bad' ? 'alert' : kind === 'warn' ? 'info' : 'check') + '</span>' +
+    '<div class="t-txt">' + (title ? '<b>' + esc(title) + '</b><span>' + esc(msg) + '</span>' : '<b>' + esc(msg) + '</b>') + '</div>' +
+    '<button type="button" class="t-x" data-act="toastX" aria-label="' + esc(t('close')) + '">' + icon('x', 'i-sm') + '</button><i class="t-bar" style="animation-duration:' + ms + 'ms"></i></div>';
   el.classList.add('show');
   clearTimeout(S.timers.toast);
-  S.timers.toast = setTimeout(function () { el.classList.remove('show'); }, kind === 'bad' ? 5000 : 2800);
+  S.timers.toast = setTimeout(function () { el.classList.remove('show'); }, ms);
+  var card = el.firstChild;
+  card.addEventListener('mouseenter', function () { clearTimeout(S.timers.toast); var b = card.querySelector('.t-bar'); if (b) b.style.animationPlayState = 'paused'; });
+  card.addEventListener('mouseleave', function () { clearTimeout(S.timers.toast); S.timers.toast = setTimeout(function () { el.classList.remove('show'); }, 1800); });
 }
 function openSheet(html, opt) {
   opt = opt || {};
@@ -1418,6 +1450,7 @@ async function withBtn(btn, fn) {
 
 /* ---------------- event delegation ---------------- */
 var ACT = {};
+ACT.toastX = function () { clearTimeout(S.timers.toast); $('#toast').classList.remove('show'); };
 document.addEventListener('click', function (ev) {
   var el = ev.target.closest('[data-act]');
   if (!el) return;
@@ -1740,6 +1773,14 @@ var CODE_SHIFT = { '7': 'Day', '19': 'Night' };
 var ROSTER_CODES = ['7', '19', 'OFF', 'P', 'CS', 'AL', 'SL', 'UPL', 'ML'];
 var SITES_C = ['KH', 'VN'];
 var NAV_STAFF = [['/home', 'home', 'nav_home'], ['/roster', 'cal', 'nav_team_roster'], ['/leave', 'leave', 'nav_leave'], ['/history', 'history', 'nav_history'], ['/me', 'user', 'nav_me']];
+/** v4.2.1: System Admin មិន Check-in មិននៅក្នុង Roster → លាក់ Roster/Leave/History ផ្ទាល់ខ្លួន ·
+ *  អ្នកមាន Roster ពីរ (ផ្ទាល់ខ្លួន + គ្រប់គ្រង) → ឈ្មោះ «My roster» ដើម្បីកុំច្រឡំ */
+function staffNav() {
+  var sa = S.profile && S.profile.noCheckin;
+  return NAV_STAFF.filter(function (n) { return !sa || ['/roster', '/leave', '/history'].indexOf(n[0]) === -1; }).map(function (n) {
+    return n[0] === '/roster' && can('admin') ? [n[0], n[1], 'nav_my_roster'] : n;
+  });
+}
 var NAV_ADMIN = [
   ['/admin/overview', 'grid', 'nav_overview', 'admin'], ['/admin/requests', 'list', 'nav_requests', 'admin'],
   ['/admin/staff', 'users', 'nav_staff', 'admin'], ['/admin/roster', 'cal', 'nav_roster', 'admin'],
@@ -1813,13 +1854,14 @@ function mountShell() {
   if ($('#shell')) return;
   var p = S.profile;
   var side = '<aside class="side">' + logo(true) + '<nav aria-label="menu">' +
-    NAV_STAFF.map(function (n) { return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + esc(t(n[2])) + '</a>'; }).join('') +
+    staffNav().map(function (n) { return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + esc(t(n[2])) + '</a>'; }).join('') +
     '<button type="button" class="navbtn" data-act="notifs">' + icon('bell') + esc(t('notifs')) + '<span class="badge" data-unread hidden></span></button>' +
     (can('admin') ? '<h6>' + esc(t('nav_manage')) + '</h6>' + NAV_ADMIN.filter(function (n) { return can(n[3]); }).map(function (n) {
       return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + esc(t(n[2])) + (n[0] === '/admin/requests' ? '<span class="badge" data-badge hidden></span>' : '') + '</a>';
     }).join('') : '') +
     '</nav><a class="me" href="#/me" style="text-decoration:none"><span class="avatar' + (p.avatar ? ' has-img' : '') + '">' + avatarInner(p) + '</span><div><b>' + esc(p.name) + '</b><span>' + (p.staffId ? esc(p.staffId) + ' · ' : '') + esc(p.position) + '</span></div></a></aside>';
-  var tabs = NAV_STAFF.slice(0, 3).concat(can('admin') ? [['/admin/overview', 'grid', 'nav_admin']] : []).concat([NAV_STAFF[3]]);
+  var tabs = p.noCheckin ? [NAV_STAFF[0], ['/admin/roster', 'cal', 'nav_roster'], ['/admin/requests', 'list', 'nav_requests'], ['/admin/overview', 'grid', 'nav_admin'], NAV_STAFF[4]]
+    : NAV_STAFF.slice(0, 3).concat(can('admin') ? [['/admin/overview', 'grid', 'nav_admin']] : []).concat([NAV_STAFF[3]]);
   var top = '<header class="top">' + logo(true) + (MODE === 'demo' ? '<span class="demo-badge">DEMO</span>' : '') + '<span class="spacer"></span>' +
     '<button type="button" class="bell" data-act="notifs" aria-label="' + esc(t('notifs')) + '">' + icon('bell') + '<span class="badge" data-unread hidden></span></button>' +
     '<a class="avatar' + (p.avatar ? ' has-img' : '') + '" href="#/me" aria-label="' + esc(t('nav_me')) + '">' + avatarInner(p) + '</a></header>';
@@ -1831,7 +1873,8 @@ function mountShell() {
 function updateNav() {
   var r = S.route;
   $$('#shell [data-r]').forEach(function (a) {
-    var on = a.dataset.r === r || r.indexOf(a.dataset.r + '/') === 0 || (a.dataset.r === '/admin/overview' && a.closest('.tabs') && r.indexOf('/admin/') === 0);
+    var on = a.dataset.r === r || r.indexOf(a.dataset.r + '/') === 0 || (a.dataset.r === '/admin/overview' && a.closest('.tabs') && r.indexOf('/admin/') === 0 &&
+      !$$('.tabs [data-r]').some(function (x) { return x !== a && (x.dataset.r === r || r.indexOf(x.dataset.r + '/') === 0); }));
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -1861,11 +1904,18 @@ async function render() {
   var r = currentRoute();
   var page = PAGES[r];
   if (!page || (page.perm && !can(page.perm))) { location.hash = '#/home'; return; }
+  var prevRoute = S.route;
   S.route = r;
   var rid = ++S.rid;
   clearInterval(S.timers.tick); clearInterval(S.timers.page);
   updateNav();
   var el = $('#page');
+  // v4.2.1: ដូរទំព័ររងក្នុង Settings ដោយមិនទាញថ្មី និងមិនលោតម៉ឺនុយ
+  if (page.swap && S.settings && $('#setMain') && /^\/admin\/settings(\/|$)/.test(prevRoute || '')) {
+    document.title = t(page.title) + ' – GO/7';
+    page.swap();
+    return;
+  }
   el.innerHTML = '';
   el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
   window.scrollTo(0, 0);
@@ -2636,7 +2686,7 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
       '<div class="ph-edit"><span class="avatar lg' + (p.avatar ? ' has-img' : '') + '" style="background:var(--navy)">' + avatarInner(p) + '</span>' +
         '<button type="button" data-act="avatarPick" aria-label="' + esc(t('av_change')) + '" title="' + esc(t('av_change')) + '">' + icon('camera') + '</button></div>' +
       '<div style="min-width:0"><h2 style="font-size:20px">' + esc(p.name) + '</h2><div class="muted">' + (p.staffId ? esc(t('staff_id')) + ' <b class="sid" style="margin:0">' + esc(p.staffId) + '</b> · ' : '') + esc(t('user_short', { id: p.id })) + '</div><div class="tags" style="margin-top:6px"><span class="pill">' + esc(p.position) + '</span>' + (p.team ? '<span class="pill">' + esc(p.team) + '</span>' : '') + '<span class="pill info">' + esc(p.roleLabel) + '</span></div></div></section>' +
-    '<section class="panel"><div class="panel-h"><h2>' + esc(t('me_security')) + '</h2>' + icon('shield') + '</div><ul class="list">' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('me_security')) + '</h2>' + icon('shield') + '</div><ul class="list me-list">' +
       '<li class="row"><span class="mini-av">' + icon('key', 'i-sm') + '</span><div class="grow"><div class="t1">Password</div><div class="t2">' + esc(t('pin_change_sub')) + '</div></div><button class="btn ghost sm" data-act="changePinSheet">' + esc(t('pin_change')) + '</button></li>' +
       '<li class="row"><span class="mini-av">' + icon('phone', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('me_phone')) + '</div><div class="t2">' + esc(phone) + '</div></div>' + (p.deviceLock ? '<span class="pill ' + (p.deviceBound ? 'ok' : '') + '">' + esc(t(p.deviceBound ? 'me_bound' : 'me_unbound')) + '</span>' : '') + '</li>' +
       (p.lastLogin ? '<li class="row"><span class="mini-av">' + icon('login', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('me_last_login')) + '</div><div class="t2">' + esc(isoLocal(p.lastLogin)) + '</div></div></li>' : '') +
@@ -2644,18 +2694,18 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
       '<li class="row"><span class="mini-av">' + icon('history', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('nav_my_activity')) + '</div><div class="t2">' + esc(t('me_activity_sub')) + '</div></div><a class="btn ghost sm" href="#/activity">' + esc(t('open')) + '</a></li>' +
       '<li class="row"><span class="mini-av">' + icon('kick', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('me_logout_all')) + '</div><div class="t2">' + esc(t('me_logout_all_sub')) + '</div></div><button class="btn ghost sm" data-act="logoutAll" style="color:var(--bad)">' + esc(t('me_logout_all_btn')) + '</button></li>' +
     '</ul></section></div>' +
-    '<section class="panel"><ul class="list">' +
+    '<section class="panel"><ul class="list me-list">' +
       '<li class="row"><span class="mini-av">' + icon('send', 'i-sm') + '</span><div class="grow"><div class="t1">Telegram</div><div class="t2">' + esc(p.telegramLinked ? t('tg_linked') : t('tg_not_linked')) + '</div></div>' +
         '<button class="btn ' + (p.telegramLinked ? 'ghost' : 'primary') + ' sm" data-act="tgLink">' + esc(p.telegramLinked ? t('tg_relink') : t('tg_link')) + '</button></li>' +
       '<li class="row" id="pushRow"><span class="mini-av">' + icon('bell', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('push_title')) + '</div><div class="t2">' + esc(t('loading')) + '</div></div><div class="acts row-acts"></div></li>' +
       homeRow(p) +
       '<li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('language')) + '</div></div>' +
         '<div class="seg"><button data-act="lang" data-v="en" class="' + (lang === 'en' ? 'on' : '') + '">English</button><button data-act="lang" data-v="vi" class="' + (lang === 'vi' ? 'on' : '') + '">Tiếng Việt</button></div></li>' +
-      '<li class="row"><span class="mini-av">' + icon('sun', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('theme')) + '</div></div>' +
+      '<li class="row theme-row"><span class="mini-av">' + icon('sun', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('theme')) + '</div><div class="t2">' + esc(themeHint(theme)) + '</div></div>' +
         '<div class="seg">' + ['auto', 'light', 'dark'].map(function (k) { return '<button data-act="theme" data-v="' + k + '" class="' + (theme === k ? 'on' : '') + '">' + esc(t('theme_' + k)) + '</button>'; }).join('') + '</div></li>' +
     '</ul></section></div>' +
     '<section class="panel" style="margin-top:14px"><button class="btn ghost block" data-act="logout">' + icon('logout') + esc(t('logout')) + '</button>' +
-    '<ul class="list ver-list"><li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('ver_title')) + '</div><div class="t2">' + esc(t('ver_app', { v: VERSION })) + (S.boot && S.boot.app ? ' · ' + esc(t('ver_server', { v: S.boot.app.VERSION })) : '') + (MODE === 'demo' ? ' · DEMO' : '') + '</div></div>' +
+    '<ul class="list ver-list me-list"><li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('ver_title')) + '</div><div class="t2">' + esc(t('ver_app', { v: VERSION })) + (S.boot && S.boot.app ? ' · ' + esc(t('ver_server', { v: S.boot.app.VERSION })) : '') + (MODE === 'demo' ? ' · DEMO' : '') + '</div></div>' +
       (MODE === 'demo' ? '<button class="btn ghost sm" data-act="resetDemo">' + esc(t('demo_reset')) + '</button>' : '<button class="btn ghost sm" data-act="updCheck">' + esc(t('upd_check')) + '</button>') + '</li></ul></section>';
   pushPaint();
 } };
@@ -2675,6 +2725,12 @@ function notifStatus() {
   return t('notif_device_sub');
 }
 ACT.theme = function (el) { store.set('go7_theme', el.dataset.v); applyTheme(); render(); };
+/** v4.2.1: ពន្យល់ Theme (Auto = តាមការកំណត់ Light/Dark របស់ទូរស័ព្ទ ឬកុំព្យូទ័រ មិនមែនតាមម៉ោង) */
+function themeHint(pref) {
+  var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  if (pref === 'auto') return t('theme_auto_d', { m: t(dark ? 'theme_dark' : 'theme_light') });
+  return t(pref === 'dark' ? 'theme_dark_d' : 'theme_light_d');
+}
 ACT.changePinSheet = function () { S.tempPin = null; openSheet('<h3>' + esc(t('pin_change')) + '</h3><p class="sub">' + esc(t('pin_change_sub')) + '</p>' + pinForm(false)); pwBind(); };
 ACT.tgLink = function (btn) {
   withBtn(btn, async function () {
@@ -3189,7 +3245,7 @@ function drawStaff() {
       (e.device ? '<span class="pill" title="' + esc(e.device.info || '') + '">' + icon('phone', 'i-sm') + esc(t('st_bound')) + '</span>' : '') + '</div></div>' + quickActs(e) + icon('right') + '</li>';
   }).join('') + '</ul>' : emptyBox('users', t('no_staff')));
 }
-function roleLabel(r) { var x = (S.staff && S.staff.roles || []).filter(function (z) { return z.key === r; })[0]; return x ? x.label : r; }
+function roleLabel(r) { var x = (S.staff && S.staff.roles || []).filter(function (z) { return z.key === r; })[0]; return x ? x.label : r === 'SUPER_ADMIN' ? 'System Admin' : r; }
 /** គណនីនេះ ខ្ញុំអាចប្តូរបានទេ (HR/Manager មិនអាចប្តូរ System Admin / Manager / HR ផ្សេង) */
 function canTouch(e) {
   var d = S.staff;
@@ -3257,7 +3313,7 @@ function empForm(e) {
     withBtn($('#empSave'), async function () {
       try {
         var r = await call('saveEmployee', data);
-        if (r.tempPin) showTempPin(data.name, data.id, r.tempPin); else { closeSheet(); toast(t('saved')); }
+        if (r.tempPin) showTempPin(data.name, data.id, r.tempPin, r.rosters); else { closeSheet(); toast(t('saved')); }
         S.staff = await call('adminEmployees'); if ($('#stList')) drawStaff();
       } catch (e2) { if (e2.code === 'AUTH') handleErr(e2); else $('#empErr').textContent = errText(e2); }
     });
@@ -3272,13 +3328,14 @@ function empHomeInfo(e) {
   if (h.status === 'SET' && h.by) return '<span class="hint">' + esc(t('hm_set_by', { n: h.by, d: h.at ? shortDate(isoDay(h.at)) : '' })) + '</span>';
   return '';
 }
-function showTempPin(name, id, pin) {
+function showTempPin(name, id, pin, rosters) {
   openSheet('<h3>' + esc(t('temp_pin_title')) + '</h3><p class="sub">' + esc(name) + ' (' + esc(id) + ')</p><div class="temp-pin" id="tpin">' + esc(pin) + '</div>' +
-    '<p class="muted small">' + esc(t('temp_pin_note')) + '</p><div class="btn-row" style="margin-top:14px"><button class="btn ghost" data-act="copyPin" data-v="' + esc(t('copy_pin_text', { id: id, pin: pin })) + '">' + icon('copy') + esc(t('copy')) + '</button><button class="btn primary" data-act="closeSheet">' + esc(t('done')) + '</button></div>', { noClose: false });
+    '<p class="muted small">' + esc(t('temp_pin_note')) + '</p>' +
+    (rosters && rosters.length ? '<p class="note ok small" style="margin-top:10px">' + icon('check') + esc(t('emp_in_roster', { m: rosters.map(monthLabel).join(', ') })) + '</p>' : '') + '<div class="btn-row" style="margin-top:14px"><button class="btn ghost" data-act="copyPin" data-v="' + esc(t('copy_pin_text', { id: id, pin: pin })) + '">' + icon('copy') + esc(t('copy')) + '</button><button class="btn primary" data-act="closeSheet">' + esc(t('done')) + '</button></div>', { noClose: false });
 }
 ACT.copyPin = function (el) { copyText(el.dataset.v); };
-function copyText(s) {
-  var done = function () { toast(t('copied')); };
+function copyText(s, msg, kind) {
+  var done = function () { toast(msg || t('copied'), kind); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(done, fallback); else fallback();
   function fallback() { var ta = document.createElement('textarea'); ta.value = s; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast(t('copy_fail'), 'bad'); } ta.remove(); }
 }
@@ -3494,7 +3551,7 @@ function drawRoster() {
       var wd = pp(at(d.month + '-' + p2(idx + 1), '12:00')).wd;
       return '<td class="cell c-' + esc(c || 'x') + (chg ? ' chg' : '') + (wd === 0 ? ' sun' : '') + '" data-k="' + esc(key) + '">' + esc(c) + '</td>';
     }).join('');
-    return groupRow(r, rows[ri - 1], d.days + RO_SUMC) + '<tr><td class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '<small>' + esc(r.id) + ' · ' + esc(r.position) + (r.inSheet ? '' : ' · ' + t('ro_not_in')) + '</small></td>' + cells + roSumCells(roRowSum(r, live, d)) + '</tr>';
+    return groupRow(r, rows[ri - 1], d.days + RO_SUMC) + '<tr><td class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '<small>' + esc(r.id) + ' · ' + esc(r.position) + '</small>' + (r.inSheet ? '' : '<small class="ro-notin">' + esc(t('ro_not_in')) + '</small>') + '</td>' + cells + roSumCells(roRowSum(r, live, d)) + '</tr>';
   }).join('');
   var foot = shiftCountRows(rows, d.days, cur, '<td colspan="' + RO_SUMC + '"></td>');
   var nChg = Object.keys(ro.changes).length;
@@ -3505,7 +3562,7 @@ function drawRoster() {
   var editBar = d.canEdit && !editing ? '<div class="ro-edit-bar"><button class="btn primary" data-act="roEdit">' + icon('edit') + esc(t('ro_edit')) + '</button>' +
       (d.month < nextM ? '<button class="btn ghost" data-act="roMonth" data-m="' + nextM + '">' + icon('cal') + esc(t('ro_plan_next', { m: monthLabel(nextM) })) + '</button>' : '') +
       '<span class="small muted grow">' + esc(t('ro_view_only')) + '</span></div>' : '';
-  box.innerHTML = editBar + (missing && editing ? '<div class="note info" style="margin-bottom:12px">' + icon('users') + '<div>' + esc(t('ro_missing', { n: missing })) + ' <button class="linkish" data-act="roCreate">' + esc(t('ro_add_missing')) + '</button></div></div>' : '') +
+  box.innerHTML = editBar + (missing && d.canEdit ? '<div class="note warn" style="margin-bottom:12px">' + icon('users') + '<div><b>' + esc(t(missing === 1 ? 'ro_missing_1' : 'ro_missing', { n: missing })) + '</b><br><span class="small">' + esc(t('ro_missing_how')) + '</span> <button class="linkish" data-act="roCreate">' + esc(t('ro_add_missing')) + '</button></div></div>' : '') +
     '<div class="ro-tools">' + (editing ? '<div class="brush" role="radiogroup" aria-label="brush">' + d.codes.map(function (c) {
       return '<button class="c-' + esc(c) + (ro.brush === c ? ' on' : '') + '" data-act="roBrush" data-c="' + esc(c) + '" title="' + esc(codeName(c)) + '">' + esc(c) + '</button>';
     }).join('') + '<button class="clr' + (ro.brush === '' ? ' on' : '') + '" data-act="roBrush" data-c="" title="' + esc(t('clear')) + '">' + icon('x', 'i-sm') + '</button></div>' : '') +
@@ -3924,7 +3981,10 @@ ACT.roSave = function (btn) {
   withBtn(btn, async function () {
     try {
       var r = await call('rosterSave', { month: S.ro.month, changes: ch });
-      toast(t('ro_saved', { n: r.saved }));
+      var msg = t(r.saved === 1 ? 'ro_saved_1' : 'ro_saved', { n: r.saved }) + (r.added ? ' · ' + t('ro_added', { n: r.added }) : '');
+      if (r.skipped && !r.saved) toast(t('ro_save_none', { n: r.skipped }), 'bad');
+      else if (r.skipped) toast(msg + ' · ' + t('ro_save_skip', { n: r.skipped }), 'warn');
+      else toast(msg);
       S.ro.changes = {}; S.ro.edit = false; S.ro.data = await call('rosterGet', { month: S.ro.month }); drawRoster();
     } catch (e) { handleErr(e); }
   });
@@ -4718,7 +4778,7 @@ var SET_TABS = [
   { id: 'notify', ic: 'bell', keys: ['TELEGRAM_ENABLED'] },
   { id: 'approvals', ic: 'list' },
   { id: 'roles', ic: 'users' },
-  { id: 'photos', ic: 'image', link: '/admin/photos' },
+  { id: 'photos', ic: 'image' },
   { id: 'storage', ic: 'db' },
   { id: 'backup', ic: 'download' },
   { id: 'colors', ic: 'palette' },
@@ -4766,8 +4826,29 @@ async function settingsPage(el, rid) {
   $('#setMenu').innerHTML = setMenu(tab);
   drawSettings();
 }
-PAGES['/admin/settings'] = { title: 'nav_settings', perm: 'settings', render: settingsPage };
-SET_TABS.forEach(function (x) { if (!x.link) PAGES['/admin/settings/' + x.id] = { title: 'nav_settings', perm: 'settings', render: settingsPage }; });
+function settingsSwap() {
+  var lay = $('.set-layout'), inTab = /^\/admin\/settings\/[a-z]+$/.test(S.route);
+  if (lay) lay.classList.toggle('in-tab', inTab);
+  S.setDirty = {};
+  drawSettings();
+  var main = $('#setMain');
+  if (!wideScreen()) window.scrollTo(0, 0);
+  else if (main && main.getBoundingClientRect().top < 0) window.scrollTo({ top: Math.max(0, window.scrollY + main.getBoundingClientRect().top - 16), behavior: 'smooth' });
+  if (inTab && main) { var h = main.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
+}
+PAGES['/admin/settings'] = { title: 'nav_settings', perm: 'settings', render: settingsPage, swap: settingsSwap };
+SET_TABS.forEach(function (x) { if (!x.link) PAGES['/admin/settings/' + x.id] = { title: 'nav_settings', perm: 'settings', render: settingsPage, swap: settingsSwap }; });
+/* v4.2.1: ចាកចេញពី Settings ពេលមានការកែមិនទាន់ Save → សួរមុន */
+document.addEventListener('click', function (e) {
+  var a = e.target && e.target.closest ? e.target.closest('a[href^="#/"]') : null;
+  if (!a || !S.setDirty || !Object.keys(S.setDirty).length || !/^\/admin\/settings/.test(S.route || '')) return;
+  var to = a.getAttribute('href');
+  if (to === '#' + S.route) return;
+  e.preventDefault(); e.stopPropagation();
+  ask({ title: t('unsaved_q'), text: esc(t('unsaved_txt', { n: Object.keys(S.setDirty).length })), ok: t('unsaved_leave'), cancel: t('unsaved_stay'), danger: true }).then(function (ok) {
+    if (ok) { S.setDirty = {}; location.hash = to; }
+  });
+}, true);
 
 function setHead(id, extra) {
   return '<div class="set-head"><a class="set-back" href="#/admin/settings">' + icon('left', 'i-sm') + esc(t('nav_settings')) + '</a>' +
@@ -4788,7 +4869,7 @@ function drawSettings() {
   if (!d || !box) return;
   d.list.forEach(function (x) { val[x.key] = x.value; });
   var id = setTabId(), tab = SET_TABS.filter(function (x) { return x.id === id; })[0];
-  $$('#setMenu .set-link').forEach(function (a) { var on = a.getAttribute('href') === '#/admin/settings/' + id; a.classList.toggle('on', on); });
+  $$('#setMenu .set-link').forEach(function (a) { var on = a.getAttribute('href') === '#/admin/settings/' + id; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (!tab) { box.innerHTML = ''; return; }
   var html = setHead(id);
   if (tab.keys && id !== 'notify') html += '<section class="panel">' + tab.keys.map(function (k) { return setRow(k, val); }).join('') + '</section>';
@@ -4797,6 +4878,7 @@ function drawSettings() {
   if (id === 'approvals') html += approvalPanel(d.approval);
   if (id === 'roles') html += '<div id="rpBox">' + rolesPanel(d.roles) + '</div>';
   if (id === 'storage') html += '<div id="stoBox">' + skel(6) + '</div>';
+  if (id === 'photos') html += pmPanels();
   if (id === 'backup') html += backupPanels(d);
   if (id === 'colors') html += '<section class="panel"><div class="panel-h"><h2>' + esc(t('cl_title')) + '</h2><button class="btn ghost sm" data-act="roColors">' + icon('palette') + esc(t('cl_btn')) + '</button></div>' +
     '<p class="small muted" style="margin-bottom:10px">' + esc(t('cl_sub')) + '</p><div class="code-prev">' + ROSTER_CODES.map(function (c) { return '<span class="c-' + c + '" title="' + esc(codeName(c)) + '">' + esc(c) + '</span>'; }).join('') + '</div>' + legendHtml() + '</section>';
@@ -4814,6 +4896,7 @@ function drawSettings() {
     inp.addEventListener('input', h); inp.addEventListener('change', h);
   });
   if (id === 'storage') stoLoad();
+  if (id === 'photos') pmLoad();
   if (id === 'reset') resetBind();
 }
 ACT.setUndo = function () { S.setDirty = {}; drawSettings(); };
@@ -5005,7 +5088,8 @@ ACT.cuRun = async function (btn) {
 function apiAbs() { try { return new URL(CONFIG.API_URL || '/api', location.href).href; } catch (e) { return CONFIG.API_URL || ''; } }
 function gsScript(key) {
   return ['/** GO/7 Attendance → Google Sheet backup',
-    ' *  1) Run backupNow once (allow access)   2) Run setupDailyBackup = backup every night at 2 AM */',
+    ' *  1) Choose setupDailyBackup → Run (allow access) = a copy every night at about 2 AM',
+    ' *  2) Choose backupNow → Run = make the first copy now. Keep the BACKUP_KEY secret. */',
     "var API_URL = '" + apiAbs() + "';",
     "var BACKUP_KEY = '" + (key || 'PASTE_YOUR_BACKUP_KEY_HERE') + "';",
     '',
@@ -5059,7 +5143,8 @@ function backupPanels(d) {
       '<div class="btn-row"><button class="btn dark" data-act="backupDl">' + icon('download') + esc(t('bk_btn')) + '</button><button class="btn ghost" data-act="goDb">' + icon('db') + esc(t('db_open')) + '</button></div></section>' +
     (d.cf ? '<section class="panel"><div class="panel-h"><h2>' + esc(t('gs_title')) + '</h2><span class="pill ' + (b.hasKey ? 'ok' : '') + '">' + esc(t(b.hasKey ? 'gs_on' : 'gs_off')) + '</span></div>' +
       '<p class="small muted" style="margin-bottom:10px">' + esc(t('gs_sub')) + '</p>' +
-      '<ol class="steps">' + t('gs_steps').split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+      '<ol class="steps gs-steps">' + t('gs_steps').split('|').map(function (x) { return '<li>' + esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</li>'; }).join('') + '</ol>' +
+      '<p class="hint">' + esc(t('gs_after')) + '</p>' +
       (key ? '<div class="note ok" style="margin-top:12px">' + icon('key') + '<div><b>' + esc(t('gs_key_new')) + '</b><br>' + esc(t('gs_key_once')) + '<code class="gs-key">' + esc(key) + '</code></div></div>'
         : b.hasKey ? '<p class="hint">' + esc(t('gs_key_has', { d: isoLocal(b.keyAt) })) + '</p>' : '') +
       '<div class="btn-row" style="margin-top:12px"><button class="btn dark" data-act="gsKey">' + icon('key') + esc(t(b.hasKey ? 'gs_key_renew' : 'gs_key_make')) + '</button>' +
@@ -5073,13 +5158,13 @@ ACT.gsKey = async function (btn) {
   var had = S.settings.backup && S.settings.backup.hasKey;
   if (had) { var ok = await ask({ title: t('gs_key_renew_q'), text: esc(t('gs_key_renew_txt')), ok: t('gs_key_renew') }); if (!ok) return; }
   withBtn(btn, async function () {
-    try { var r = await call('backupKeyCreate'); S.bkKey = r.key; S.settings.backup = r.info; drawSettings(); toast(t('gs_key_made')); }
+    try { var r = await call('backupKeyCreate'); S.bkKey = r.key; S.settings.backup = r.info; drawSettings(); copyText(gsScript(r.key), t('gs_key_made_copied')); }
     catch (e) { handleErr(e); }
   });
 };
 ACT.gsCopy = function () {
-  if (!S.bkKey && !(S.settings.backup && S.settings.backup.hasKey)) toast(t('gs_copy_nokey'), 'warn');
-  copyText(gsScript(S.bkKey));
+  if (!S.bkKey) { copyText(gsScript(''), t(S.settings.backup && S.settings.backup.hasKey ? 'gs_copy_oldkey' : 'gs_copy_nokey'), 'warn'); return; }
+  copyText(gsScript(S.bkKey), t('gs_copied'));
 };
 ACT.gsRevoke = async function () {
   var ok = await ask({ title: t('gs_revoke_q'), text: esc(t('gs_revoke_txt')), ok: t('gs_revoke'), danger: true });
@@ -5155,12 +5240,15 @@ ACT.resetRun = async function (btn) {
  *  ADMIN · PHOTOS (v4.2: Manager + System Admin — លុបតាមខែ ឬភ្លាមៗ, រយៈពេលរក្សា)
  * ===================================================================== */
 PAGES['/admin/photos'] = { title: 'nav_photos', perm: 'photos', render: async function (el, rid) {
-  el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t('nav_photos')) + '</h1></div><p class="muted" style="margin:-8px 0 14px">' + esc(t('pm_page_sub')) + '</p>' +
-    '<div class="cols two"><div><section class="panel" id="pmPanel">' + skel(5) + '</section></div><div><section class="panel" id="pmKeep"></section>' +
-    '<section class="panel"><div class="panel-h"><h2>' + esc(t('pm_one_title')) + '</h2>' + icon('image') + '</div><p class="small muted">' + esc(t('pm_one_sub')) + '</p>' +
-    '<a class="btn ghost" style="margin-top:10px" href="#/admin/overview">' + icon('grid') + esc(t('nav_overview')) + '</a></section></div></div>';
+  el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t('nav_photos')) + '</h1></div><p class="muted" style="margin:-8px 0 14px">' + esc(t('pm_page_sub')) + '</p>' + pmPanels();
   await pmLoad();
 } };
+/** v4.2.1: ផ្ទាំងរូបថត ប្រើទាំងទំព័រ Photos (Manager) និង Settings → Photos (System Admin) */
+function pmPanels() {
+  return '<div class="cols two"><div><section class="panel" id="pmPanel">' + skel(5) + '</section></div><div><section class="panel" id="pmKeep"></section>' +
+    '<section class="panel"><div class="panel-h"><h2>' + esc(t('pm_one_title')) + '</h2>' + icon('image') + '</div><p class="small muted">' + esc(t('pm_one_sub')) + '</p>' +
+    '<a class="btn ghost" style="margin-top:10px" href="#/admin/overview">' + icon('grid') + esc(t('nav_overview')) + '</a></section></div></div>';
+}
 function fmtBytes(b) { b = +b || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB'; }
 async function pmLoad() {
   var box = $('#pmPanel'); if (!box) return;
@@ -6175,7 +6263,8 @@ var Mock = (function () {
         if (ex) throw E('DUP_ID', 'This User (login) already exists');
         var pin = tempPin();
         db.emps.push(Object.assign({ id: d.id, tg: '', status: 'Active', pin: pin, must: true, fails: 0, lockedUntil: 0, lastLogin: '', avatar: '', tv: 0, dev: '', devAt: '', devInfo: '' }, patch));
-        audit(c, 'CREATE_USER', d.id, role + ' · Staff ID ' + sid); return { created: true, tempPin: pin };
+        var inR = []; if (role !== 'SUPER_ADMIN') { var cm0 = today().slice(0, 7), nm0 = (function (y, m) { m++; if (m > 12) { m = 1; y++; } return y + '-' + (m < 10 ? '0' : '') + m; })(+cm0.slice(0, 4), +cm0.slice(5, 7)); [cm0, nm0].forEach(function (mo) { var R = db.roster && db.roster[mo]; if (R && !R[d.id]) { R[d.id] = []; for (var q = 0; q < dim(mo); q++) R[d.id].push(''); inR.push(mo); } }); }
+        audit(c, 'CREATE_USER', d.id, role + ' · Staff ID ' + sid); return { created: true, tempPin: pin, rosters: inR };
       }
       if (!ex) throw E('NOT_FOUND', 'Employee not found');
       Object.assign(ex, patch); audit(c, 'UPDATE_USER', d.id, role); return { updated: true };
@@ -6396,8 +6485,14 @@ var Mock = (function () {
     },
     rosterSave: function (c, d) {
       var r = db.roster[d.month]; if (!r) throw E('NO_ROSTER', 'No roster for this month yet');
-      var n = 0, what = []; (d.changes || []).forEach(function (x) { var cd = String(x.code || '').toUpperCase(); if (r[x.id] && (cd === '' || CODES.indexOf(cd) !== -1)) { var old = r[x.id][x.day - 1] || ''; if (old === cd) return; what.push(x.id + ' ' + x.day + ': ' + (old || '—') + '→' + (cd || '—')); r[x.id][x.day - 1] = cd; n++; } });
-      if (n) audit(c, 'ROSTER_SAVE', d.month, n + (n === 1 ? ' cell · ' : ' cells · ') + what.slice(0, 40).join(', ') + (what.length > 40 ? ' …' : '')); return { saved: n };
+      var n = 0, sk = 0, add = 0, what = [], days = dim(d.month);
+      (d.changes || []).forEach(function (x) {
+        var cd = String(x.code || '').toUpperCase(), e = db.emps.filter(function (q) { return q.id === x.id; })[0];
+        if (!r[x.id] && e && e.status === 'Active' && roleOf(e) !== 'SUPER_ADMIN') { r[x.id] = []; for (var i = 0; i < days; i++) r[x.id].push(''); add++; }
+        if (!r[x.id] || !(cd === '' || CODES.indexOf(cd) !== -1)) { sk++; return; }
+        var old = r[x.id][x.day - 1] || ''; if (old === cd) return; what.push(x.id + ' ' + x.day + ': ' + (old || '—') + '→' + (cd || '—')); r[x.id][x.day - 1] = cd; n++;
+      });
+      if (n || add) audit(c, 'ROSTER_SAVE', d.month, n + (n === 1 ? ' cell' : ' cells') + (add ? ' · ' + add + ' staff added to the roster' : '') + (what.length ? ' · ' + what.slice(0, 40).join(', ') : '')); return { saved: n, skipped: sk, added: add };
     },
     report: function (c, d) {
       var m = d.month || today().slice(0, 7), map = {};
@@ -9105,6 +9200,63 @@ Object.assign(L.vi, {
   au_ROLE_PERMS: "Đổi vai trò & quyền",
   au_SHEET_BACKUP: "Sao lưu Google Sheet",
   au_SYSTEM_RESET: "Reset System"
+});
+/* ---------- v4.2.1 ---------- */
+Object.assign(L.en, {
+  nav_my_activity: "My Logs",
+  au_mine: "My Logs",
+  nav_my_roster: "My roster",
+  ov_all_in: "Nobody is missing a check-in right now",
+  unsaved_txt: "Changes on this page aren't saved yet ({n}). Tap Save at the bottom to keep them.",
+  ro_missing_how: "Set their days in Edit roster and tap Save, and they're added automatically.",
+  ro_add_missing: "Add them now",
+  ro_added: "{n} staff added to the roster",
+  emp_in_roster: "Added to the roster for {m}. Set their shifts in Roster → Edit.",
+  ro_save_none: "Nothing was saved: {n} changes weren't allowed. Reload the page and try again.",
+  ro_save_skip: "{n} not saved",
+  tt_bad: "Couldn't complete",
+  tt_warn: "Please check",
+  unsaved_q: "Leave without saving?",
+  unsaved_leave: "Leave, don't save",
+  unsaved_stay: "Stay here",
+  theme_auto_d: "Auto follows the light/dark setting of this phone or computer (now {m}), not the time of day",
+  theme_light_d: "Always light, whatever this device uses",
+  theme_dark_d: "Always dark, whatever this device uses",
+  gs_steps: "Tap **Create backup key**. The key is put into the script and the script is copied for you|Tap **New Google Sheet** (sign in with the company Google account) and name it, for example GO7 Backup|In the Sheet open **Extensions → Apps Script**|Delete everything in Code.gs, paste (Ctrl+V), then tap **Save**|At the top choose **setupDailyBackup** and tap **Run**. Google asks for permission: **Review permissions** → your account → **Advanced** → **Go to … (unsafe)** → **Allow**|Choose **backupNow** and tap **Run**. When it says Execution completed, open the Sheet: there is one tab for each table",
+  gs_after: "After that it runs by itself every night at about 2 AM. Each run replaces the copy with the newest data, and the _Backup tab lists every run. The time of the last copy shows at the top of this page.",
+  gs_key_made_copied: "Backup key created and the script copied. Paste it in Apps Script now",
+  gs_copied: "Script copied with your backup key",
+  gs_copy_oldkey: "Copied without the key, because a key is shown only once. Paste your saved key into BACKUP_KEY, or tap New backup key.",
+  gs_copy_nokey: "Copied, but there is no backup key yet. Tap Create backup key first."
+});
+Object.assign(L.vi, {
+  nav_my_activity: "Nhật ký của tôi",
+  au_mine: "Nhật ký của tôi",
+  ro_missing_1: "Có 1 nhân viên chưa có trong lịch tháng này.",
+  nav_my_roster: "Lịch ca của tôi",
+  ov_all_in: "Hiện không ai thiếu chấm công",
+  unsaved_txt: "Thay đổi trên trang này chưa được lưu ({n}). Bấm Lưu ở dưới để giữ lại.",
+  ro_saved_1: "Đã lưu 1 ô",
+  ro_missing_how: "Xếp ngày cho họ trong Sửa lịch ca rồi bấm Lưu, họ sẽ được thêm tự động.",
+  ro_add_missing: "Thêm ngay",
+  ro_added: "Đã thêm {n} nhân viên vào lịch ca",
+  emp_in_roster: "Đã thêm vào lịch ca {m}. Xếp ca trong Lịch ca → Sửa.",
+  ro_save_none: "Chưa lưu được gì: {n} thay đổi không được phép. Tải lại trang rồi thử lại.",
+  ro_save_skip: "{n} ô chưa lưu",
+  tt_bad: "Không thực hiện được",
+  tt_warn: "Vui lòng kiểm tra",
+  unsaved_q: "Rời đi mà không lưu?",
+  unsaved_leave: "Rời đi, không lưu",
+  unsaved_stay: "Ở lại",
+  theme_auto_d: "Tự động theo chế độ Sáng/Tối của điện thoại hoặc máy tính này (đang {m}), không theo giờ",
+  theme_light_d: "Luôn sáng, bất kể thiết bị dùng chế độ nào",
+  theme_dark_d: "Luôn tối, bất kể thiết bị dùng chế độ nào",
+  gs_steps: "Bấm **Tạo khóa sao lưu**. Khóa được đưa vào script và script được sao chép sẵn|Bấm **Google Sheet mới** (đăng nhập tài khoản Google của công ty) và đặt tên, ví dụ GO7 Backup|Trong Sheet mở **Tiện ích mở rộng → Apps Script**|Xóa hết trong Code.gs, dán (Ctrl+V), rồi bấm **Lưu**|Ở trên chọn **setupDailyBackup** và bấm **Chạy**. Google hỏi quyền: **Xem xét quyền** → tài khoản của bạn → **Nâng cao** → **Đi tới … (không an toàn)** → **Cho phép**|Chọn **backupNow** và bấm **Chạy**. Khi báo Đã thực thi xong, mở Sheet: mỗi bảng là một tab",
+  gs_after: "Sau đó nó tự chạy mỗi đêm khoảng 2 giờ sáng. Mỗi lần chạy thay bản sao bằng dữ liệu mới nhất, tab _Backup ghi lại từng lần. Giờ sao lưu gần nhất hiện ở đầu trang này.",
+  gs_key_made_copied: "Đã tạo khóa sao lưu và sao chép script. Hãy dán vào Apps Script ngay",
+  gs_copied: "Đã sao chép script kèm khóa sao lưu",
+  gs_copy_oldkey: "Đã sao chép nhưng không có khóa, vì khóa chỉ hiện một lần. Dán khóa đã lưu vào BACKUP_KEY, hoặc bấm Khóa sao lưu mới.",
+  gs_copy_nokey: "Đã sao chép nhưng chưa có khóa sao lưu. Hãy bấm Tạo khóa sao lưu trước."
 });
 
 /* =====================================================================
