@@ -170,7 +170,7 @@ textarea.input{min-height:84px;resize:vertical;line-height:1.55}
 .auth-foot{text-align:center;font-size:12.5px;color:var(--muted);margin:auto 0 0;padding:24px 0 calc(16px + var(--sb))}
 .lang-sw .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
 .lang-sw .seg button{color:#AEB9D6}
-.lang-sw .seg button.on{background:#fff;color:#0F1B3D}
+.lang-sw .seg button.on,:root[data-theme="dark"] .lang-sw .seg button.on{background:#fff;color:#0F1B3D}
 .demo-hints{margin-top:16px;border-top:1px dashed var(--line-2);padding-top:14px}
 .demo-hints .chips{margin-top:8px}
 .pin-rules{font-size:13.5px;color:var(--muted);margin:-4px 0 12px;padding-left:18px}
@@ -1368,14 +1368,15 @@ html[data-fs] body.fs-on #page{zoom:1}
 .ptr.go .i{animation:spin .75s linear infinite}
 @media (min-width:980px){.ptr{left:calc(50% + 120px)}}
 /* v4.4.2: PIN screen sized from the screen itself (width and height), so it fills the phone even when the page is zoomed out */
-.keypad{--kp:clamp(60px,min(23vw,10.4vh),132px);grid-template-columns:repeat(3,var(--kp));gap:calc(var(--kp)*.17) calc(var(--kp)*.3);margin-top:calc(var(--kp)*.16)}
-@supports (height:1dvh){.keypad{--kp:clamp(60px,min(23vw,10.4dvh),132px)}}
-.keypad button{width:var(--kp);height:var(--kp);font-size:calc(var(--kp)*.4)}
+/* v4.4.3: a little smaller and in proportion with the screen (like the iPhone passcode keypad): ~82 pt keys on a Pro Max */
+.keypad{--kp:clamp(60px,min(19vw,8.6vh),112px);grid-template-columns:repeat(3,var(--kp));gap:calc(var(--kp)*.2) calc(var(--kp)*.36);margin-top:calc(var(--kp)*.2)}
+@supports (height:1dvh){.keypad{--kp:clamp(60px,min(19vw,8.6dvh),112px)}}
+.keypad button{width:var(--kp);height:var(--kp);font-size:calc(var(--kp)*.42)}
 .keypad button.k-fn{font-size:calc(var(--kp)*.19)}
 .keypad button.k-fn .i{width:calc(var(--kp)*.36);height:calc(var(--kp)*.36)}
 .lock-main{max-width:min(100%,600px);padding:12px 16px 4px}
-.lock-av{width:clamp(66px,min(24vw,11vh),140px);height:clamp(66px,min(24vw,11vh),140px);font-size:clamp(23px,min(8.4vw,3.9vh),50px)}
-.lock h1{font-size:clamp(22px,min(6.6vw,3.1vh),38px);margin-top:clamp(8px,1.8vh,20px)}
+.lock-av{width:clamp(64px,min(20vw,9vh),120px);height:clamp(64px,min(20vw,9vh),120px);font-size:clamp(23px,min(7vw,3.2vh),44px)}
+.lock h1{font-size:clamp(22px,min(6.2vw,2.9vh),34px);margin-top:clamp(8px,1.8vh,20px)}
 .lock-sub{font-size:clamp(15px,min(4.4vw,2.1vh),24px)}
 .lock-err{font-size:clamp(14px,min(4vw,1.9vh),22px)}
 .pin-dots{gap:clamp(16px,5vw,30px);height:auto;margin:clamp(12px,2.4vh,30px) 0 clamp(4px,.8vh,10px)}
@@ -1384,8 +1385,8 @@ html[data-fs] body.fs-on #page{zoom:1}
 .lock-foot{font-size:clamp(12.5px,3.4vw,17px)}
 .pat{width:min(86vw,48vh,560px)}
 @media (max-height:720px){
-  .keypad{--kp:clamp(56px,min(22vw,9.2vh),132px)}
-  @supports (height:1dvh){.keypad{--kp:clamp(56px,min(22vw,9.2dvh),132px)}}
+  .keypad{--kp:clamp(56px,min(19vw,8.8vh),112px)}
+  @supports (height:1dvh){.keypad{--kp:clamp(56px,min(19vw,8.8dvh),112px)}}
   .lock-av{width:clamp(52px,8.6vh,140px);height:clamp(52px,8.6vh,140px);font-size:clamp(19px,3vh,50px)}
   .lock h1{margin-top:6px}
   .pin-dots{margin:10px 0 2px}
@@ -1393,8 +1394,21 @@ html[data-fs] body.fs-on #page{zoom:1}
   .lock-foot{padding-top:2px;gap:0}
   .lock .auth-top{padding-top:calc(8px + var(--st));padding-bottom:0}
 }
-.sheet .keypad{--kp:clamp(58px,min(21vw,8.4vh),112px)}
-@supports (height:1dvh){.sheet .keypad{--kp:clamp(58px,min(21vw,8.4dvh),112px)}}
+/* v4.4.3: the lock screen is one fixed full screen: no white gap at the bottom and it never slides under the clock bar.
+   Lock.fit() first tightens the spacing, then shrinks the photo and keys only as much as this phone needs
+   (Home Screen app: the clock bar and the home line take space too). */
+.lock{position:fixed;inset:0;z-index:60;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+html:has(#lockScr),html:has(#lockScr) body{background:#0A1330}
+.lock-main{flex:1 0 auto}
+.lock.tight .auth-top{padding-top:calc(6px + var(--st))}
+.lock.tight .lock-main{padding-top:2px;padding-bottom:0}
+.lock.tight h1{margin-top:6px}
+.lock.tight .pin-dots{margin:10px 0 2px}
+.lock.tight .lock-err{min-height:20px;margin-top:2px}
+.lock.tight .lock-foot{padding-top:0;gap:0;padding-bottom:calc(8px + var(--sb))}
+.lock.tight .lock .linkish,.lock.tight .linkish{padding:6px 12px}
+.sheet .keypad{--kp:clamp(56px,min(18vw,7.8vh),104px)}
+@supports (height:1dvh){.sheet .keypad{--kp:clamp(56px,min(18vw,7.8dvh),104px)}}
 .sheet .pat{width:min(80vw,40vh,440px)}
 .zoom-note{margin:0 0 14px}
 .zoom-note ol{margin:6px 0 0;padding-left:20px}
@@ -1453,7 +1467,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.4.2';
+var VERSION = '4.4.3';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -3286,7 +3300,8 @@ function drawHistory(d) {
     '<div><b class="' + (s.missed ? 'bad-t' : '') + '">' + s.missed + '</b><span>' + esc(t('sum_missed')) + '</span></div><div><b>' + (Math.round(s.workMin / 6) / 10) + '</b><span>' + esc(t('sum_hours')) + '</span></div></div>' +
     '<div class="cols side-r"><section class="panel"><div class="panel-h"><h2>' + esc(t('roster_month')) + '</h2></div>' + (d.roster ? cal : emptyBox('cal', t('no_roster_me'))) +
     legendHtml() + '</section>' +
-    '<section class="panel" data-pv><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' + list + '</section></div>';
+    '<section class="panel" data-pv><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' +
+      (keys.length && d.photoDays ? '<p class="small muted" style="margin:-4px 0 4px">' + icon('image', 'i-sm') + ' ' + esc(t('hist_ph_note')) + '</p>' : '') + list + '</section></div>';
   PV.thumbs($('#histBody')); // v4.4.2: រូប Check-in/out របស់ខ្លួនឯង
 }
 
@@ -5383,7 +5398,7 @@ function drawPayroll() {
   var head = function (k, label, cls) { return '<th class="sort' + (cls ? ' ' + cls : '') + '" data-act="paySort" data-k="' + k + '">' + esc(t(label)) + (p.sort === k ? (p.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; };
   var html = payStatus(d) +
     '<div class="stats s4">' + stat(all.length, 'pay_staff') + stat(money(sum('total'), cur), 'pay_total_pay', 'ok') + stat(sum('unpaid'), 'pay_unpaid', sum('unpaid') ? 'bad' : '') + stat(s4[0], s4[1], s4[0] ? s4[2] : '') + '</div>' +
-    '<section class="panel pay-rules-panel"><div class="panel-h"><h2>' + esc(t('pay_rules_title')) + '</h2><button class="btn ghost sm" data-act="payRules">' + icon(d.canEdit ? 'edit' : 'eye', 'i-sm') + esc(t(d.canEdit ? 'pay_change' : 'pay_view')) + '</button></div>' + payRuleChips(d) + '</section>' +
+    '<section class="panel pay-rules-panel"><div class="panel-h"><h2>' + esc(t('pay_rules_title')) + '</h2><button class="btn ghost sm" data-act="payRules">' + icon(d.canRules ? 'edit' : 'eye', 'i-sm') + esc(t(d.canRules ? 'pay_change' : 'pay_view')) + '</button></div>' + payRuleChips(d) + '</section>' +
     (noPay ? '<div class="note" style="margin-bottom:12px">' + icon('info') + '<div>' + esc(t('pay_no_salary', { n: noPay })) + (d.canEdit ? ' ' + esc(t('pay_no_salary_hint')) : '') + '</div></div>' : '') +
     '<div class="filters"><input class="input" id="payQ" type="search" placeholder="' + esc(t('search')) + '" value="' + esc(p.q || '') + '">' + payLegend() + '</div>' +
     '<div class="tbl-wrap"><table class="tbl pay-tbl' + (d.paid ? ' wide' : '') + '"><thead><tr>' + head('name', 'name') + '<th class="c-days">' + esc(t('pay_days')) + '</th>' +
@@ -5582,7 +5597,7 @@ ACT.payReopen = async function () {
 ACT.payRules = function () {
   var d = S.pay && S.pay.d;
   if (!d) return;
-  var r = d.rules, ro = !d.canEdit ? 'disabled' : '';
+  var r = d.rules, ro = !d.canRules ? 'disabled' : ''; // v4.4.3: System Admin, Manager, HR
   var sel = function (id, key, opts, pre) {
     return '<select class="input" id="' + id + '" ' + ro + '>' + opts.map(function (o) { return '<option value="' + o + '" ' + (String(r[key]) === o ? 'selected' : '') + '>' + esc(t(pre + o)) + '</option>'; }).join('') + '</select>';
   };
@@ -5590,7 +5605,7 @@ ACT.payRules = function () {
   var num = function (id, v, max) { return '<input class="input" id="' + id + '" type="number" min="0" max="' + max + '" step="1" inputmode="numeric" value="' + esc(v) + '" ' + ro + '>'; };
   var txt = function (id, v, max, ph) { return '<input class="input" id="' + id + '" maxlength="' + max + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" ' + ro + '>'; };
   var row = function (label, hint, ctl) { return '<div class="set-row"><div class="grow"><div class="t1">' + esc(label) + '</div>' + (hint ? '<div class="t2">' + esc(hint) + '</div>' : '') + '</div><div class="ctl">' + ctl + '</div></div>'; };
-  openSheet('<h3>' + esc(t('pay_rules_title')) + '</h3><p class="sub">' + esc(t(d.canEdit ? 'pay_rules_sub' : 'pay_rules_ro')) + '</p>' +
+  openSheet('<h3>' + esc(t('pay_rules_title')) + '</h3><p class="sub">' + esc(t(d.canRules ? 'pay_rules_sub' : 'pay_rules_ro')) + '</p>' +
     (d.closed ? '<div class="note ok" style="margin-bottom:10px">' + icon('lock') + '<div>' + esc(t('pay_rules_closed')) + '</div></div>' : '') +
     row(t('pay_r_off'), t('pay_r_off_d'), num('prOff', r.offPerMonth, 31)) +
     row(t('pay_r_extra'), t('pay_r_extra_d'), sel('prExtra', 'extraOff', ['BORROW', 'UNPAID'], 'pay_extra_')) +
@@ -5609,7 +5624,7 @@ ACT.payRules = function () {
     row(t('pay_r_dept'), '', txt('prDept', r.dept, 100, 'GO / 7   DEPARTMENT')) +
     row(t('pay_r_prepared'), t('pay_r_prepared_d'), txt('prPrepared', r.preparedBy, 150, '')) +
     row(t('pay_r_payday'), t('pay_r_payday_d'), num('prPayDay', r.payDay || 25, 31)) +
-    (d.canEdit ? '<div class="btn-row"><button class="btn ghost" data-act="closeSheet">' + esc(t('cancel')) + '</button><button class="btn primary" data-act="payRulesSave">' + icon('check') + esc(t('pay_rules_save')) + '</button></div>' : ''),
+    (d.canRules ? '<div class="btn-row"><button class="btn ghost" data-act="closeSheet">' + esc(t('cancel')) + '</button><button class="btn primary" data-act="payRulesSave">' + icon('check') + esc(t('pay_rules_save')) + '</button></div>' : ''),
     { wide: true });
 };
 ACT.payRulesSave = async function (el) {
@@ -6878,7 +6893,7 @@ var Mock = (function () {
   var PROTECTED = ['SUPER_ADMIN', 'MANAGER', 'HR'];
   var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
     adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', myPhoto: '', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
-    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'editPay', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
+    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'payroll', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
     auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
     backupKeyCreate: 'secrets', backupKeyRevoke: 'secrets', dayOffReset: 'editPay', pushKey: 'any', pushSubscribe: 'any', pushUnsubscribe: 'any', pushTest: '', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
     firstSetup: 'pub', adminRecover: 'pub', dataLogs: 'editData', dataLogSave: 'editData', dataLogDelete: 'editData', dataLogAdd: 'editData', dataReqSave: 'editData', dataReqDelete: 'editData',
@@ -7307,7 +7322,7 @@ var Mock = (function () {
   function payParts(r) { return { s: r2((+r.salaryPay || 0) + (+r.unusedPay || 0) + (+r.adjSalary || 0)), m: r2((+r.mealPay || 0) + (+r.adjMeal || 0)), r: r2((+r.rentPay || 0) + (+r.adjRent || 0)) }; }
 
   var H = {
-    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.2' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
+    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.3' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
     login: function (c, d) {
       var e = empById(String(d.empId || '').trim()), pin = String(d.pin || '').trim();
       if (!d.empId || !pin) throw E('MISSING', 'Please enter your User and password');
@@ -7456,12 +7471,12 @@ var Mock = (function () {
     },
     myHistory: function (c, d) {
       var m = /^\d{4}-\d{2}$/.test(d.month || '') ? d.month : today().slice(0, 7);
-      var list = db.logs.filter(function (l) { return live(l) && l.empId === c.emp.id && l.date.slice(0, 7) === m; }).map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0, workMin: +l.workMin || 0, reason: l.reason, flags: l.flags, id: l.logId, photo: true }; });
+      var list = db.logs.filter(function (l) { return live(l) && l.empId === c.emp.id && l.date.slice(0, 7) === m; }).map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0, workMin: +l.workMin || 0, reason: l.reason, flags: l.flags, id: l.logId, photo: l.date > addDays(today(), -31) }; });
       var sum = { days: 0, late: 0, lateMin: 0, early: 0, missed: 0, workMin: 0 };
       list.forEach(function (r) { if (r.action === 'IN') { sum.days++; if (r.status === 'LATE') { sum.late++; sum.lateMin += r.lateMin; } } else { if (r.status === 'EARLY') sum.early++; if (r.status === 'MISSED_OUT') sum.missed++; sum.workMin += r.workMin; } });
       var rm = db.roster[m] && db.roster[m][c.emp.id], roster = null;
       if (rm) { roster = {}; rm.forEach(function (x, i) { roster[i + 1] = x; }); }
-      return { month: m, list: list.reverse(), summary: sum, roster: roster };
+      return { month: m, list: list.reverse(), summary: sum, roster: roster, photoDays: 31 };
     },
     myRequests: function (c) { return db.reqs.filter(function (r) { return !r.deleted && r.empId === c.emp.id; }).slice(-50).reverse().map(reqPub); },
     requestLeave: function (c, d) {
@@ -7645,8 +7660,8 @@ var Mock = (function () {
         if (!live(l) || !ids[l.empId]) return;
         var sd = l.shiftDate || l.date; if (sd.slice(0, 7) !== m) return;
         var byDay = logs[l.empId] = logs[l.empId] || {}, dd = +sd.slice(8, 10), o = byDay[dd] = byDay[dd] || {};
-        if (l.action === 'IN' && !o.in) o.in = { t: String(l.time).slice(0, 5), late: +l.lateMin || 0, sh: l.shift, p: admin ? '' : l.logId, d: l.date };
-        if (l.action === 'OUT') o.out = { t: String(l.time).slice(0, 5), st: l.status, early: +l.earlyMin || 0, work: +l.workMin || 0, p: admin ? '' : l.logId, d: l.date };
+        if (l.action === 'IN' && !o.in) o.in = { t: String(l.time).slice(0, 5), late: +l.lateMin || 0, sh: l.shift, p: admin || l.date <= addDays(today(), -31) ? '' : l.logId, d: l.date };
+        if (l.action === 'OUT') o.out = { t: String(l.time).slice(0, 5), st: l.status, early: +l.earlyMin || 0, work: +l.workMin || 0, p: admin || l.date <= addDays(today(), -31) ? '' : l.logId, d: l.date };
         if (l.flags && l.flags !== 'NO_GPS' && l.flags !== 'AUTO_CLOSED') o.flag = l.flags;
       });
       db.reqs.forEach(function (r) { if (r.deleted || r.status !== 'APPROVED' || !ids[r.empId]) return; for (var x = r.from, i = 0; x <= r.to && i < 62; x = addDays(x, 1), i++) if (x.slice(0, 7) === m) (leave[r.empId] = leave[r.empId] || {})[+x.slice(8, 10)] = r.type; });
@@ -7868,7 +7883,7 @@ var Mock = (function () {
       }
       if (d.export) audit(c, 'PAYROLL_EXPORT', month, out.rows.length + ' staff');
       var ed = c.perms.indexOf('editPay') !== -1;
-      return Object.assign(out, { notes: noteSum(c), canPaid: ed && !out.closed && month <= today().slice(0, 7) && !!out.last, canEdit: ed && !out.closed, canClose: ed && !out.closed && month < today().slice(0, 7),
+      return Object.assign(out, { notes: noteSum(c), canPaid: ed && !out.closed && month <= today().slice(0, 7) && !!out.last, canEdit: ed && !out.closed, canRules: ['SUPER_ADMIN', 'MANAGER', 'HR'].indexOf(c.role) !== -1 && !out.closed, canClose: ed && !out.closed && month < today().slice(0, 7),
         canReopen: !!out.closed && c.perms.indexOf('secrets') !== -1 && !(db.payClose || {})[shiftMonth(month, 1)], selfId: c.emp.id, isSuper: c.role === 'SUPER_ADMIN', by: c.emp.name, company: st().COMPANY_NAME || '', head: payHead(payRules(), st().COMPANY_NAME) });
     },
     payClose: function (c, d) {
@@ -8014,6 +8029,7 @@ var Mock = (function () {
       return { done: true, mark: mark };
     },
     payRulesSave: function (c, d) {
+      if (['SUPER_ADMIN', 'MANAGER', 'HR'].indexOf(c.role) === -1) throw E('NO_PERMISSION', 'Only the System Admin, Manager and HR can change pay rules');
       var r = d.rules || {}, next = payRules();
       Object.keys(PAY_ENUM).forEach(function (k) { if (r[k] === undefined) return; if (PAY_ENUM[k].indexOf(String(r[k])) === -1) throw E('BAD_PAY', 'Invalid pay rule'); next[k] = String(r[k]); });
       [['offPerMonth', 31, 'Day off per month must be 0–31'], ['borrowMax', 366, 'Day off you can borrow in a year must be 0–366']].forEach(function (x) {
@@ -8232,6 +8248,7 @@ var Mock = (function () {
     },
     myPhoto: function (c, d) { // v4.4.2: តែរូបខ្លួនឯង
       var l = db.logs.filter(function (x) { return x.logId === d.logId && x.empId === c.emp.id && live(x); })[0]; if (!l) throw E('NOT_FOUND', 'Record not found');
+      if (l.date <= addDays(today(), -31)) throw E('PHOTO_OLD', 'You can see your own photos from the last month only');
       return this.adminPhoto(c, d);
     },
     adminPhoto: function (c, d) {
@@ -9084,6 +9101,8 @@ L.en = {
   e_TOO_SOON: "Already reminded. Please wait 10 minutes",
   e_TG_FAIL: "Sending to Telegram failed",
   e_NO_PHOTO: "This record has no photo",
+  e_PHOTO_OLD: "You can see your own photos from the last month only",
+  hist_ph_note: "Tap a photo to see it. Your own photos can be opened for one month.",
   pv_hint: "Swipe left or right for the next staff · swipe down to close · double tap to zoom",
   pv_hint1: "Swipe down to close · double tap to zoom",
   pv_hint_own: "Swipe left or right for your next photo · swipe down to close · double tap to zoom",
@@ -9191,7 +9210,7 @@ L.en = {
   pay_change: "Change",
   pay_view: "View",
   pay_rules_sub: "How the app counts days and pay. The rules apply to every month you open.",
-  pay_rules_ro: "Only HR and the System Admin can change pay rules.",
+  pay_rules_ro: "Only the System Admin, Manager and HR can change pay rules.",
   pay_r_off: "Day off per month",
   pay_r_off_d: "Days off each person can take without losing pay",
   pay_r_div: "Daily rate",
@@ -9709,7 +9728,7 @@ L.vi = {
   e_NOT_FOUND: 'Không tìm thấy dữ liệu', e_NOT_PENDING: 'Đơn này đã được xử lý', e_BAD_ID: 'Mã nhân viên 2–30 ký tự (chữ/số)', e_BAD_NAME: 'Vui lòng nhập họ tên', e_DUP_ID: 'Mã nhân viên đã tồn tại',
   e_BAD_REPORTS_TO: 'Quản lý không hợp lệ', e_NO_ROSTER: 'Chưa có lịch ca tháng này', e_BAD_TOKEN: 'Bot Token không hợp lệ', e_BAD_URL: 'Hãy nhập Web App URL (kết thúc bằng /exec)',
   e_TG_NOT_SETUP: 'Admin chưa kết nối Telegram Bot', e_NO_TELEGRAM: 'Nhân viên chưa liên kết Telegram', e_TOO_SOON: 'Đã nhắc rồi, vui lòng đợi 10 phút', e_TG_FAIL: 'Gửi Telegram thất bại',
-  e_NO_PHOTO: 'Bản ghi này không có ảnh', pv_hint: 'Vuốt trái hoặc phải để xem nhân viên tiếp theo · vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint1: 'Vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint_own: 'Vuốt trái hoặc phải để xem ảnh tiếp theo của bạn · vuốt xuống để đóng · chạm hai lần để phóng to', e_BAD_ACTION: 'Thao tác không hợp lệ', e_BAD_EDIT: 'Dữ liệu sửa không hợp lệ',
+  e_NO_PHOTO: 'Bản ghi này không có ảnh', e_PHOTO_OLD: 'Bạn chỉ xem được ảnh của mình trong một tháng gần nhất', hist_ph_note: 'Chạm vào ảnh để xem. Ảnh của bạn xem được trong một tháng.', pv_hint: 'Vuốt trái hoặc phải để xem nhân viên tiếp theo · vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint1: 'Vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint_own: 'Vuốt trái hoặc phải để xem ảnh tiếp theo của bạn · vuốt xuống để đóng · chạm hai lần để phóng to', e_BAD_ACTION: 'Thao tác không hợp lệ', e_BAD_EDIT: 'Dữ liệu sửa không hợp lệ',
   prev: "Trước",
   next: "Sau",
   pick_month: "Chọn tháng",
@@ -9809,7 +9828,7 @@ L.vi = {
   pay_change: "Thay đổi",
   pay_view: "Xem",
   pay_rules_sub: "Cách ứng dụng đếm ngày và tính lương. Áp dụng cho mọi tháng bạn mở.",
-  pay_rules_ro: "Chỉ HR và System Admin mới đổi được cách tính lương.",
+  pay_rules_ro: "Chỉ System Admin, Manager và HR mới đổi được cách tính lương.",
   pay_r_off: "Số ngày nghỉ mỗi tháng",
   pay_r_off_d: "Số ngày mỗi người được nghỉ mà không bị trừ lương",
   pay_r_div: "Lương ngày",
@@ -11580,6 +11599,34 @@ var Lock = {
       '<div class="lock-foot"><button type="button" class="linkish" data-act="lockPw">' + esc(t('lk_use_pw')) + '</button>' +
         '<span>GO/7 Attendance v' + VERSION + (MODE === 'demo' ? ' · DEMO' : '') + '</span></div></div>';
     var pad = codePad($('#lockPad'), q.type, function (code) { Lock.submit(q, code, pad); }, { errEl: $('#lockErr') });
+    Lock.fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { Lock.fit(); });
+    var im = $('#lockScr .lock-av img');
+    if (im && !im.complete) im.addEventListener('load', function () { Lock.fit(); });
+  },
+  /** v4.4.3: ធ្វើឱ្យអេក្រង់ PIN សមនឹងទូរស័ព្ទនីមួយៗ (មិនដាច់ មិនរំកិល)៖
+   *  ① ទំហំពេញ (លេខធំ) ② បើមិនសម → បង្រួមចន្លោះ ③ នៅតែមិនសម → បង្រួមរូប និងលេខបន្តិចៗ រហូតសម */
+  fit: function () {
+    var el = document.getElementById('lockScr');
+    if (!el) return;
+    var kp = el.querySelector('.keypad'), pat = el.querySelector('.pat'), av = el.querySelector('.lock-av');
+    var fits = function () { return el.scrollHeight <= el.clientHeight + 1; };
+    if (kp) kp.style.removeProperty('--kp');
+    if (pat) pat.style.removeProperty('width');
+    if (av) av.removeAttribute('style');
+    el.classList.remove('tight');
+    if (fits()) return;
+    el.classList.add('tight');
+    if (fits()) return;
+    var k0 = kp && kp.querySelector('button') ? kp.querySelector('button').offsetWidth : 0, p0 = pat ? pat.offsetWidth : 0, a0 = av ? av.offsetWidth : 0;
+    var apply = function (f) {
+      if (k0) kp.style.setProperty('--kp', Math.max(46, Math.floor(k0 * f)) + 'px');
+      if (p0) pat.style.width = Math.max(170, Math.floor(p0 * f)) + 'px';
+      if (a0) { var a = Math.max(40, Math.floor(a0 * f * f)); av.style.width = av.style.height = a + 'px'; av.style.fontSize = Math.round(a * .36) + 'px'; }
+    };
+    var lo = .4, hi = 1;
+    for (var i = 0; i < 9; i++) { var m = (lo + hi) / 2; apply(m); if (fits()) lo = m; else hi = m; }
+    apply(lo);
   },
   submit: async function (q, code, pad) {
     pad.busy(true);
@@ -11597,9 +11644,16 @@ var Lock = {
       if (c === 'QUICK_OFF' || c === 'ACCOUNT_OFF' || c === 'INACTIVE' || c === 'DEVICE_LOCKED') { Quick.forget(); showLogin(errText(e)); return; }
       if (c === 'SYSTEM_CLOSED') { showLogin(null, e.msg); return; }
       pad.fail(errText(e));
+      Lock.fit(); // សារកំហុសវែង (២ បន្ទាត់) ក៏នៅតែសមអេក្រង់
     }
   }
 };
+(function () { // v4.4.3: បង្វិលទូរស័ព្ទ / ប្តូរទំហំ → វាស់ម្តងទៀត
+  var tm = null, go = function () { clearTimeout(tm); tm = setTimeout(function () { if (S.screen === 'lock') Lock.fit(); }, 120); };
+  window.addEventListener('resize', go);
+  window.addEventListener('orientationchange', go);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', go);
+})();
 ACT.lockPw = function () { showLogin(); };
 ACT.lockBack = function () { Lock.show(); };
 
