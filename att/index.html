@@ -1393,6 +1393,19 @@ html[data-fs] body.fs-on #page{zoom:1}
   .lock-foot{padding-top:2px;gap:0}
   .lock .auth-top{padding-top:calc(8px + var(--st));padding-bottom:0}
 }
+/* v4.4.3: the lock screen is one fixed full screen: no white gap at the bottom and it never slides under the clock bar.
+   Lock.fit() first tightens the spacing, then shrinks the photo and keys only as much as this phone needs
+   (Home Screen app: the clock bar and the home line take space too). */
+.lock{position:fixed;inset:0;z-index:60;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+html:has(#lockScr),html:has(#lockScr) body{background:#0A1330}
+.lock-main{flex:1 0 auto}
+.lock.tight .auth-top{padding-top:calc(6px + var(--st))}
+.lock.tight .lock-main{padding-top:2px;padding-bottom:0}
+.lock.tight h1{margin-top:6px}
+.lock.tight .pin-dots{margin:10px 0 2px}
+.lock.tight .lock-err{min-height:20px;margin-top:2px}
+.lock.tight .lock-foot{padding-top:0;gap:0;padding-bottom:calc(8px + var(--sb))}
+.lock.tight .lock .linkish,.lock.tight .linkish{padding:6px 12px}
 .sheet .keypad{--kp:clamp(58px,min(21vw,8.4vh),112px)}
 @supports (height:1dvh){.sheet .keypad{--kp:clamp(58px,min(21vw,8.4dvh),112px)}}
 .sheet .pat{width:min(80vw,40vh,440px)}
@@ -1453,7 +1466,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.4.2';
+var VERSION = '4.4.3';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -7307,7 +7320,7 @@ var Mock = (function () {
   function payParts(r) { return { s: r2((+r.salaryPay || 0) + (+r.unusedPay || 0) + (+r.adjSalary || 0)), m: r2((+r.mealPay || 0) + (+r.adjMeal || 0)), r: r2((+r.rentPay || 0) + (+r.adjRent || 0)) }; }
 
   var H = {
-    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.2' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
+    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.3' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
     login: function (c, d) {
       var e = empById(String(d.empId || '').trim()), pin = String(d.pin || '').trim();
       if (!d.empId || !pin) throw E('MISSING', 'Please enter your User and password');
@@ -11580,6 +11593,34 @@ var Lock = {
       '<div class="lock-foot"><button type="button" class="linkish" data-act="lockPw">' + esc(t('lk_use_pw')) + '</button>' +
         '<span>GO/7 Attendance v' + VERSION + (MODE === 'demo' ? ' · DEMO' : '') + '</span></div></div>';
     var pad = codePad($('#lockPad'), q.type, function (code) { Lock.submit(q, code, pad); }, { errEl: $('#lockErr') });
+    Lock.fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { Lock.fit(); });
+    var im = $('#lockScr .lock-av img');
+    if (im && !im.complete) im.addEventListener('load', function () { Lock.fit(); });
+  },
+  /** v4.4.3: ធ្វើឱ្យអេក្រង់ PIN សមនឹងទូរស័ព្ទនីមួយៗ (មិនដាច់ មិនរំកិល)៖
+   *  ① ទំហំពេញ (លេខធំ) ② បើមិនសម → បង្រួមចន្លោះ ③ នៅតែមិនសម → បង្រួមរូប និងលេខបន្តិចៗ រហូតសម */
+  fit: function () {
+    var el = document.getElementById('lockScr');
+    if (!el) return;
+    var kp = el.querySelector('.keypad'), pat = el.querySelector('.pat'), av = el.querySelector('.lock-av');
+    var fits = function () { return el.scrollHeight <= el.clientHeight + 1; };
+    if (kp) kp.style.removeProperty('--kp');
+    if (pat) pat.style.removeProperty('width');
+    if (av) av.removeAttribute('style');
+    el.classList.remove('tight');
+    if (fits()) return;
+    el.classList.add('tight');
+    if (fits()) return;
+    var k0 = kp && kp.querySelector('button') ? kp.querySelector('button').offsetWidth : 0, p0 = pat ? pat.offsetWidth : 0, a0 = av ? av.offsetWidth : 0;
+    var apply = function (f) {
+      if (k0) kp.style.setProperty('--kp', Math.max(46, Math.floor(k0 * f)) + 'px');
+      if (p0) pat.style.width = Math.max(170, Math.floor(p0 * f)) + 'px';
+      if (a0) { var a = Math.max(40, Math.floor(a0 * f * f)); av.style.width = av.style.height = a + 'px'; av.style.fontSize = Math.round(a * .36) + 'px'; }
+    };
+    var lo = .4, hi = 1;
+    for (var i = 0; i < 9; i++) { var m = (lo + hi) / 2; apply(m); if (fits()) lo = m; else hi = m; }
+    apply(lo);
   },
   submit: async function (q, code, pad) {
     pad.busy(true);
@@ -11597,9 +11638,16 @@ var Lock = {
       if (c === 'QUICK_OFF' || c === 'ACCOUNT_OFF' || c === 'INACTIVE' || c === 'DEVICE_LOCKED') { Quick.forget(); showLogin(errText(e)); return; }
       if (c === 'SYSTEM_CLOSED') { showLogin(null, e.msg); return; }
       pad.fail(errText(e));
+      Lock.fit(); // សារកំហុសវែង (២ បន្ទាត់) ក៏នៅតែសមអេក្រង់
     }
   }
 };
+(function () { // v4.4.3: បង្វិលទូរស័ព្ទ / ប្តូរទំហំ → វាស់ម្តងទៀត
+  var tm = null, go = function () { clearTimeout(tm); tm = setTimeout(function () { if (S.screen === 'lock') Lock.fit(); }, 120); };
+  window.addEventListener('resize', go);
+  window.addEventListener('orientationchange', go);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', go);
+})();
 ACT.lockPw = function () { showLogin(); };
 ACT.lockBack = function () { Lock.show(); };
 
