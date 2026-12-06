@@ -1357,6 +1357,26 @@ button.nt-badge{border:0;cursor:pointer}
   .sheet-wrap.full #btnSnap{flex:1;max-width:min(100%,52vh);min-height:62px;font-size:18.5px}
   .sheet-wrap.full .cam-tools .btn .i{width:27px;height:27px}
 }
+/* v4.4.4: on a phone every panel is full screen just below the GO/7 bar, the page behind never moves,
+   and a panel can be swiped down to close it (the small bar at the top shows that) */
+.sheet{overscroll-behavior:contain}
+html.sheet-on{overflow:hidden} /* only <html>: hidden on <body> would unstick the GO/7 bar */
+.sheet-grab{display:none}
+@media (max-width:639px){
+  .sheet-grab{display:block;position:absolute;left:50%;top:7px;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:var(--line-2);z-index:3;pointer-events:none}
+  .sheet-wrap.full .sheet{max-width:none}
+  .sheet-wrap.full:not(.below) .sheet-grab{top:calc(6px + var(--st))}
+  .sheet-wrap.full.below{top:var(--sheet-top,0px)}
+  .sheet-wrap.full.below .sheet{border-radius:20px 20px 0 0;padding-top:24px;box-shadow:none}
+  .sheet-wrap.full.below .sheet-x{top:14px}
+  .sheet-wrap.full.below::before{content:'';position:absolute;left:0;right:0;top:0;height:24px;background:var(--night);opacity:0;transition:opacity .2s}
+  .sheet-wrap.full.below.open::before{opacity:1}
+  .sheet-wrap.drawer.full .sheet{padding:0;height:100%}
+  .sheet-wrap.drawer.full .nc-head{border-radius:20px 20px 0 0}
+  .sheet-wrap.drawer.full:not(.below) .nc-head{border-radius:0;padding-top:calc(22px + var(--st))}
+  .sheet-wrap.drawer .sheet-grab{background:rgba(255,255,255,.3)}
+  html.sheet-on .top{pointer-events:none}
+}
 html[data-fs="s"] #page,html[data-fs="s"] .sheet-body,html[data-fs="s"] .nc-list{zoom:.9}
 html[data-fs="l"] #page,html[data-fs="l"] .sheet-body,html[data-fs="l"] .nc-list{zoom:1.12}
 html[data-fs="xl"] #page,html[data-fs="xl"] .sheet-body,html[data-fs="xl"] .nc-list{zoom:1.25}
@@ -1467,7 +1487,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.4.3';
+var VERSION = '4.4.4';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1850,13 +1870,15 @@ function openSheet(html, opt) {
   var root = document.createElement('div');
   root.className = 'sheet-wrap' + (opt.cls ? ' ' + opt.cls : '');
   root.innerHTML = '<div class="sheet-bg" data-act="closeSheet"></div><div class="sheet ' + (opt.wide ? 'wide' : '') + '" role="dialog" aria-modal="true">' +
-    (opt.noClose ? '' : '<button class="sheet-x" data-act="closeSheet" aria-label="' + esc(t('close')) + '">' + icon('x') + '</button>') +
+    (opt.noClose ? '' : '<i class="sheet-grab" aria-hidden="true"></i><button class="sheet-x" data-act="closeSheet" aria-label="' + esc(t('close')) + '">' + icon('x') + '</button>') +
     '<div class="sheet-body">' + html + '</div></div>';
-  // v4.4: ទម្រង់បំពេញ (Check-in, សុំច្បាប់, ប្តូរថ្ងៃ ...) បើកពេញអេក្រង់លើទូរស័ព្ទ
-  var nIn = root.querySelectorAll('.sheet-body input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]),.sheet-body textarea,.sheet-body select').length;
-  if (opt.full !== false && !/drawer/.test(opt.cls || '') && (opt.full || nIn >= 2 || root.querySelector('.cam'))) root.classList.add('full');
+  // v4.4.4: លើទូរស័ព្ទ ផ្ទាំងទាំងអស់បើកពេញអេក្រង់ ក្រោមរបារ GO/7 (សំណួរខ្លី «បាទ/ទេ» និងលទ្ធផល នៅតូចដដែល)
+  var small = opt.small || /^\s*<div class="result/.test(html);
+  if (opt.full !== false && !small) root.classList.add('full');
   document.body.appendChild(root);
   S.sheet = { root: root, onClose: opt.onClose || null, noClose: !!opt.noClose };
+  sheetTop(root);
+  document.documentElement.classList.add('sheet-on');
   requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.add('open'); }); });
   var f = root.querySelector('[autofocus]');
   if (f) setTimeout(function () { try { f.focus(); } catch (e) {} }, 300);
@@ -1866,10 +1888,93 @@ function closeSheet(force) {
   var s = S.sheet;
   if (!s || (s.noClose && !force)) return;
   S.sheet = null;
+  document.documentElement.classList.remove('sheet-on');
   if (s.onClose) { try { s.onClose(); } catch (e) {} }
   s.root.classList.remove('open');
   setTimeout(function () { s.root.remove(); }, 260);
 }
+/** v4.4.4: ផ្ទាំងពេញអេក្រង់ចាប់ផ្តើមក្រោមរបារ GO/7 (ពេលចូលកម្មវិធីរួច) */
+function sheetTop(root) {
+  root = root || (S.sheet && S.sheet.root);
+  if (!root) return;
+  var tp = S.screen === 'app' ? document.querySelector('.top') : null, h = 0;
+  if (root.classList.contains('full') && tp && window.innerWidth < 640) {
+    var b = tp.getBoundingClientRect();
+    if (b.height > 0 && b.bottom > 0 && b.bottom < window.innerHeight / 3) h = Math.round(b.bottom);
+  }
+  root.classList.toggle('below', h > 0);
+  root.style.setProperty('--sheet-top', h + 'px');
+}
+window.addEventListener('resize', function () { clearTimeout(S.timers.sheetTop); S.timers.sheetTop = setTimeout(function () { sheetTop(); }, 100); });
+/** v4.4.4: ពេលផ្ទាំងបើក ទំព័រខាងក្រោយមិនរំកិលទេ · អូសផ្ទាំងចុះក្រោមដើម្បីបិទ (ដូចផ្ទាំងរបស់ iPhone)
+ *  ប្រអប់ដែលរំកិលបានក្នុងផ្ទាំង នៅរំកិលធម្មតា · បន្ទះគូរ Pattern / លេខ PIN / កាមេរ៉ា មិនប៉ះពាល់ */
+var SheetSwipe = {
+  on: false,
+  canScroll: function (el, ax) {
+    var st = getComputedStyle(el);
+    return ax === 'y' ? /(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 1
+      : /(auto|scroll)/.test(st.overflowX) && el.scrollWidth > el.clientWidth + 1;
+  },
+  end: function () {
+    var G = SheetSwipe;
+    if (!G.on) return;
+    G.on = false;
+    if (!G.drag) return;
+    G.drag = false;
+    var sh = G.sheet, bg = G.root.querySelector('.sheet-bg'), h = sh.offsetHeight || 600;
+    var close = S.sheet && S.sheet.root === G.root && (G.d > Math.min(150, h * 0.28) || (G.v > 0.45 && G.d > 36));
+    sh.style.transition = ''; if (bg) { bg.style.transition = ''; bg.style.opacity = ''; }
+    if (close) closeSheet();
+    sh.style.transform = ''; // ផ្ទាំងរអិលចុះពីកន្លែងដែលវានៅ ឬត្រឡប់មកវិញ
+  }
+};
+document.addEventListener('touchstart', function (e) {
+  var G = SheetSwipe, s = S.sheet, tg = e.target;
+  G.on = false; G.guard = false;
+  // ប្រអប់សួរពាក្យសម្ងាត់ (មិនរំកិល) → កុំឱ្យទំព័រខាងក្រោយរំកិល
+  if (tg && tg.closest && tg.closest('.pwask') && e.touches.length === 1) { G.on = true; G.guard = true; return; }
+  if (!s || e.touches.length !== 1 || !s.root.isConnected || !s.root.contains(tg)) return;
+  G.on = true; G.dir = ''; G.drag = false; G.d = 0; G.v = 0;
+  G.root = s.root; G.sheet = s.root.querySelector('.sheet');
+  G.x0 = e.touches[0].clientX; G.y0 = G.ly = e.touches[0].clientY; G.lt = Date.now();
+  G.own = !!(tg.closest && tg.closest('.pat,.keypad,canvas,video,input[type=range],[data-noswipe]'));
+  G.ys = []; G.xs = [];
+  for (var el = tg; el && el !== s.root; el = el.parentElement) {
+    if (el.nodeType !== 1) continue;
+    if (G.canScroll(el, 'y')) G.ys.push(el);
+    if (G.canScroll(el, 'x')) G.xs.push(el);
+  }
+  G.can = !s.noClose && !G.own && !(tg.closest && tg.closest('textarea:focus'));
+}, { passive: true });
+document.addEventListener('touchmove', function (e) {
+  var G = SheetSwipe;
+  if (!G.on || e.touches.length !== 1) return;
+  if (G.guard) { if (e.cancelable) e.preventDefault(); return; }
+  if (!S.sheet || S.sheet.root !== G.root) { G.on = false; return; }
+  if (G.own) return;
+  var x = e.touches[0].clientX, y = e.touches[0].clientY, dx = x - G.x0, dy = y - G.y0;
+  if (!G.dir) { if (!dx && !dy) return; G.dir = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'; }
+  if (G.dir === 'x') { if (!G.xs.length && e.cancelable) e.preventDefault(); return; }
+  var atTop = G.ys.every(function (el) { return el.scrollTop <= 0; });
+  if (G.drag || (dy > 0 && G.can && atTop && e.cancelable)) {
+    if (e.cancelable) e.preventDefault();
+    if (!G.drag) {
+      G.drag = true; G.y0 = y; G.sheet.style.transition = 'none';
+      var b0 = G.root.querySelector('.sheet-bg'); if (b0) b0.style.transition = 'none';
+    }
+    var d = Math.max(0, y - G.y0), now = Date.now(), bg = G.root.querySelector('.sheet-bg');
+    if (now > G.lt) { G.v = (y - G.ly) / (now - G.lt); G.ly = y; G.lt = now; }
+    G.d = d;
+    G.sheet.style.transform = 'translateY(' + d + 'px)';
+    if (bg) bg.style.opacity = String(Math.max(0, 1 - d / ((G.sheet.offsetHeight || 600) * 0.9)));
+    return;
+  }
+  // ប្រអប់ដែលអាចរំកិលទៅទិសនេះ ទទួលការអូស · បើគ្មាន → គ្មានអ្វីរំកិលទេ (ទំព័រខាងក្រោយនៅស្ងៀម)
+  var ok = G.ys.some(function (el) { return dy < 0 ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0; });
+  if (!ok && e.cancelable) e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchend', SheetSwipe.end, { passive: true });
+document.addEventListener('touchcancel', SheetSwipe.end, { passive: true });
 function ask(o) {
   return new Promise(function (resolve) {
     var done = false;
@@ -1878,7 +1983,7 @@ function ask(o) {
       (o.input ? '<label class="field"><span>' + esc(o.inputLabel || '') + '</span><textarea class="input" id="askIn" rows="3" placeholder="' + esc(o.placeholder || '') + '" autofocus></textarea></label>' : '') +
       '<div class="btn-row"><button class="btn ghost" data-act="askNo">' + esc(o.cancel || t('cancel')) + '</button>' +
       '<button class="btn ' + (o.danger ? 'danger' : 'primary') + '" data-act="askYes">' + esc(o.ok || t('ok')) + '</button></div>',
-      { onClose: function () { fin(null); } });
+      { small: true, onClose: function () { fin(null); } });
     S.askFin = function (yes) {
       var v = yes ? (o.input ? ($('#askIn') ? $('#askIn').value.trim() : '') : true) : null;
       fin(v); closeSheet();
@@ -7322,7 +7427,7 @@ var Mock = (function () {
   function payParts(r) { return { s: r2((+r.salaryPay || 0) + (+r.unusedPay || 0) + (+r.adjSalary || 0)), m: r2((+r.mealPay || 0) + (+r.adjMeal || 0)), r: r2((+r.rentPay || 0) + (+r.adjRent || 0)) }; }
 
   var H = {
-    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.3' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
+    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.4' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
     login: function (c, d) {
       var e = empById(String(d.empId || '').trim()), pin = String(d.pin || '').trim();
       if (!d.empId || !pin) throw E('MISSING', 'Please enter your User and password');
