@@ -170,7 +170,7 @@ textarea.input{min-height:84px;resize:vertical;line-height:1.55}
 .auth-foot{text-align:center;font-size:12.5px;color:var(--muted);margin:auto 0 0;padding:24px 0 calc(16px + var(--sb))}
 .lang-sw .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
 .lang-sw .seg button{color:#AEB9D6}
-.lang-sw .seg button.on{background:#fff;color:#0F1B3D}
+.lang-sw .seg button.on,:root[data-theme="dark"] .lang-sw .seg button.on{background:#fff;color:#0F1B3D}
 .demo-hints{margin-top:16px;border-top:1px dashed var(--line-2);padding-top:14px}
 .demo-hints .chips{margin-top:8px}
 .pin-rules{font-size:13.5px;color:var(--muted);margin:-4px 0 12px;padding-left:18px}
@@ -5398,7 +5398,7 @@ function drawPayroll() {
   var head = function (k, label, cls) { return '<th class="sort' + (cls ? ' ' + cls : '') + '" data-act="paySort" data-k="' + k + '">' + esc(t(label)) + (p.sort === k ? (p.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>'; };
   var html = payStatus(d) +
     '<div class="stats s4">' + stat(all.length, 'pay_staff') + stat(money(sum('total'), cur), 'pay_total_pay', 'ok') + stat(sum('unpaid'), 'pay_unpaid', sum('unpaid') ? 'bad' : '') + stat(s4[0], s4[1], s4[0] ? s4[2] : '') + '</div>' +
-    '<section class="panel pay-rules-panel"><div class="panel-h"><h2>' + esc(t('pay_rules_title')) + '</h2><button class="btn ghost sm" data-act="payRules">' + icon(d.canEdit ? 'edit' : 'eye', 'i-sm') + esc(t(d.canEdit ? 'pay_change' : 'pay_view')) + '</button></div>' + payRuleChips(d) + '</section>' +
+    '<section class="panel pay-rules-panel"><div class="panel-h"><h2>' + esc(t('pay_rules_title')) + '</h2><button class="btn ghost sm" data-act="payRules">' + icon(d.canRules ? 'edit' : 'eye', 'i-sm') + esc(t(d.canRules ? 'pay_change' : 'pay_view')) + '</button></div>' + payRuleChips(d) + '</section>' +
     (noPay ? '<div class="note" style="margin-bottom:12px">' + icon('info') + '<div>' + esc(t('pay_no_salary', { n: noPay })) + (d.canEdit ? ' ' + esc(t('pay_no_salary_hint')) : '') + '</div></div>' : '') +
     '<div class="filters"><input class="input" id="payQ" type="search" placeholder="' + esc(t('search')) + '" value="' + esc(p.q || '') + '">' + payLegend() + '</div>' +
     '<div class="tbl-wrap"><table class="tbl pay-tbl' + (d.paid ? ' wide' : '') + '"><thead><tr>' + head('name', 'name') + '<th class="c-days">' + esc(t('pay_days')) + '</th>' +
@@ -5597,7 +5597,7 @@ ACT.payReopen = async function () {
 ACT.payRules = function () {
   var d = S.pay && S.pay.d;
   if (!d) return;
-  var r = d.rules, ro = !d.canEdit ? 'disabled' : '';
+  var r = d.rules, ro = !d.canRules ? 'disabled' : ''; // v4.4.3: System Admin, Manager, HR
   var sel = function (id, key, opts, pre) {
     return '<select class="input" id="' + id + '" ' + ro + '>' + opts.map(function (o) { return '<option value="' + o + '" ' + (String(r[key]) === o ? 'selected' : '') + '>' + esc(t(pre + o)) + '</option>'; }).join('') + '</select>';
   };
@@ -5605,7 +5605,7 @@ ACT.payRules = function () {
   var num = function (id, v, max) { return '<input class="input" id="' + id + '" type="number" min="0" max="' + max + '" step="1" inputmode="numeric" value="' + esc(v) + '" ' + ro + '>'; };
   var txt = function (id, v, max, ph) { return '<input class="input" id="' + id + '" maxlength="' + max + '" value="' + esc(v || '') + '" placeholder="' + esc(ph || '') + '" ' + ro + '>'; };
   var row = function (label, hint, ctl) { return '<div class="set-row"><div class="grow"><div class="t1">' + esc(label) + '</div>' + (hint ? '<div class="t2">' + esc(hint) + '</div>' : '') + '</div><div class="ctl">' + ctl + '</div></div>'; };
-  openSheet('<h3>' + esc(t('pay_rules_title')) + '</h3><p class="sub">' + esc(t(d.canEdit ? 'pay_rules_sub' : 'pay_rules_ro')) + '</p>' +
+  openSheet('<h3>' + esc(t('pay_rules_title')) + '</h3><p class="sub">' + esc(t(d.canRules ? 'pay_rules_sub' : 'pay_rules_ro')) + '</p>' +
     (d.closed ? '<div class="note ok" style="margin-bottom:10px">' + icon('lock') + '<div>' + esc(t('pay_rules_closed')) + '</div></div>' : '') +
     row(t('pay_r_off'), t('pay_r_off_d'), num('prOff', r.offPerMonth, 31)) +
     row(t('pay_r_extra'), t('pay_r_extra_d'), sel('prExtra', 'extraOff', ['BORROW', 'UNPAID'], 'pay_extra_')) +
@@ -5624,7 +5624,7 @@ ACT.payRules = function () {
     row(t('pay_r_dept'), '', txt('prDept', r.dept, 100, 'GO / 7   DEPARTMENT')) +
     row(t('pay_r_prepared'), t('pay_r_prepared_d'), txt('prPrepared', r.preparedBy, 150, '')) +
     row(t('pay_r_payday'), t('pay_r_payday_d'), num('prPayDay', r.payDay || 25, 31)) +
-    (d.canEdit ? '<div class="btn-row"><button class="btn ghost" data-act="closeSheet">' + esc(t('cancel')) + '</button><button class="btn primary" data-act="payRulesSave">' + icon('check') + esc(t('pay_rules_save')) + '</button></div>' : ''),
+    (d.canRules ? '<div class="btn-row"><button class="btn ghost" data-act="closeSheet">' + esc(t('cancel')) + '</button><button class="btn primary" data-act="payRulesSave">' + icon('check') + esc(t('pay_rules_save')) + '</button></div>' : ''),
     { wide: true });
 };
 ACT.payRulesSave = async function (el) {
@@ -6893,7 +6893,7 @@ var Mock = (function () {
   var PROTECTED = ['SUPER_ADMIN', 'MANAGER', 'HR'];
   var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
     adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', myPhoto: '', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
-    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'editPay', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
+    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'payroll', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
     auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
     backupKeyCreate: 'secrets', backupKeyRevoke: 'secrets', dayOffReset: 'editPay', pushKey: 'any', pushSubscribe: 'any', pushUnsubscribe: 'any', pushTest: '', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
     firstSetup: 'pub', adminRecover: 'pub', dataLogs: 'editData', dataLogSave: 'editData', dataLogDelete: 'editData', dataLogAdd: 'editData', dataReqSave: 'editData', dataReqDelete: 'editData',
@@ -7883,7 +7883,7 @@ var Mock = (function () {
       }
       if (d.export) audit(c, 'PAYROLL_EXPORT', month, out.rows.length + ' staff');
       var ed = c.perms.indexOf('editPay') !== -1;
-      return Object.assign(out, { notes: noteSum(c), canPaid: ed && !out.closed && month <= today().slice(0, 7) && !!out.last, canEdit: ed && !out.closed, canClose: ed && !out.closed && month < today().slice(0, 7),
+      return Object.assign(out, { notes: noteSum(c), canPaid: ed && !out.closed && month <= today().slice(0, 7) && !!out.last, canEdit: ed && !out.closed, canRules: ['SUPER_ADMIN', 'MANAGER', 'HR'].indexOf(c.role) !== -1 && !out.closed, canClose: ed && !out.closed && month < today().slice(0, 7),
         canReopen: !!out.closed && c.perms.indexOf('secrets') !== -1 && !(db.payClose || {})[shiftMonth(month, 1)], selfId: c.emp.id, isSuper: c.role === 'SUPER_ADMIN', by: c.emp.name, company: st().COMPANY_NAME || '', head: payHead(payRules(), st().COMPANY_NAME) });
     },
     payClose: function (c, d) {
@@ -8029,6 +8029,7 @@ var Mock = (function () {
       return { done: true, mark: mark };
     },
     payRulesSave: function (c, d) {
+      if (['SUPER_ADMIN', 'MANAGER', 'HR'].indexOf(c.role) === -1) throw E('NO_PERMISSION', 'Only the System Admin, Manager and HR can change pay rules');
       var r = d.rules || {}, next = payRules();
       Object.keys(PAY_ENUM).forEach(function (k) { if (r[k] === undefined) return; if (PAY_ENUM[k].indexOf(String(r[k])) === -1) throw E('BAD_PAY', 'Invalid pay rule'); next[k] = String(r[k]); });
       [['offPerMonth', 31, 'Day off per month must be 0–31'], ['borrowMax', 366, 'Day off you can borrow in a year must be 0–366']].forEach(function (x) {
@@ -9209,7 +9210,7 @@ L.en = {
   pay_change: "Change",
   pay_view: "View",
   pay_rules_sub: "How the app counts days and pay. The rules apply to every month you open.",
-  pay_rules_ro: "Only HR and the System Admin can change pay rules.",
+  pay_rules_ro: "Only the System Admin, Manager and HR can change pay rules.",
   pay_r_off: "Day off per month",
   pay_r_off_d: "Days off each person can take without losing pay",
   pay_r_div: "Daily rate",
@@ -9827,7 +9828,7 @@ L.vi = {
   pay_change: "Thay đổi",
   pay_view: "Xem",
   pay_rules_sub: "Cách ứng dụng đếm ngày và tính lương. Áp dụng cho mọi tháng bạn mở.",
-  pay_rules_ro: "Chỉ HR và System Admin mới đổi được cách tính lương.",
+  pay_rules_ro: "Chỉ System Admin, Manager và HR mới đổi được cách tính lương.",
   pay_r_off: "Số ngày nghỉ mỗi tháng",
   pay_r_off_d: "Số ngày mỗi người được nghỉ mà không bị trừ lương",
   pay_r_div: "Lương ngày",
