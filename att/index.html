@@ -1368,14 +1368,15 @@ html[data-fs] body.fs-on #page{zoom:1}
 .ptr.go .i{animation:spin .75s linear infinite}
 @media (min-width:980px){.ptr{left:calc(50% + 120px)}}
 /* v4.4.2: PIN screen sized from the screen itself (width and height), so it fills the phone even when the page is zoomed out */
-.keypad{--kp:clamp(60px,min(23vw,10.4vh),132px);grid-template-columns:repeat(3,var(--kp));gap:calc(var(--kp)*.17) calc(var(--kp)*.3);margin-top:calc(var(--kp)*.16)}
-@supports (height:1dvh){.keypad{--kp:clamp(60px,min(23vw,10.4dvh),132px)}}
-.keypad button{width:var(--kp);height:var(--kp);font-size:calc(var(--kp)*.4)}
+/* v4.4.3: a little smaller and in proportion with the screen (like the iPhone passcode keypad): ~82 pt keys on a Pro Max */
+.keypad{--kp:clamp(60px,min(19vw,8.6vh),112px);grid-template-columns:repeat(3,var(--kp));gap:calc(var(--kp)*.2) calc(var(--kp)*.36);margin-top:calc(var(--kp)*.2)}
+@supports (height:1dvh){.keypad{--kp:clamp(60px,min(19vw,8.6dvh),112px)}}
+.keypad button{width:var(--kp);height:var(--kp);font-size:calc(var(--kp)*.42)}
 .keypad button.k-fn{font-size:calc(var(--kp)*.19)}
 .keypad button.k-fn .i{width:calc(var(--kp)*.36);height:calc(var(--kp)*.36)}
 .lock-main{max-width:min(100%,600px);padding:12px 16px 4px}
-.lock-av{width:clamp(66px,min(24vw,11vh),140px);height:clamp(66px,min(24vw,11vh),140px);font-size:clamp(23px,min(8.4vw,3.9vh),50px)}
-.lock h1{font-size:clamp(22px,min(6.6vw,3.1vh),38px);margin-top:clamp(8px,1.8vh,20px)}
+.lock-av{width:clamp(64px,min(20vw,9vh),120px);height:clamp(64px,min(20vw,9vh),120px);font-size:clamp(23px,min(7vw,3.2vh),44px)}
+.lock h1{font-size:clamp(22px,min(6.2vw,2.9vh),34px);margin-top:clamp(8px,1.8vh,20px)}
 .lock-sub{font-size:clamp(15px,min(4.4vw,2.1vh),24px)}
 .lock-err{font-size:clamp(14px,min(4vw,1.9vh),22px)}
 .pin-dots{gap:clamp(16px,5vw,30px);height:auto;margin:clamp(12px,2.4vh,30px) 0 clamp(4px,.8vh,10px)}
@@ -1384,8 +1385,8 @@ html[data-fs] body.fs-on #page{zoom:1}
 .lock-foot{font-size:clamp(12.5px,3.4vw,17px)}
 .pat{width:min(86vw,48vh,560px)}
 @media (max-height:720px){
-  .keypad{--kp:clamp(56px,min(22vw,9.2vh),132px)}
-  @supports (height:1dvh){.keypad{--kp:clamp(56px,min(22vw,9.2dvh),132px)}}
+  .keypad{--kp:clamp(56px,min(19vw,8.8vh),112px)}
+  @supports (height:1dvh){.keypad{--kp:clamp(56px,min(19vw,8.8dvh),112px)}}
   .lock-av{width:clamp(52px,8.6vh,140px);height:clamp(52px,8.6vh,140px);font-size:clamp(19px,3vh,50px)}
   .lock h1{margin-top:6px}
   .pin-dots{margin:10px 0 2px}
@@ -1406,8 +1407,8 @@ html:has(#lockScr),html:has(#lockScr) body{background:#0A1330}
 .lock.tight .lock-err{min-height:20px;margin-top:2px}
 .lock.tight .lock-foot{padding-top:0;gap:0;padding-bottom:calc(8px + var(--sb))}
 .lock.tight .lock .linkish,.lock.tight .linkish{padding:6px 12px}
-.sheet .keypad{--kp:clamp(58px,min(21vw,8.4vh),112px)}
-@supports (height:1dvh){.sheet .keypad{--kp:clamp(58px,min(21vw,8.4dvh),112px)}}
+.sheet .keypad{--kp:clamp(56px,min(18vw,7.8vh),104px)}
+@supports (height:1dvh){.sheet .keypad{--kp:clamp(56px,min(18vw,7.8dvh),104px)}}
 .sheet .pat{width:min(80vw,40vh,440px)}
 .zoom-note{margin:0 0 14px}
 .zoom-note ol{margin:6px 0 0;padding-left:20px}
@@ -3299,7 +3300,8 @@ function drawHistory(d) {
     '<div><b class="' + (s.missed ? 'bad-t' : '') + '">' + s.missed + '</b><span>' + esc(t('sum_missed')) + '</span></div><div><b>' + (Math.round(s.workMin / 6) / 10) + '</b><span>' + esc(t('sum_hours')) + '</span></div></div>' +
     '<div class="cols side-r"><section class="panel"><div class="panel-h"><h2>' + esc(t('roster_month')) + '</h2></div>' + (d.roster ? cal : emptyBox('cal', t('no_roster_me'))) +
     legendHtml() + '</section>' +
-    '<section class="panel" data-pv><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' + list + '</section></div>';
+    '<section class="panel" data-pv><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' +
+      (keys.length && d.photoDays ? '<p class="small muted" style="margin:-4px 0 4px">' + icon('image', 'i-sm') + ' ' + esc(t('hist_ph_note')) + '</p>' : '') + list + '</section></div>';
   PV.thumbs($('#histBody')); // v4.4.2: រូប Check-in/out របស់ខ្លួនឯង
 }
 
@@ -7469,12 +7471,12 @@ var Mock = (function () {
     },
     myHistory: function (c, d) {
       var m = /^\d{4}-\d{2}$/.test(d.month || '') ? d.month : today().slice(0, 7);
-      var list = db.logs.filter(function (l) { return live(l) && l.empId === c.emp.id && l.date.slice(0, 7) === m; }).map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0, workMin: +l.workMin || 0, reason: l.reason, flags: l.flags, id: l.logId, photo: true }; });
+      var list = db.logs.filter(function (l) { return live(l) && l.empId === c.emp.id && l.date.slice(0, 7) === m; }).map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0, workMin: +l.workMin || 0, reason: l.reason, flags: l.flags, id: l.logId, photo: l.date > addDays(today(), -31) }; });
       var sum = { days: 0, late: 0, lateMin: 0, early: 0, missed: 0, workMin: 0 };
       list.forEach(function (r) { if (r.action === 'IN') { sum.days++; if (r.status === 'LATE') { sum.late++; sum.lateMin += r.lateMin; } } else { if (r.status === 'EARLY') sum.early++; if (r.status === 'MISSED_OUT') sum.missed++; sum.workMin += r.workMin; } });
       var rm = db.roster[m] && db.roster[m][c.emp.id], roster = null;
       if (rm) { roster = {}; rm.forEach(function (x, i) { roster[i + 1] = x; }); }
-      return { month: m, list: list.reverse(), summary: sum, roster: roster };
+      return { month: m, list: list.reverse(), summary: sum, roster: roster, photoDays: 31 };
     },
     myRequests: function (c) { return db.reqs.filter(function (r) { return !r.deleted && r.empId === c.emp.id; }).slice(-50).reverse().map(reqPub); },
     requestLeave: function (c, d) {
@@ -7658,8 +7660,8 @@ var Mock = (function () {
         if (!live(l) || !ids[l.empId]) return;
         var sd = l.shiftDate || l.date; if (sd.slice(0, 7) !== m) return;
         var byDay = logs[l.empId] = logs[l.empId] || {}, dd = +sd.slice(8, 10), o = byDay[dd] = byDay[dd] || {};
-        if (l.action === 'IN' && !o.in) o.in = { t: String(l.time).slice(0, 5), late: +l.lateMin || 0, sh: l.shift, p: admin ? '' : l.logId, d: l.date };
-        if (l.action === 'OUT') o.out = { t: String(l.time).slice(0, 5), st: l.status, early: +l.earlyMin || 0, work: +l.workMin || 0, p: admin ? '' : l.logId, d: l.date };
+        if (l.action === 'IN' && !o.in) o.in = { t: String(l.time).slice(0, 5), late: +l.lateMin || 0, sh: l.shift, p: admin || l.date <= addDays(today(), -31) ? '' : l.logId, d: l.date };
+        if (l.action === 'OUT') o.out = { t: String(l.time).slice(0, 5), st: l.status, early: +l.earlyMin || 0, work: +l.workMin || 0, p: admin || l.date <= addDays(today(), -31) ? '' : l.logId, d: l.date };
         if (l.flags && l.flags !== 'NO_GPS' && l.flags !== 'AUTO_CLOSED') o.flag = l.flags;
       });
       db.reqs.forEach(function (r) { if (r.deleted || r.status !== 'APPROVED' || !ids[r.empId]) return; for (var x = r.from, i = 0; x <= r.to && i < 62; x = addDays(x, 1), i++) if (x.slice(0, 7) === m) (leave[r.empId] = leave[r.empId] || {})[+x.slice(8, 10)] = r.type; });
@@ -8245,6 +8247,7 @@ var Mock = (function () {
     },
     myPhoto: function (c, d) { // v4.4.2: តែរូបខ្លួនឯង
       var l = db.logs.filter(function (x) { return x.logId === d.logId && x.empId === c.emp.id && live(x); })[0]; if (!l) throw E('NOT_FOUND', 'Record not found');
+      if (l.date <= addDays(today(), -31)) throw E('PHOTO_OLD', 'You can see your own photos from the last month only');
       return this.adminPhoto(c, d);
     },
     adminPhoto: function (c, d) {
@@ -9097,6 +9100,8 @@ L.en = {
   e_TOO_SOON: "Already reminded. Please wait 10 minutes",
   e_TG_FAIL: "Sending to Telegram failed",
   e_NO_PHOTO: "This record has no photo",
+  e_PHOTO_OLD: "You can see your own photos from the last month only",
+  hist_ph_note: "Tap a photo to see it. Your own photos can be opened for one month.",
   pv_hint: "Swipe left or right for the next staff · swipe down to close · double tap to zoom",
   pv_hint1: "Swipe down to close · double tap to zoom",
   pv_hint_own: "Swipe left or right for your next photo · swipe down to close · double tap to zoom",
@@ -9722,7 +9727,7 @@ L.vi = {
   e_NOT_FOUND: 'Không tìm thấy dữ liệu', e_NOT_PENDING: 'Đơn này đã được xử lý', e_BAD_ID: 'Mã nhân viên 2–30 ký tự (chữ/số)', e_BAD_NAME: 'Vui lòng nhập họ tên', e_DUP_ID: 'Mã nhân viên đã tồn tại',
   e_BAD_REPORTS_TO: 'Quản lý không hợp lệ', e_NO_ROSTER: 'Chưa có lịch ca tháng này', e_BAD_TOKEN: 'Bot Token không hợp lệ', e_BAD_URL: 'Hãy nhập Web App URL (kết thúc bằng /exec)',
   e_TG_NOT_SETUP: 'Admin chưa kết nối Telegram Bot', e_NO_TELEGRAM: 'Nhân viên chưa liên kết Telegram', e_TOO_SOON: 'Đã nhắc rồi, vui lòng đợi 10 phút', e_TG_FAIL: 'Gửi Telegram thất bại',
-  e_NO_PHOTO: 'Bản ghi này không có ảnh', pv_hint: 'Vuốt trái hoặc phải để xem nhân viên tiếp theo · vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint1: 'Vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint_own: 'Vuốt trái hoặc phải để xem ảnh tiếp theo của bạn · vuốt xuống để đóng · chạm hai lần để phóng to', e_BAD_ACTION: 'Thao tác không hợp lệ', e_BAD_EDIT: 'Dữ liệu sửa không hợp lệ',
+  e_NO_PHOTO: 'Bản ghi này không có ảnh', e_PHOTO_OLD: 'Bạn chỉ xem được ảnh của mình trong một tháng gần nhất', hist_ph_note: 'Chạm vào ảnh để xem. Ảnh của bạn xem được trong một tháng.', pv_hint: 'Vuốt trái hoặc phải để xem nhân viên tiếp theo · vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint1: 'Vuốt xuống để đóng · chạm hai lần để phóng to', pv_hint_own: 'Vuốt trái hoặc phải để xem ảnh tiếp theo của bạn · vuốt xuống để đóng · chạm hai lần để phóng to', e_BAD_ACTION: 'Thao tác không hợp lệ', e_BAD_EDIT: 'Dữ liệu sửa không hợp lệ',
   prev: "Trước",
   next: "Sau",
   pick_month: "Chọn tháng",
