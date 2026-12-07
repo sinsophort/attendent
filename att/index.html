@@ -1521,7 +1521,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.5.0';
+var VERSION = '4.5.1';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -2038,7 +2038,8 @@ document.addEventListener('click', function (ev) {
   if (!el) return;
   if (el.disabled || el.getAttribute('aria-disabled') === 'true') { if (ACT[el.dataset.act + 'Blocked']) ACT[el.dataset.act + 'Blocked'](el, ev); return; }
   var fn = ACT[el.dataset.act];
-  if (fn) { ev.preventDefault(); fn(el, ev); }
+  // v4.5.1: label[data-hap] (ញ័រ iPhone) ត្រូវការ default របស់ label ដើម្បីចុច Switch → កុំ preventDefault
+  if (fn) { if (!(ev.target.closest && ev.target.closest('label[data-hap]'))) ev.preventDefault(); fn(el, ev); }
 });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.sheet) closeSheet(); });
 ACT.closeSheet = function () { closeSheet(); };
@@ -2089,7 +2090,7 @@ var Splash = {
     clearTimeout(S.timers.spSlow);
     var b = $('.splash-bottom');
     b.innerHTML = '<div class="splash-err">' + icon('alert') + '<div>' + esc(msg) + '</div><button class="btn primary" id="spRetry">' + esc(t('retry')) + '</button><div class="splash-foot">GO/7 Attendance v' + VERSION + '</div></div>';
-    $('#spRetry').onclick = function () { location.reload(); };
+    $('#spRetry').onclick = function () { appReload(); };
   },
   hide: function () {
     clearInterval(S.timers.spClock); clearInterval(S.timers.spTip); clearTimeout(S.timers.spSlow);
@@ -2324,6 +2325,8 @@ ACT.logout = async function () {
   location.hash = '';
   showLogin();
 };
+/** v4.5.1: App reload ខ្លួនឯង (Update / Retry) → មិនសួរ PIN ម្តងទៀតទេ (sessionStorage បាត់ពេលបិទ App) */
+function appReload() { try { sessionStorage.setItem('go7_rl', String(Date.now())); } catch (e) {} location.reload(); }
 function stopTimers() { ['tick', 'auto', 'closed', 'poll', 'page', 'idle'].forEach(function (k) { clearInterval(S.timers[k]); }); }
 
 /* ---------------- ចេញស្វ័យប្រវត្តិពេលទុកចោល (System Admin / Manager / HR) ---------------- */
@@ -2331,7 +2334,7 @@ var Idle = {
   last: Date.now(),
   /** នាទីទុកចោល៖ Admin (ADMIN_IDLE_MIN) · មាន PIN/Pattern → QUICK_LOCK_MIN (យកតូចជាង) */
   min: function () {
-    var a = S.profile ? +S.profile.idleMin || 0 : 0, q = Quick.mine() ? (Quick.lockMin() || 1) : 0;
+    var a = S.profile ? +S.profile.idleMin || 0 : 0, q = Quick.mine() ? (Quick.lockMin() || Quick.maxMin()) : 0;
     return a && q ? Math.min(a, q) : a || q;
   },
   start: function () {
@@ -8981,7 +8984,7 @@ async function start() {
   if (isFinite(off)) S.offset = off;
   // v4.3: ទូរស័ព្ទនេះមាន PIN/Pattern ហើយទុកចោលលើស X នាទី → ចាក់សោ (មិនបង្ហាញទិន្នន័យមុនវាយ PIN)
   var quickQ = Quick.get();
-  if (quickQ && S.token && Quick.stale()) setToken(null, false);
+  if (quickQ && S.token && Quick.stale(true)) setToken(null, false);
   var cachedHome = S.token ? Cache.get('home', String(store.get('go7_uid') || '').toLowerCase()) : null;
   var pBoot = call('boot').catch(function (e) { return { __e: e }; });
   var pHome = S.token ? call('home').catch(function (e) { return { __e: e }; }) : null;
@@ -9291,7 +9294,7 @@ L.en = {
   loc_test: "Test Location now",
   hap_title: "Vibrate on PIN keys",
   hap_sub: "A light tap each time you press a number",
-  hap_sub_ios: "A light tap each time you press a number (iPhone with iOS 18 or newer)",
+  hap_sub_ios: "A light tap each time you press a PIN number. iPhone needs iOS 18 or newer and Settings → Sounds & Haptics → System Haptics on",
   hap_on: "On",
   hap_off: "Off",
   geo_off: "Your phone can't find its location. Turn on GPS / Location Services in your phone settings and try again.",
@@ -10268,7 +10271,7 @@ L.vi = {
   loc_test: 'Thử Vị trí ngay',
   hap_title: 'Rung khi bấm phím PIN',
   hap_sub: 'Rung nhẹ mỗi lần bấm số',
-  hap_sub_ios: 'Rung nhẹ mỗi lần bấm số (iPhone iOS 18 trở lên)',
+  hap_sub_ios: 'Rung nhẹ mỗi lần bấm số PIN. iPhone cần iOS 18 trở lên và bật Cài đặt → Âm thanh & Cảm ứng → Cảm ứng hệ thống',
   hap_on: 'Bật',
   hap_off: 'Tắt',
   geo_off: 'Điện thoại không lấy được vị trí. Hãy bật GPS / Dịch vụ định vị trong cài đặt rồi thử lại.',
@@ -11617,8 +11620,8 @@ Object.assign(L.en, {
   sd_QUICK_UNLOCK: "Staff can open the phone app with a 4 or 6-digit PIN or a pattern instead of the password",
   s_ONE_SIGNIN: "One sign-in at a time",
   sd_ONE_SIGNIN: "Signing in on another phone or browser signs the account out everywhere else. The old one is told why",
-  s_QUICK_LOCK_MIN: "Lock the phone app after (minutes)",
-  sd_QUICK_LOCK_MIN: "With a PIN or pattern on, the app locks after this many minutes without use and asks for it again",
+  s_QUICK_LOCK_MIN: "Longest lock time a phone can pick (minutes)",
+  sd_QUICK_LOCK_MIN: "With a PIN or pattern on, the app asks for it every time it opens. A person can instead pick a time on their phone, up to this many minutes. Left open without use, the app also locks after this time",
   s_ADMIN_IDLE_MIN: "Auto sign-out on a computer (minutes)",
   sd_ADMIN_IDLE_MIN: "Anyone using a computer is signed out after this many minutes without use (0 = never). Phones don't sign out by themselves",
   rp_staffNotes: "Staff notes", rp_staffNotes_d: "Write private notes on staff names, with a reminder month",
@@ -11640,6 +11643,7 @@ Object.assign(L.en, {
   qk_on: "On",
   qk_on_sub: "{t} on this phone · locks after {n} min without use",
   qk_off_sub: "Open the app with a PIN or pattern instead of your password. It locks after {n} min without use",
+  qk_off_sub_open: "Open the app with a PIN or pattern instead of your password. It asks for it every time you open the app",
   qk_phone_only: "PIN and pattern work in the phone app only",
   qk_setup: "Set up",
   qk_change: "Change",
@@ -11794,8 +11798,8 @@ Object.assign(L.vi, {
   sd_QUICK_UNLOCK: "Nhân viên có thể mở ứng dụng điện thoại bằng PIN 4 hoặc 6 số hay hình vẽ thay cho mật khẩu",
   s_ONE_SIGNIN: "Mỗi lúc chỉ đăng nhập một nơi",
   sd_ONE_SIGNIN: "Đăng nhập trên điện thoại hoặc trình duyệt khác sẽ đăng xuất tài khoản ở mọi nơi còn lại. Nơi cũ được báo lý do",
-  s_QUICK_LOCK_MIN: "Khóa ứng dụng điện thoại sau (phút)",
-  sd_QUICK_LOCK_MIN: "Khi bật PIN hoặc hình vẽ, ứng dụng tự khóa sau số phút không sử dụng này và hỏi lại",
+  s_QUICK_LOCK_MIN: "Thời gian khóa dài nhất điện thoại được chọn (phút)",
+  sd_QUICK_LOCK_MIN: "Khi bật PIN hoặc hình vẽ, ứng dụng hỏi lại mỗi lần mở. Mỗi người có thể chọn một khoảng thời gian trên điện thoại, tối đa bằng số phút này. Để mở mà không dùng, ứng dụng cũng tự khóa sau thời gian này",
   s_ADMIN_IDLE_MIN: "Tự đăng xuất trên máy tính (phút)",
   sd_ADMIN_IDLE_MIN: "Ai dùng máy tính cũng bị đăng xuất sau số phút không sử dụng này (0 = không bao giờ). Điện thoại không tự đăng xuất",
   rp_staffNotes: "Ghi chú nhân viên", rp_staffNotes_d: "Viết ghi chú riêng trên tên nhân viên, có tháng nhắc",
@@ -11817,6 +11821,7 @@ Object.assign(L.vi, {
   qk_on: "Bật",
   qk_on_sub: "{t} trên điện thoại này · khóa sau {n} phút không dùng",
   qk_off_sub: "Mở ứng dụng bằng PIN hoặc hình vẽ thay cho mật khẩu. Tự khóa sau {n} phút không dùng",
+  qk_off_sub_open: "Mở ứng dụng bằng PIN hoặc hình vẽ thay cho mật khẩu. Hỏi lại mỗi lần bạn mở ứng dụng",
   qk_phone_only: "PIN và hình vẽ chỉ dùng trên ứng dụng điện thoại",
   qk_setup: "Cài đặt",
   qk_change: "Đổi",
@@ -12057,7 +12062,7 @@ var SW = {
   reg: null, applying: false,
   init: function () {
     if (MODE === 'gas' || location.protocol !== 'https:' || !('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.addEventListener('controllerchange', function () { if (SW.applying) { SW.applying = false; location.reload(); } });
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (SW.applying) { SW.applying = false; appReload(); } });
     navigator.serviceWorker.register('sw.js').then(function (reg) {
       SW.reg = reg;
       if (reg.waiting && navigator.serviceWorker.controller) SW.show();
@@ -12081,11 +12086,11 @@ var SW = {
   },
   apply: function () {
     var w = SW.reg && SW.reg.waiting;
-    if (!w) { location.reload(); return; }
+    if (!w) { appReload(); return; }
     SW.applying = true;
     Wait.show(t('upd_applying'));
     w.postMessage({ type: 'SKIP_WAITING' });
-    setTimeout(function () { if (SW.applying) location.reload(); }, 4000);
+    setTimeout(function () { if (SW.applying) appReload(); }, 4000);
   },
   /** ប៊ូតុង "ពិនិត្យកំណែថ្មី" ក្នុងទំព័រគណនី */
   check: async function () {
@@ -12221,11 +12226,11 @@ var Quick = {
   forget: function () { store.set('go7_q', null); store.set('go7_qlock', null); },
   /** v4.4: ម៉ោងចាក់សោវែងបំផុតដែល Admin កំណត់ (QUICK_LOCK_MIN) */
   maxMin: function () { var p = S.profile, q = Quick.get(); return Math.max(1, +(p && p.lockMin) || +(q && q.lockMin) || 5); },
-  /** v4.4: ការជ្រើសលើទូរស័ព្ទនេះ៖ 0 = រាល់ពេលបើក App · N = ក្រោយ N នាទី (មិនលើស Admin) */
+  /** v4.4: ការជ្រើសលើទូរស័ព្ទនេះ៖ 0 = រាល់ពេលបើក App · N = ក្រោយ N នាទី (មិនលើស Admin)
+   *  v4.5.1: មិនទាន់ជ្រើស → 0 (សួរ PIN រាល់ពេលបើក App) */
   lockMin: function () {
     var v = store.get('go7_qlock'), mx = Quick.maxMin();
-    if (v === '0') return 0;
-    return +v > 0 ? Math.min(+v, mx) : mx;
+    return +v > 0 ? Math.min(+v, mx) : 0;
   },
   lockText: function () { var m = Quick.lockMin(); return m === 0 ? t('qk_lock_open') : t('qk_lock_n', { n: m }); },
   pickUntil: 0,
@@ -12240,11 +12245,15 @@ var Quick = {
     Quick.save(q);
   },
   touch: function (at) { store.set('go7_la', String(at || Date.now())); },
-  /** ទុកចោលលើស X នាទី (ពេលបើក App ឡើងវិញ) */
-  stale: function () {
+  /** ទុកចោលលើស X នាទី (ពេលបើក App ឡើងវិញ)
+   *  v4.5.1: «រាល់ពេលបើក App» = ពិតជារាល់ពេល៖ បើក App ថ្មី (cold) → ចាក់សោជានិច្ច
+   *  (លើកលែងតែ App ខ្លួនឯង reload ក្នុង 15 វិនាទីមុន ឧ. Update) · ត្រឡប់ពីក្រៅ App → ចេញលើស 1 វិនាទីក៏ចាក់សោ */
+  stale: function (cold) {
     var q = Quick.get(); if (!q) return false;
-    var m = Quick.lockMin(), ms = m === 0 ? 20000 : m * 60000; // រាល់ពេលបើក = ចេញលើស 20 វិនាទី
-    return Date.now() - (+store.get('go7_la') || 0) > ms;
+    var m = Quick.lockMin(), away = Date.now() - (+store.get('go7_la') || 0);
+    if (m > 0) return away > m * 60000;
+    if (cold) { var rl = 0; try { rl = +sessionStorage.getItem('go7_rl') || 0; sessionStorage.removeItem('go7_rl'); } catch (e) {} return !(Date.now() - rl < 15000); }
+    return away > 1000;
   },
   /** ពិនិត្យខាង App មុនផ្ញើ (Server ពិនិត្យដដែល) */
   weak: function (type, code) {
@@ -12262,10 +12271,27 @@ var Quick = {
 
 /** v4.5: ញ័រស្រាលៗ ពេលចុចលេខ PIN / គូរ Pattern។ Android = navigator.vibrate;
  *  iPhone (iOS 18+) គ្មាន Vibration API → ចុច <input type=checkbox switch> ដែលលាក់ (iPhone ញ័រ "tick" ដូចប៊ូតុង Switch)។
+ *  v4.5.1: iOS 26.5+ លែងញ័រពេល Script ចុច (label.click()) → ដាក់ <label> ថ្លាពីលើប៊ូតុងលេខ
+ *  ដើម្បីឱ្យម្រាមដៃអ្នកប្រើចុច Switch ផ្ទាល់ (ដូច ios-haptics 3.x)។ tick() ទុកសម្រាប់ iOS ចាស់ (Pattern)។
  *  បិទ/បើកបាននៅទំព័រ Me (go7_hap, ទូរស័ព្ទនីមួយៗ) */
 var Haptic = {
   on: function () { return store.get('go7_hap') !== '0'; },
   can: function () { return !!navigator.vibrate || isIOSDev(); },
+  /** v4.5.1: iPhone → ដាក់ label ថ្លា + Switch លាក់ ក្នុងប៊ូតុង · ចុចពិត = ញ័រ · return true បើបានដាក់ */
+  bind: function (el, force) {
+    if (!el || !isIOSDev() || navigator.vibrate || (!force && !Haptic.on())) return false;
+    if (el.querySelector(':scope > label[data-hap]')) return true;
+    var lb = document.createElement('label'), inp = document.createElement('input');
+    lb.setAttribute('data-hap', ''); lb.setAttribute('aria-hidden', 'true');
+    lb.style.cssText = 'position:absolute;inset:0;margin:0;padding:0;border-radius:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent';
+    inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1;
+    inp.style.cssText = 'position:absolute;width:1px;height:1px;margin:0;visibility:hidden';
+    inp.addEventListener('click', function (e) { e.stopPropagation(); }); // ប៊ូតុងទទួល click តែម្តង (ពី label)
+    lb.appendChild(inp);
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    el.appendChild(lb);
+    return true;
+  },
   tick: function () {
     try {
       var lb = document.createElement('label'), inp = document.createElement('input');
@@ -12293,8 +12319,13 @@ function hapPaint() {
   var on = Haptic.on();
   li.innerHTML = '<span class="mini-av">' + icon('phone', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('hap_title')) + '</div><div class="t2">' + esc(t(isIOSDev() ? 'hap_sub_ios' : 'hap_sub')) + '</div></div>' +
     '<div class="seg"><button data-act="hapSet" data-v="1" class="' + (on ? 'on' : '') + '">' + esc(t('hap_on')) + '</button><button data-act="hapSet" data-v="0" class="' + (on ? '' : 'on') + '">' + esc(t('hap_off')) + '</button></div>';
+  Haptic.bind(li.querySelector('[data-v="1"]'), true);
 }
-ACT.hapSet = function (el) { store.set('go7_hap', el.dataset.v); if (el.dataset.v === '1') Haptic.tap(12, true); hapPaint(); };
+ACT.hapSet = function (el) {
+  store.set('go7_hap', el.dataset.v);
+  if (el.dataset.v === '1' && !el.querySelector('label[data-hap]')) Haptic.tap(12, true);
+  setTimeout(hapPaint, 60); // ទុកឱ្យ Switch ក្នុងប៊ូតុងបានចុចសិន (iPhone ញ័រ) ទើបគូរឡើងវិញ
+};
 
 /** ក្តារលេខ (PIN) ឬ ក្តារ ៩ ចំណុច (Pattern) · onDone(code) ពេលបញ្ចូលរួច */
 function codePad(box, type, onDone, opt) {
@@ -12368,6 +12399,10 @@ function codePad(box, type, onDone, opt) {
     ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(function (k) { return '<button type="button" data-k="' + k + '">' + k + '</button>'; }).join('') +
     '<span aria-hidden="true"></span><button type="button" data-k="0">0</button><button type="button" class="k-fn" data-k="del" aria-label="' + esc(t('qk_del')) + '">' + icon('bksp') + '</button></div>';
   var dotsEl = box.querySelector('.pin-dots'), kp = box.querySelector('.keypad');
+  // v4.5.1: iPhone → ម្រាមដៃចុច Switch ផ្ទាល់ (iOS 26.5+) · Android → navigator.vibrate ដដែល
+  var hapKeys = false;
+  Array.prototype.forEach.call(kp.querySelectorAll('button[data-k]'), function (b) { if (Haptic.bind(b)) hapKeys = true; });
+  if (hapKeys) buzz = function (ms) { if (Array.isArray(ms)) Haptic.fail(); }; // ចុចលេខ = Switch ញ័រដោយខ្លួនឯង
   var paintD = function () { Array.prototype.forEach.call(dotsEl.children, function (d, i) { d.classList.toggle('on', i < pad.val.length); }); };
   var press = function (k) {
     if (pad.off) return;
@@ -12478,8 +12513,8 @@ ACT.lockBack = function () { Lock.show(); };
 /* ---------- កំណត់ PIN / Pattern (Account → Security) ---------- */
 function quickRow(p) {
   if (!p || !p.quickAllowed) return '';
-  var here = Quick.mine(), desk = deviceKind() === 'desktop', n = +p.lockMin || 5;
-  var sub = here ? (Quick.lockMin() === 0 ? t('qk_on_sub_open', { t: t('qk_t_' + p.quick) }) : t('qk_on_sub', { t: t('qk_t_' + p.quick), n: Quick.lockMin() })) : desk ? t('qk_phone_only') : t('qk_off_sub', { n: n });
+  var here = Quick.mine(), desk = deviceKind() === 'desktop';
+  var sub = here ? (Quick.lockMin() === 0 ? t('qk_on_sub_open', { t: t('qk_t_' + p.quick) }) : t('qk_on_sub', { t: t('qk_t_' + p.quick), n: Quick.lockMin() })) : desk ? t('qk_phone_only') : (Quick.lockMin() === 0 ? t('qk_off_sub_open') : t('qk_off_sub', { n: Quick.lockMin() }));
   var when = '';
   if (here) {
     var mx = Quick.maxMin(), cur = Quick.lockMin(), opts = [0, 1, 5, 15, 30, 60].filter(function (m) { return m <= mx; });
@@ -12507,7 +12542,7 @@ ACT.quickSetup = function () {
   if (deviceKind() === 'desktop') { toast(t('qk_phone_only'), 'warn'); return; }
   if (!S.profile || !S.profile.quickAllowed) { toast(t('e_QUICK_DISABLED'), 'warn'); return; }
   S.qs = { type: (Quick.mine() && S.profile.quick) || 'pin4', first: '' };
-  openSheet('<h3>' + esc(t(Quick.mine() ? 'qk_change_t' : 'qk_title')) + '</h3><p class="sub">' + esc(Quick.mine() && Quick.lockMin() === 0 ? t('qk_sub_open') : t('qk_sub', { n: Quick.mine() ? Quick.lockMin() : +S.profile.lockMin || 5 })) + '</p>' +
+  openSheet('<h3>' + esc(t(Quick.mine() ? 'qk_change_t' : 'qk_title')) + '</h3><p class="sub">' + esc(Quick.lockMin() === 0 ? t('qk_sub_open') : t('qk_sub', { n: Quick.lockMin() })) + '</p>' +
     '<div class="qs-type">' + segBtns([['pin4', t('qk_t_pin4')], ['pin6', t('qk_t_pin6')], ['pattern', t('qk_t_pattern')]], S.qs.type, 'qsType') + '</div>' +
     '<div class="qs-stage"><div class="qs-steps" aria-hidden="true"><i class="on"></i><i></i></div><div class="qs-step" id="qsStep"></div><div class="qs-help" id="qsHelp"></div>' +
     '<div id="qsPad"></div><p class="lock-err" id="qsErr" role="alert"></p></div>' +
@@ -12751,10 +12786,13 @@ function stoGuide(d) {
 document.addEventListener('toggle', function (ev) { if (ev.target && ev.target.id === 'stoGuide') store.set('go7_sg', ev.target.open ? '1' : '0'); }, true);
 
 /* ---------- ចងចាំពេលប្រើចុងក្រោយ (ចាក់សោពេលបើក App ឡើងវិញ) ---------- */
+// v4.5.1: «រាល់ពេលបើក App» → ចងចាំពេលចេញពី App (មិនមែនពេលចុចចុងក្រោយ) ដើម្បីកុំឱ្យចាក់សោពេលកំពុងប្រើ
+//         ហើយចាក់សោភ្លាមពេលត្រឡប់មកវិញ · «ក្រោយ N នាទី» → ពេលប្រើចុងក្រោយ (ដដែល)
+function quickAway() { return Quick.lockMin() === 0 ? Date.now() : Idle.last; }
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState === 'hidden' && S.screen === 'app' && Quick.mine()) Quick.touch(Idle.last);
+  if (document.visibilityState === 'hidden' && S.screen === 'app' && Quick.mine()) Quick.touch(quickAway());
 });
-window.addEventListener('pagehide', function () { if (S.screen === 'app' && Quick.mine()) Quick.touch(Idle.last); });
+window.addEventListener('pagehide', function () { if (S.screen === 'app' && Quick.mine()) Quick.touch(quickAway()); });
 
 
 Object.assign(L.en, {
