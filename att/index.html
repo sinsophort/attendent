@@ -1048,6 +1048,40 @@ button.pd:hover{filter:brightness(1.08)}
 .ro .sm-h.first,.ro .sm-c.first{border-left:2px solid var(--line-2)}
 .ro td.sm-c{font-weight:600}
 .ro td.sm-c.zero{color:var(--muted);font-weight:400}
+.ro td.bal-ed{padding:0 2px}
+.ro td.bal-ed button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:34px;min-height:30px;padding:0 5px;cursor:pointer;color:inherit;font:inherit;border-radius:7px;border:1px dashed var(--line-2)}
+.ro td.bal-ed button:hover{background:var(--accent-soft);border-color:var(--accent)}
+.ro td.bal-ed button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bal-dot{width:5px;height:5px;border-radius:50%;background:var(--amber);display:inline-block;flex:none}
+.bal-now{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}
+.bal-now div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
+.bal-now b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.bal-now span{font-size:12px;color:var(--muted)}
+.bal-step{display:flex;align-items:center;gap:8px}
+.bal-step .btn{flex:none;width:48px;min-height:48px;padding:0;font-size:22px;font-weight:600}
+.bal-step .input{flex:1;text-align:center;font-size:22px;font-weight:700;min-height:48px;font-variant-numeric:tabular-nums}
+.bal-out{margin:10px 0 0;font-size:14px}
+/* v4.5 User Center */
+.uc-back{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0 0 8px;color:var(--ink-2);font-weight:600;text-decoration:none}
+.uc-head{display:flex;gap:16px;align-items:center}
+.uc-head h1{font-size:22px;margin:0 0 2px;line-height:1.25;overflow-wrap:anywhere}
+.uc-jump{margin:0 0 12px}
+.uc-jump .chip{flex:none;min-height:36px;padding:0 12px;font-size:14px}
+.uc-sec{margin-bottom:14px;scroll-margin-top:calc(86px + var(--st))}
+.uc-sec .panel-h{flex-wrap:wrap;gap:8px}
+.uc-sec .panel-h h2{display:flex;align-items:center;gap:6px}
+.uc-kv{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:9px 14px;margin:0;align-items:baseline}
+.uc-kv dt{color:var(--muted);font-size:14px}
+.uc-kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.uc-acts{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.uc-acts .btn{flex:none}
+.uc-acts .uc-bad{color:var(--bad)}
+.uc-bal{grid-template-columns:repeat(4,1fr)}
+.uc-mini .row{padding:8px 0}
+.uc-act .au-item{padding:10px 0}
+.uc-foot{display:flex;gap:6px;align-items:flex-start;margin:4px 2px 14px}
+@media (max-width:420px){.uc-bal{grid-template-columns:repeat(2,1fr)}.uc-kv{grid-template-columns:minmax(92px,40%) 1fr;gap:8px 10px}}
+.uc-more{margin-top:8px}
 .ro .bal{background:var(--surface-2)}
 .ro thead th.bal{background:var(--accent-soft)}
 .ro-reset{margin:12px 0 0}
@@ -1487,7 +1521,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.4.4';
+var VERSION = '4.5.0';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1649,7 +1683,7 @@ var Wait = {
 /** v4.2: សកម្មភាពដែល Server តម្រូវ Password (ដូច ACTIONS confirm:true) → សួរមុនផ្ញើ · Approve / Reject មិនសួរ */
 var CONFIRM_ACTS = {};
 ('saveEmployee resetPin setEmpStatus rosterCreate rosterSave dayOffReset saveCodeColors saveApprovalRules saveRolePerms paySave payRulesSave payDaySave payOpenSave payClose payReopen ' +
-  'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow quickSet noteSave noteDone noteDelete')
+  'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow quickSet noteSave noteDone noteDelete payMarkPaid rosterShow dayOffBalSave ucSave')
   .split(' ').concat((store.sget('go7_cf') || '').split(',')).forEach(function (a) { if (a) CONFIRM_ACTS[a] = 1; });
 /** Reset System សួរ Password រាល់ដង (មិនមានពេលអនុគ្រោះ) */
 var CONFIRM_ALWAYS = { systemReset: 1, quickSet: 1 };
@@ -2362,7 +2396,7 @@ function staffNav() {
 }
 var NAV_ADMIN = [
   ['/admin/overview', 'grid', 'nav_overview', 'admin'], ['/admin/requests', 'list', 'nav_requests', 'admin'],
-  ['/admin/staff', 'users', 'nav_staff', 'admin'], ['/admin/roster', 'cal', 'nav_roster', 'admin'],
+  ['/admin/staff', 'users', 'nav_staff', 'admin'], ['/admin/users', 'user', 'nav_uc', 'userCenter'], ['/admin/roster', 'cal', 'nav_roster', 'admin'],
   ['/admin/reports', 'chart', 'nav_reports', 'reports'], ['/admin/payroll', 'cash', 'nav_payroll', 'payroll'], ['/admin/settings', 'gear', 'nav_settings', 'settings'],
   ['/admin/photos', 'image', 'nav_photos', 'photos'], ['/admin/data', 'edit', 'nav_data', 'editData'], ['/activity', 'history', 'nav_my_activity', 'admin'], ['/admin/audit', 'shield', 'nav_audit', 'audit']
 ];
@@ -2427,6 +2461,7 @@ function currentRoute() {
   if (h === '/leave/swap') { S.lvTab = 'swap'; history.replaceState(null, '', '#/leave'); h = '/leave'; }
   else if ((m = /^\/admin\/requests\/(leave|swap|home)$/.exec(h))) { S.reqType = m[1]; history.replaceState(null, '', '#/admin/requests'); h = '/admin/requests'; }
   else if (h === '/notifs') { history.replaceState(null, '', '#/home'); h = '/home'; setTimeout(function () { ACT.notifs(); }, 300); }
+  else if ((m = /^\/admin\/users(?:\?id=([^&]*))?$/.exec(h))) { S.ucId = m[1] ? decodeURIComponent(m[1]) : ''; h = '/admin/users'; } // v4.5 User Center
   else if ((m = /^\/admin\/staff\?note=([^&]+)$/.exec(h))) { var nid = decodeURIComponent(m[1]); history.replaceState(null, '', '#/admin/staff'); h = '/admin/staff'; setTimeout(function () { Notes.open(nid); }, 400); }
   // v4.4: ដំណឹង Roster → បើកខែនោះ (Plan) · ដំណឹង Shift report → Reports › Shift reports ថ្ងៃនោះ
   else if ((m = /^\/admin\/roster\?m=(\d{4}-\d{2})$/.exec(h))) {
@@ -2538,7 +2573,7 @@ async function render() {
   var page = PAGES[r];
   if (!page || (page.perm && !can(page.perm))) { location.hash = '#/home'; return; }
   var prevRoute = S.route;
-  S.route = r;
+  S.route = r; S.routeFrom = prevRoute || '';
   if (Fs.on && r !== Fs.route) Fs.set(false);
   var mainEl = $('#main'); if (mainEl) mainEl.classList.toggle('wide', !!page.wide);
   var rid = ++S.rid;
@@ -2920,12 +2955,13 @@ function startGps() {
   if (!navigator.geolocation) { ck.gpsDone = true; set('bad', esc(t('gps_none'))); updateSubmit(); return; }
   navigator.geolocation.getCurrentPosition(function (pos) {
     if (S.ck !== ck) return;
-    ck.lat = pos.coords.latitude; ck.lng = pos.coords.longitude; ck.acc = Math.round(pos.coords.accuracy || 0); ck.gpsDone = true;
+    ck.lat = pos.coords.latitude; ck.lng = pos.coords.longitude; ck.acc = Math.round(pos.coords.accuracy || 0); ck.gpsDone = true; Geo.mark(true);
     set('ok', esc(t('gps_ok', { m: ck.acc })));
     updateSubmit();
-  }, function () {
+  }, function (err) {
     if (S.ck !== ck) return;
     ck.gpsDone = true;
+    if (err && err.code === 1) { Geo.mark(false); Geo.ok = false; } // v4.5: Location turned off → ask again next time
     set('bad', esc(t(S.home.flags.requireGps ? 'gps_required' : 'gps_fail')) + (S.home.flags.requireGps ? ' <button class="linkish" data-act="retryGps">' + esc(t('retry')) + '</button>' : ''));
     updateSubmit();
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
@@ -3416,7 +3452,7 @@ function drawHistory(d) {
 PAGES['/me'] = { title: 'nav_me', render: function (el) {
   var p = S.profile, h = S.home;
   var theme = store.get('go7_theme') || 'auto';
-  el.innerHTML = '<div class="page-head"><h1>' + esc(t('nav_me')) + '</h1></div>' + zoomNote() +
+  el.innerHTML = '<div class="page-head"><h1>' + esc(t('nav_me')) + '</h1></div>' + // v4.5: no Page Zoom box (the % stays in the version line)
     '<div class="cols two"><div><section class="panel" style="display:flex;gap:18px;align-items:center">' +
       '<div class="ph-edit"><span class="avatar lg' + (p.avatar ? ' has-img' : '') + '" style="background:var(--navy)">' + avatarInner(p) + '</span>' +
         '<button type="button" data-act="avatarPick" aria-label="' + esc(t('av_change')) + '" title="' + esc(t('av_change')) + '">' + icon('camera') + '</button></div>' +
@@ -3435,6 +3471,8 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
         '<button class="btn ' + (p.telegramLinked ? 'ghost' : 'primary') + ' sm" data-act="tgLink">' + esc(p.telegramLinked ? t('tg_relink') : t('tg_link')) + '</button></li>' +
       '<li class="row" id="pushRow"><span class="mini-av">' + icon('bell', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('push_title')) + '</div><div class="t2">' + esc(t('loading')) + '</div></div><div class="acts row-acts"></div></li>' +
       homeRow(p) +
+      '<li class="row" id="meLoc"><span class="mini-av">' + icon('pin', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('loc_title')) + '</div><div class="t2">' + esc(t('loading')) + '</div></div></li>' +
+      '<li class="row" id="meHap"></li>' +
       '<li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('language')) + '</div></div>' +
         '<div class="seg"><button data-act="lang" data-v="en" class="' + (lang === 'en' ? 'on' : '') + '">English</button><button data-act="lang" data-v="vi" class="' + (lang === 'vi' ? 'on' : '') + '">Tiếng Việt</button></div></li>' +
       '<li class="row theme-row"><span class="mini-av">' + icon('sun', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('theme')) + '</div><div class="t2">' + esc(themeHint(theme)) + '</div></div>' +
@@ -3445,8 +3483,39 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
     '<ul class="list ver-list me-list"><li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('ver_title')) + '</div><div class="t2">' + esc(t('ver_app', { v: VERSION })) + (S.boot && S.boot.app ? ' · ' + esc(t('ver_server', { v: S.boot.app.VERSION })) : '') + (MODE === 'demo' ? ' · DEMO' : '') + (pageZoom() !== 1 ? ' · ' + esc(t('zm_ver', { p: Math.round(pageZoom() * 100) })) : '') + '</div></div>' +
       (MODE === 'demo' ? '<button class="btn ghost sm" data-act="resetDemo">' + esc(t('demo_reset')) + '</button>' : '<button class="btn ghost sm" data-act="updCheck">' + esc(t('upd_check')) + '</button>') + '</li></ul></section>';
   pushPaint();
+  locPaint();
+  hapPaint();
   meSync();
 } };
+/** v4.5: Location on this phone (Me page). iPhone forgets a website's "Allow" when the app closes,
+ *  unless Safari's Location setting is "Allow" → show the steps to stop the question */
+function isIOSDev() { return /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+async function locPaint() {
+  var li = $('#meLoc'); if (!li) return;
+  var st = await geoState(), ios = isIOSDev(), txt, pill = '', btn = '';
+  li = $('#meLoc'); if (!li) return;
+  if (st === 'granted' || (st === 'prompt' && Geo.known())) { txt = t(ios ? 'loc_on_ios' : 'loc_on'); pill = '<span class="pill ok">' + esc(t('loc_on_pill')) + '</span>'; }
+  else if (st === 'denied') { txt = t('loc_off'); pill = '<span class="pill bad">' + esc(t('loc_off_pill')) + '</span>'; }
+  else if (st === 'blocked' || st === 'unsupported') txt = t('loc_none');
+  else txt = t('loc_ask');
+  if (ios || st === 'denied') btn = '<button class="btn ghost sm" data-act="locHow">' + esc(t(ios && st !== 'denied' ? 'loc_how' : 'loc_fix')) + '</button>';
+  li.innerHTML = '<span class="mini-av">' + icon('pin', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('loc_title')) + '</div><div class="t2">' + esc(txt) + '</div></div>' + (btn || pill);
+}
+ACT.locHow = function () {
+  var ios = isIOSDev();
+  openSheet('<h3>' + esc(t(ios ? 'loc_how_t' : 'loc_fix')) + '</h3><p class="sub">' + esc(t(ios ? 'loc_how_sub' : 'loc_and_sub')) + '</p>' +
+    '<ol class="steps">' + t(ios ? 'loc_ios_steps' : 'geo_android_steps').split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+    (ios ? '<div class="note info" style="margin-top:12px">' + icon('info') + '<div>' + esc(t('loc_ios_note')) + '</div></div>' : '') +
+    '<button class="btn primary block lg" style="margin-top:16px" data-act="locTest">' + icon('pin') + esc(t('loc_test')) + '</button>');
+};
+ACT.locTest = function (btn) {
+  withBtn(btn, async function () {
+    var r = await geoRequest();
+    if (r.ok) { Geo.ok = true; Geo.mark(true); closeSheet(); toast(t('geo_thanks')); }
+    else { if (r.code === 1) { Geo.mark(false); Geo.ok = false; } toast(t(r.code === 1 ? 'loc_off' : 'geo_not_yet'), 'warn'); }
+    locPaint();
+  });
+};
 /** v4.4.2: iPhone បង្ហាញ App តូចជាងអេក្រង់ (ឧ. Safari aA → Page Zoom 75%) → គ្រប់យ៉ាងតូច រួមទាំង PIN។
  *  វាស់ទទឹងអេក្រង់ ធៀបនឹងទទឹងទំព័រ ហើយប្រាប់របៀបកំណត់ 100% វិញ */
 function pageZoom() {
@@ -3597,6 +3666,10 @@ ACT.avatarRemove = async function () {
  *  LOCATION GATE (Admin បើក "តម្រូវ Location" → បុគ្គលិកត្រូវអនុញ្ញាត)
  * ===================================================================== */
 var Geo = { ok: false, perm: null };
+/** v4.5: iPhone does not keep a website's "Allow" between opens (unless Safari's Location setting is Allow),
+ *  so the app remembers on this phone that Location was allowed and asks again only at check-in */
+Geo.mark = function (on) { try { if (on) localStorage.setItem('go7_geo', String(Date.now())); else localStorage.removeItem('go7_geo'); } catch (e) {} };
+Geo.known = function () { try { return !!localStorage.getItem('go7_geo'); } catch (e) { return false; } };
 async function geoState() {
   if (!navigator.geolocation) return 'unsupported';
   try {
@@ -3606,7 +3679,7 @@ async function geoState() {
   if (navigator.permissions && navigator.permissions.query) {
     try {
       var st = await navigator.permissions.query({ name: 'geolocation' });
-      if (!Geo.perm) { Geo.perm = st; st.onchange = function () { if (st.state === 'granted' && S.screen === 'geo') enterApp(); else if (st.state !== 'granted' && S.screen === 'app' && needGeo()) ensureLocation(); }; }
+      if (!Geo.perm) { Geo.perm = st; st.onchange = function () { if (st.state === 'denied') { Geo.mark(false); Geo.ok = false; } if (st.state === 'granted') Geo.mark(true); if (st.state === 'granted' && S.screen === 'geo') enterApp(); else if (st.state !== 'granted' && S.screen === 'app' && needGeo()) ensureLocation(); }; }
       return st.state;
     } catch (e) {}
   }
@@ -3623,7 +3696,10 @@ function needGeo() { return !!(S.home && S.home.flags && S.home.flags.requireGps
 async function ensureLocation() {
   if (!needGeo()) return true;
   var st = await geoState();
-  if (st === 'granted') { Geo.ok = true; return true; }
+  if (st === 'granted') { Geo.ok = true; Geo.mark(true); return true; }
+  // v4.5: allowed before on this phone → open the app without the question (Location is checked at check-in)
+  if (st === 'prompt' && Geo.known()) { Geo.ok = true; return true; }
+  if (st === 'denied') Geo.mark(false);
   showGeoGate(st);
   return false;
 }
@@ -3659,7 +3735,7 @@ function showGeoGate(st, failCode) {
     S.geoAsked = true;
     geoRequest().then(function (r) {
       if (S.screen !== 'geo') return;
-      if (r.ok) { Geo.ok = true; S.screen = 'geo-ok'; toast(t('geo_thanks')); enterApp(); return; }
+      if (r.ok) { Geo.ok = true; Geo.mark(true); S.screen = 'geo-ok'; toast(t('geo_thanks')); enterApp(); return; }
       geoState().then(function (s2) { if (S.screen === 'geo') showGeoGate(s2 === 'granted' ? 'prompt' : s2, r.code); });
     });
   }
@@ -3673,7 +3749,7 @@ function showGeoGate(st, failCode) {
 ACT.geoAllow = function (btn) {
   withBtn(btn, async function () {
     var r = await geoRequest();
-    if (r.ok) { Geo.ok = true; toast(t('geo_thanks')); enterApp(); return; }
+    if (r.ok) { Geo.ok = true; Geo.mark(true); toast(t('geo_thanks')); enterApp(); return; }
     var st = await geoState();
     showGeoGate(st === 'granted' ? 'prompt' : st, r.code);
     if (r.code !== 1) toast(t('geo_not_yet'), 'warn');
@@ -4428,6 +4504,7 @@ function empForm(e) {
         var r = await call('saveEmployee', data);
         if (r.tempPin) showTempPin(data.name, data.id, r.tempPin, r.rosters); else { closeSheet(); toast(t('saved')); }
         S.staff = await call('adminEmployees'); if ($('#stList')) drawStaff();
+        ucAfter();
       } catch (e2) { if (e2.code === 'AUTH') handleErr(e2); else $('#empErr').textContent = errText(e2); }
     });
   });
@@ -4463,7 +4540,184 @@ ACT.empOp = async function (btn) {
     else if (op === 'forceOut') { await call('dataLogAdd', { empId: id, action: 'OUT', now: true, reason: ok || t('force_out') }); toast(t('saved')); closeSheet(); }
     else { await call('setEmpStatus', { id: id, op: op }); toast(t('done_' + op) === 'done_' + op ? t('saved') : t('done_' + op, { n: e.name })); closeSheet(); }
     S.staff = await call('adminEmployees'); if ($('#stList')) drawStaff();
+    ucAfter();
   } catch (err) { handleErr(err); }
+};
+
+/* =====================================================================
+ *  v4.5 USER CENTER — រកបុគ្គលិកម្នាក់ ហើយមើល/កែគ្រប់យ៉ាងនៅកន្លែងតែមួយ
+ *  ផ្នែកដែលឃើញ = តាម Role (System Admin កំណត់ក្នុង Settings → Roles & permissions)
+ *  ការកែនៅតែតាមសិទ្ធិដើម (Staff, Notes, Day off)
+ * ===================================================================== */
+var UC_IC = { account: 'user', signin: 'phone', attend: 'clock', leave: 'leave', dayoff: 'cal', notes: 'note', activity: 'history' };
+PAGES['/admin/users'] = { title: 'nav_uc', perm: 'userCenter', render: function (el, rid) { return S.ucId ? ucDetail(el, rid) : ucListPage(el, rid); } };
+async function ucListPage(el, rid) {
+  var f = S.ucF || (S.ucF = { q: '', role: '', site: '', status: 'Active' });
+  el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t('nav_uc')) + '</h1></div><p class="muted" style="margin:-6px 0 12px">' + esc(t('uc_sub')) + '</p>' +
+    '<div class="filters"><input class="input" id="ucQ" type="search" placeholder="' + esc(t('uc_search')) + '" value="' + esc(f.q) + '" autocomplete="off">' +
+    '<select class="input" id="ucRole" aria-label="' + esc(t('role')) + '"><option value="">' + esc(t('uc_role_all')) + '</option></select>' +
+    '<select class="input" id="ucSite" aria-label="' + esc(t('site')) + '"><option value="">' + esc(t('site_all')) + '</option>' + SITES_C.map(function (x) { return '<option' + (f.site === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '<option value="-"' + (f.site === '-' ? ' selected' : '') + '>' + esc(t('site_none')) + '</option></select>' +
+    '<select class="input" id="ucStatus" aria-label="' + esc(t('status')) + '">' + [['Active', 'active'], ['Inactive', 'inactive'], ['', 'all']].map(function (x) { return '<option value="' + x[0] + '"' + (f.status === x[0] ? ' selected' : '') + '>' + esc(t(x[1])) + '</option>'; }).join('') + '</select></div>' +
+    '<section class="panel" id="ucList">' + skel(8) + '</section>';
+  var first = true;
+  await swr('uc', 'ucList', {}, rid, function (d) {
+    if (!$('#ucList') || S.ucId) return;
+    S.ucL = d;
+    if (first) {
+      first = false;
+      var have = {}; d.list.forEach(function (x) { have[x.role] = 1; });
+      $('#ucRole').innerHTML += d.roles.filter(function (r) { return have[r.key]; }).map(function (r) { return '<option value="' + r.key + '"' + (f.role === r.key ? ' selected' : '') + '>' + esc(r.label) + '</option>'; }).join('');
+      [['ucQ', 'q'], ['ucRole', 'role'], ['ucSite', 'site'], ['ucStatus', 'status']].forEach(function (x) { $('#' + x[0]).addEventListener('input', function () { f[x[1]] = this.value.trim ? this.value.trim() : this.value; ucDrawList(); }); });
+    }
+    ucDrawList();
+  });
+}
+function ucRoleLabel(k) { var d = S.ucL || S.ucd, r = d && d.roles ? d.roles.filter(function (x) { return x.key === k; })[0] : null; return r ? r.label : k === 'SUPER_ADMIN' ? 'System Admin' : k; }
+function ucDrawList() {
+  var d = S.ucL, f = S.ucF, box = $('#ucList'); if (!d || !box) return;
+  var q = f.q.toLowerCase();
+  var list = d.list.filter(function (e) {
+    return (!f.role || e.role === f.role) && (!f.site || (e.site || '-') === f.site) && (!f.status || e.status === f.status) &&
+      (!q || (e.name + ' ' + e.id + ' ' + e.staffId + ' ' + e.team + ' ' + e.position).toLowerCase().indexOf(q) !== -1);
+  });
+  box.innerHTML = '<div class="small muted" style="margin-bottom:4px">' + esc(t('n_people', { n: list.length })) + '</div>' + (list.length ? '<ul class="list">' + list.map(function (e) {
+    return '<li class="row click" data-act="ucOpen" data-id="' + esc(e.id) + '">' + miniAv(e) + '<div class="grow"><div class="t1">' + esc(e.name) + '</div>' +
+      '<div class="t2 st-ids">' + (e.staffId ? '<span class="sid">' + esc(t('staff_id')) + ' ' + esc(e.staffId) + '</span>' : '') + '<span class="muted">' + esc(t('user_short', { id: e.id })) + '</span></div>' +
+      '<div class="t2">' + (e.site ? '<b>' + esc(e.site) + '</b> · ' : '') + esc(e.position) + (e.team ? ' · ' + esc(e.team) : '') + '</div>' +
+      '<div class="tags"><span class="pill' + (e.role !== 'STAFF' ? ' info' : '') + '">' + esc(ucRoleLabel(e.role)) + '</span>' + (e.status !== 'Active' ? '<span class="pill bad">' + esc(t('inactive')) + '</span>' : '') +
+      (e.blocked ? '<span class="pill bad">' + icon('ban', 'i-sm') + esc(t('st_off')) + '</span>' : e.locked ? '<span class="pill bad">' + icon('lock', 'i-sm') + esc(t('locked')) + '</span>' : '') +
+      (e.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : '') + '</div></div>' + icon('right') + '</li>';
+  }).join('') + '</ul>' : emptyBox('users', t('no_staff')));
+}
+ACT.ucOpen = function (el) { location.hash = '#/admin/users?id=' + encodeURIComponent(el.dataset.id); };
+async function ucDetail(el, rid) {
+  var id = S.ucId;
+  el.innerHTML = subnav() + '<a class="uc-back" href="#/admin/users">' + icon('left', 'i-sm') + esc(t('nav_uc')) + '</a><div id="ucBody">' + skel(10) + '</div>';
+  try {
+    var d = await call('ucGet', { empId: id });
+    if (rid !== S.rid || S.ucId !== id || !$('#ucBody')) return;
+    S.ucd = d; ucDraw();
+  } catch (e) {
+    if (rid !== S.rid || !$('#ucBody')) return;
+    $('#ucBody').innerHTML = '<section class="panel">' + emptyBox('user', errText(e)) + '</section>';
+  }
+}
+/** ទាញម្តងទៀត (ក្រោយកែ) ដោយមិនលោតទំព័រ */
+async function ucReload() {
+  var id = S.ucId; if (!id || !$('#ucBody')) return;
+  try { var d = await call('ucGet', { empId: id }, { quiet: true }); if (S.ucId === id && $('#ucBody')) { var y = window.scrollY; S.ucd = d; ucDraw(); window.scrollTo(0, y); } } catch (e) {}
+}
+function ucAfter() { if (S.route !== '/admin/users') return; if (S.ucId) ucReload(); else if ($('#ucList')) { Cache.dirty = Date.now(); render(); } }
+function ucKv(rows) {
+  return '<dl class="uc-kv">' + rows.filter(Boolean).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + (r[2] ? r[1] : esc(r[1] === '' || r[1] === null || r[1] === undefined ? '—' : r[1])) + '</dd>'; }).join('') + '</dl>';
+}
+function ucSec(k, body, tools) {
+  return '<section class="panel uc-sec" id="uc_' + k + '"><div class="panel-h"><h2>' + icon(UC_IC[k], 'i-sm') + ' ' + esc(t('uc_s_' + k)) + '</h2>' + (tools || '') + '</div>' + body + '</section>';
+}
+function ucDraw() {
+  var d = S.ucd, box = $('#ucBody'); if (!d || !box) return;
+  var p = d.person, can = d.can || {}, has = function (k) { return d.sections.indexOf(k) !== -1 && (d[k] !== undefined || k === 'notes'); };
+  var opBtn = function (op, ic, label, cls) { return '<button type="button" class="btn ghost sm' + (cls ? ' ' + cls : '') + '" data-act="ucOp" data-op="' + op + '" data-id="' + esc(p.id) + '">' + icon(ic, 'i-sm') + esc(label) + '</button>'; };
+  var html = '<section class="panel uc-head"><span class="avatar lg' + (p.avatar ? ' has-img' : '') + '" style="background:var(--navy)">' + avatarInner(p) + '</span><div class="grow" style="min-width:0">' +
+    '<h1>' + esc(p.name) + '</h1><div class="muted st-ids">' + (p.staffId ? '<span class="sid">' + esc(t('staff_id')) + ' ' + esc(p.staffId) + '</span>' : '') + '<span>' + esc(t('user_short', { id: p.id })) + '</span></div>' +
+    '<div class="tags" style="margin-top:6px"><span class="pill">' + esc(p.position) + '</span>' + (p.team ? '<span class="pill">' + esc(p.team) + '</span>' : '') + (p.site ? '<span class="pill">' + esc(p.site) + '</span>' : '') +
+    '<span class="pill info">' + esc(p.roleLabel) + '</span>' + (p.status !== 'Active' ? '<span class="pill bad">' + esc(t('inactive')) + '</span>' : '') + '</div></div></section>';
+  var secs = d.sections.filter(has);
+  if (secs.length > 1) html += '<nav class="uc-jump au-chips" aria-label="' + esc(t('nav_uc')) + '">' + secs.map(function (k) { return '<button type="button" class="chip" data-act="ucJump" data-s="' + k + '">' + icon(UC_IC[k], 'i-sm') + esc(t('uc_s_' + k)) + '</button>'; }).join('') + '</nav>';
+  if (has('account')) {
+    var a = d.account;
+    html += ucSec('account', ucKv([[t('staff_id'), p.staffId], [t('login_user'), p.id], [t('position'), p.position], [t('team'), p.team], [t('site'), p.site], [t('role'), p.roleLabel],
+      [t('reports_to'), a.reportsTo ? a.reportsTo.name : ''], [t('phone'), a.phone], [t('sex'), a.sex ? t('sex_' + a.sex) : ''], [t('joined'), a.joined ? longDate(a.joined) : ''],
+      ['Telegram', t(a.telegram ? 'tg_linked' : 'tg_not_linked')], [t('status'), t(p.status === 'Active' ? 'active' : 'inactive')],
+      a.mustChangePin ? [t('uc_pw'), '<span class="pill warn">' + esc(t('pin_pending')) + '</span>', true] : null]),
+      can.edit ? '<button class="btn ghost sm" data-act="ucEdit" data-id="' + esc(p.id) + '">' + icon('edit', 'i-sm') + esc(t('uc_edit')) + '</button>' : '');
+  }
+  if (has('signin')) {
+    var g = d.signin, hm0 = g.home || {};
+    var dev = g.device ? t('st_phone_bound', { d: g.device.at ? shortDate(isoDay(g.device.at)) : '' }) + (g.device.info ? ' · ' + g.device.info : '') : t(g.deviceLock ? 'st_phone_none' : 'st_phone_free');
+    var acts = '';
+    if (can.edit) {
+      if (p.status === 'Active') acts = opBtn('resetPin', 'key', t('reset_pin')) + opBtn('kick', 'kick', t('qa_kick')) + (g.device ? opBtn('unbind', 'unbind', t('qa_unbind')) : '') +
+        (g.locked ? opBtn('unlock', 'unlock', t(g.blocked ? 'turn_on_acct' : 'unlock'), g.blocked ? 'q-ok' : '') : '') + opBtn('disable', 'ban', t('disable'), 'uc-bad');
+      else acts = opBtn('enable', 'check', t('enable_acct'));
+    }
+    html += ucSec('signin', ucKv([[t('me_last_login'), g.lastLogin ? isoLocal(g.lastLogin) : t('uc_never')], [t('me_phone'), dev],
+      [t('uc_quick'), g.quick ? t('qk_t_' + g.quick) : t('uc_none')],
+      [t('uc_acct'), g.blocked ? '<span class="pill bad">' + icon('ban', 'i-sm') + esc(t('st_off')) + '</span>' : g.locked ? '<span class="pill bad">' + icon('lock', 'i-sm') + esc(t('locked')) + '</span>' : '<span class="pill ok">' + esc(t('uc_open')) + '</span>', true],
+      [t('uc_now'), g.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : esc(t('uc_off_duty')), true],
+      [t('hm_title'), '<span class="pill ' + (hm0.status === 'SET' ? 'ok' : hm0.status === 'PENDING' ? 'warn' : '') + '">' + esc(t('hm_st_' + (hm0.status || 'NONE'))) + '</span>' + (hm0.status === 'SET' && hm0.by ? ' <span class="small muted">' + esc(t('hm_set_by', { n: hm0.by.replace(/ \(manual\)$/, ''), d: hm0.at ? shortDate(isoDay(hm0.at)) : '' })) + '</span>' : ''), true]]) +
+      (acts ? '<div class="btn-row uc-acts">' + acts + '</div>' : ''));
+  }
+  if (has('attend')) {
+    var at0 = d.attend, sm = at0.summary;
+    html += ucSec('attend', '<p class="small muted" style="margin:-4px 0 8px">' + esc(monthLabel(at0.month)) + '</p>' +
+      '<div class="sumline"><div><b>' + sm.days + '</b><span>' + esc(t('sum_days')) + '</span></div><div><b class="' + (sm.late ? 'bad-t' : '') + '">' + sm.late + '</b><span>' + esc(t('sum_late')) + '</span></div>' +
+      '<div><b>' + sm.early + '</b><span>' + esc(t('sum_early')) + '</span></div><div><b class="' + (sm.missed ? 'bad-t' : '') + '">' + sm.missed + '</b><span>' + esc(t('sum_missed')) + '</span></div>' +
+      '<div><b>' + (Math.round(sm.workMin / 6) / 10) + '</b><span>' + esc(t('sum_hours')) + '</span></div></div>' +
+      (at0.list.length ? '<ul class="list uc-mini" data-cut="8">' + at0.list.map(function (r) {
+        return '<li class="row"><span class="mini-av">' + icon(r.action === 'IN' ? 'login' : 'logout', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(actLabel(r.action)) + ' · ' + esc(String(r.time || '').slice(0, 5)) + '</div><div class="t2">' + esc(shortDate(r.shiftDate || r.date)) + (r.shift ? ' · ' + esc(shiftName(r.shift)) : '') + '</div></div>' + attPill(r) + '</li>';
+      }).join('') + '</ul>' : emptyBox('clock', t('uc_no_att'))),
+      can_('reports') ? '<a class="btn ghost sm" href="#/admin/reports">' + icon('chart', 'i-sm') + esc(t('uc_open_report')) + '</a>' : '');
+  }
+  if (has('leave')) {
+    var lv = d.leave, used = Object.keys(lv.used);
+    html += ucSec('leave', !lv.list.length ? emptyBox('leave', t('uc_no_leave')) : (lv.pending ? '<div class="note warn" style="margin-bottom:10px">' + icon('inbox') + '<div>' + esc(t('uc_pending', { n: lv.pending })) + '</div></div>' : '') +
+      '<p class="small muted" style="margin:0 0 6px">' + esc(t('uc_used', { y: lv.year })) + '</p><div class="tags" style="margin-bottom:10px">' + (used.length ? used.map(function (k) { return '<span class="pill info">' + esc(typeName(k)) + ' · ' + lv.used[k] + '</span>'; }).join('') : '<span class="muted small">' + esc(t('uc_none')) + '</span>') + '</div>' +
+      (lv.list.length ? '<ul class="list uc-mini" data-cut="6">' + lv.list.map(function (r) {
+        return '<li class="row"><span class="mini-av">' + icon('leave', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(typeName(r.type)) + ' · ' + esc(t('n_days', { n: r.days })) + '</div><div class="t2">' + esc(rangeLabel(r.from, r.to)) + '</div>' + (r.reason ? '<div class="t3">' + esc(r.reason) + '</div>' : '') + '</div>' + reqPill(r.status) + '</li>';
+      }).join('') + '</ul>' : emptyBox('leave', t('uc_no_leave'))),
+      lv.pending ? '<a class="btn ghost sm" href="#/admin/requests">' + icon('list', 'i-sm') + esc(t('uc_open_req')) + '</a>' : '');
+  }
+  if (has('dayoff')) {
+    var b = d.dayoff, tone = function (v) { return v > 0 ? 'ok-t' : v < 0 ? 'bad-t' : ''; };
+    html += ucSec('dayoff', '<p class="small muted" style="margin:-4px 0 8px">' + esc(monthLabel(b.month) + ' · ' + t('bal_src', { s: t('ro_src_' + (b.src || 'none')) })) + '</p>' +
+      '<div class="bal-now uc-bal"><div><b class="' + tone(b.open) + '">' + signed(b.open) + '</b><span>' + esc(t('bal_in')) + '</span></div><div><b>+' + b.allow + '</b><span>' + esc(t('bal_allow')) + '</span></div>' +
+      '<div><b>' + (b.used ? '−' + b.used : '0') + '</b><span>' + esc(t('bal_used')) + '</span></div><div><b class="' + tone(b.close) + '">' + signed(b.close) + '</b><span>' + esc(t('uc_bal_out')) + '</span></div></div>' +
+      (b.reset ? '<p class="small muted">' + esc(t('bal_out_reset')) + '</p>' : ''),
+      b.canBal ? '<button class="btn ghost sm" data-act="ucBal">' + icon('edit', 'i-sm') + esc(t('uc_bal_change')) + '</button>' : '');
+  }
+  if (d.sections.indexOf('notes') !== -1 && d.notes) {
+    html += ucSec('notes', '<p class="' + (d.notes.due ? 'warn-t' : 'muted') + '" style="margin:0">' + esc(d.notes.open ? t('uc_notes_n', { n: d.notes.open }) : t('uc_notes_0')) + (d.notes.due ? ' · ' + esc(t('uc_notes_due')) : '') + '</p>',
+      '<button class="btn ghost sm" data-act="notes" data-id="' + esc(p.id) + '">' + icon('note', 'i-sm') + esc(t('uc_notes_open')) + '</button>');
+  }
+  if (has('activity')) {
+    html += ucSec('activity', d.activity.length ? '<div class="uc-act" data-cut="8">' + d.activity.map(function (x) {
+      var dd = new Date(x.time), g2 = x.group || 'SYSTEM', by = x.actorId === 'SYSTEM' ? t('au_system') : sameId(x.actorId, p.id) ? '' : x.actor;
+      return '<div class="au-item"><span class="au-ic ' + esc(g2) + '">' + icon(AU_ICON[g2] || 'gear') + '</span><div class="grow"><div class="t1">' + esc(auTitle(x)) + '</div>' +
+        (by ? '<div class="t2">' + esc(t('uc_by', { n: by })) + '</div>' : '') + (x.detail ? '<div class="t3">' + esc(auDetail(x.detail)) + '</div>' : '') + '</div><time>' + esc(isNaN(dd) ? '' : shortDate(ymd(dd)) + ' ' + hm(dd)) + '</time></div>';
+    }).join('') + '</div>' : emptyBox('history', t('uc_no_act')),
+      can_('audit') ? '<a class="btn ghost sm" href="#/admin/audit">' + icon('shield', 'i-sm') + esc(t('uc_open_audit')) + '</a>' : '');
+  }
+  if (d.sections.length < 7) html += '<p class="small muted uc-foot">' + icon('lock', 'i-sm') + ' ' + esc(t('uc_more_hidden')) + '</p>';
+  box.innerHTML = html;
+  // long lists: show a few first, then a "Show more" button
+  $$('#ucBody [data-cut]').forEach(function (l) {
+    var n = +l.dataset.cut, kids = Array.prototype.slice.call(l.children);
+    if (kids.length <= n + 2) return;
+    kids.slice(n).forEach(function (k) { k.hidden = true; });
+    l.insertAdjacentHTML('afterend', '<button type="button" class="btn ghost sm block uc-more" data-act="ucMore">' + icon('down', 'i-sm') + esc(t('uc_show_more', { n: kids.length - n })) + '</button>');
+  });
+}
+ACT.ucMore = function (btn) { var l = btn.previousElementSibling; if (l) Array.prototype.forEach.call(l.children, function (k) { k.hidden = false; }); btn.parentNode.removeChild(btn); };
+function can_(p) { return can(p); }
+ACT.ucJump = function (el) { var x = $('#uc_' + el.dataset.s); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+/** ទាញបញ្ជីបុគ្គលិក (ទំព័រ Staff) ម្តង ដើម្បីប្រើទម្រង់កែ និងប៊ូតុងដដែល */
+async function ucStaff() { if (!S.staff) S.staff = await call('adminEmployees'); return S.staff; }
+ACT.ucEdit = function (btn) {
+  withBtn(btn, async function () {
+    try { var d = await ucStaff(), e = d.list.filter(function (x) { return sameId(x.id, btn.dataset.id); })[0]; if (e) empForm(e); }
+    catch (err) { handleErr(err); }
+  });
+};
+ACT.ucOp = async function (btn) {
+  try { await ucStaff(); } catch (err) { handleErr(err); return; }
+  if (!S.staff.list.some(function (x) { return x.id === btn.dataset.id; })) S.staff = await call('adminEmployees');
+  return ACT.empOp(btn);
+};
+ACT.ucBal = function () {
+  var d = S.ucd; if (!d || !d.dayoff) return;
+  var b = d.dayoff;
+  balSheet({ empId: d.person.id, name: d.person.name, month: b.month, open: b.open, src: b.src, allow: b.allow, used: b.used, reset: b.reset }, ucReload);
 };
 
 /* =====================================================================
@@ -4672,7 +4926,7 @@ function drawRoster() {
     var nt = Notes.sumOf(d.notes, r.id), ntOk = Notes.ok(r.id);
     return groupRow(r, rows[ri - 1], d.days + RO_SUMC) + '<tr><td class="nm' + (nt ? ' has-nt' : '') + '" title="' + esc(r.name) + '">' +
       (ntOk ? '<button type="button" class="nm-b" data-act="notes" data-id="' + esc(r.id) + '" title="' + esc(t('nt_open_t', { n: r.name })) + '">' + esc(r.name) + '</button>' : esc(r.name)) +
-      '<small>' + esc(r.id) + ' · ' + esc(r.position) + '</small>' + (r.inSheet ? '' : '<small class="ro-notin">' + esc(t('ro_not_in')) + '</small>') + Notes.badge(nt) + '</td>' + cells + roSumCells(roRowSum(r, live, d)) + '</tr>';
+      '<small>' + esc(r.id) + ' · ' + esc(r.position) + '</small>' + (r.inSheet ? '' : '<small class="ro-notin">' + esc(t('ro_not_in')) + '</small>') + Notes.badge(nt) + '</td>' + cells + roSumCells(roRowSum(r, live, d), !(d.canEdit && ro.edit) && d.canBal && (d.isSuper || !sameId(r.id, d.selfId)) ? r.id : '') + '</tr>';
   }).join('');
   var foot = shiftCountRows(rows, d.days, cur, '<td colspan="' + RO_SUMC + '"></td>');
   var nChg = Object.keys(ro.changes).length;
@@ -4729,9 +4983,11 @@ function roSumHead() {
     return '<th class="sm-h' + (i === 0 ? ' first' : '') + (i >= 5 ? ' bal' : '') + '" title="' + esc(t(x[1] + '_t')) + '">' + esc(t(x[1])) + '</th>';
   }).join('');
 }
-function roSumCells(s) {
+function roSumCells(s, balId) {
   return RO_SUM.map(function (x, i) {
     var v = s[x[0]], cls = 'num sm-c' + (i === 0 ? ' first' : '') + (i >= 5 ? ' bal' : '');
+    // v4.5: System Admin / Manager / HR ចុចលេខ «ចូល» ដើម្បីកែ Day off សល់
+    if (i === 5 && balId) return '<td class="' + cls + ' bal-ed' + (v > 0 ? ' ok-t' : v < 0 ? ' bad-t' : '') + '"><button type="button" data-act="balEdit" data-id="' + esc(balId) + '" title="' + esc(t('bal_edit_t') + (s.src ? ' · ' + t('ro_src_' + s.src) : '')) + '">' + signed(v) + (s.src === 'open' ? '<i class="bal-dot" aria-hidden="true"></i>' : '') + '</button></td>';
     if (i >= 5) return '<td class="' + cls + (v > 0 ? ' ok-t' : v < 0 ? ' bad-t' : '') + '"' + (i === 5 && s.src ? ' title="' + esc(t('ro_src_' + s.src)) + '"' : '') + '>' + signed(v) + '</td>';
     return '<td class="' + cls + (v ? '' : ' zero') + '">' + v + '</td>';
   }).join('');
@@ -4749,6 +5005,69 @@ function roResetBar(d) {
     esc(skipped ? t('dr_skip_d', { n: r.by, d: isoLocal(r.at), y: ny }) : t('dr_d')) +
     (r.can ? '<div style="margin-top:8px"><button class="btn dark sm" data-act="drRun">' + icon('refresh') + esc(t('dr_btn')) + '</button></div>' : '<br><small>' + esc(t('dr_who')) + '</small>') + '</div></div>';
 }
+/* ---------- v4.5: កែ Day off សល់ (ចូលដើមខែ) — System Admin, Manager, HR · មានមូលហេតុ · បុគ្គលិកទទួលដំណឹង ---------- */
+/** o = { empId, name, month, open, src, allow, used, reset } · after(r) ក្រោយ Save */
+function balSheet(o, after) {
+  S.bal = { o: o, after: after, sign: o.open < 0 ? -1 : 1 };
+  var tone = function (v) { return v > 0 ? 'ok-t' : v < 0 ? 'bad-t' : ''; };
+  openSheet('<h3>' + esc(t('bal_t')) + '</h3><p class="sub">' + esc(o.name + ' · ' + t('bal_sub', { m: monthLabel(o.month) })) + '</p>' +
+    '<div class="bal-now"><div><b class="' + tone(o.open) + '">' + signed(o.open) + '</b><span>' + esc(t('bal_in')) + '</span></div><div><b>+' + (+o.allow || 0) + '</b><span>' + esc(t('bal_allow')) + '</span></div><div><b>' + (o.used ? '−' + o.used : '0') + '</b><span>' + esc(t('bal_used')) + '</span></div></div>' +
+    '<p class="small muted" style="margin:-6px 0 14px">' + esc(t('bal_src', { s: t('ro_src_' + (o.src || 'none')) })) + '</p>' +
+    '<div class="field"><span>' + esc(t('bal_new')) + '</span><div id="balSeg">' + segBtns([['1', t('bal_left')], ['-1', t('bal_owed')]], S.bal.sign < 0 ? '-1' : '1', 'balSign') + '</div></div>' +
+    '<div class="bal-step" style="margin-top:10px"><button type="button" class="btn ghost" data-act="balStep" data-v="-1" aria-label="−1">−</button>' +
+      '<input class="input" id="balN" type="number" inputmode="numeric" min="0" max="366" step="1" value="' + Math.abs(+o.open || 0) + '" aria-label="' + esc(t('bal_days')) + '">' +
+      '<button type="button" class="btn ghost" data-act="balStep" data-v="1" aria-label="+1">+</button></div>' +
+    '<p class="bal-out" id="balOut"></p>' +
+    '<label class="field" style="margin-top:12px"><span>' + esc(t('reason')) + ' *</span><textarea class="input" id="balWhy" rows="2" maxlength="200" placeholder="' + esc(t('bal_why_ph')) + '"></textarea></label>' +
+    '<div class="note info" style="margin-top:10px">' + icon('bell') + '<div>' + esc(t('bal_note')) + '</div></div>' +
+    '<div class="btn-row" style="margin-top:14px">' + (o.src === 'open' ? '<button class="btn ghost" data-act="balSave" data-clear="1" title="' + esc(t('bal_auto_t')) + '">' + icon('refresh') + esc(t('bal_auto')) + '</button>' : '') +
+    '<button class="btn primary" data-act="balSave" id="balGo">' + icon('check') + esc(t('save')) + '</button></div>');
+  var n = $('#balN'); if (n) n.addEventListener('input', balPaint);
+  balPaint();
+}
+function balVal() {
+  var x = $('#balN'), v = x ? x.value.trim() : '';
+  if (!/^\d{1,3}$/.test(v) || +v > 366) return null;
+  return S.bal.sign * +v || 0;
+}
+function balPaint() {
+  var b = S.bal, out = $('#balOut'); if (!b || !out) return;
+  var v = balVal(), o = b.o, go = $('#balGo');
+  if (v === null) { out.innerHTML = '<span class="bad-t">' + esc(t('bal_bad')) + '</span>'; if (go) go.disabled = true; return; }
+  var end = v + (+o.allow || 0) - (+o.used || 0);
+  out.innerHTML = esc(t('bal_out_l')) + ' <b>' + signed(v) + ' + ' + (+o.allow || 0) + ' − ' + (+o.used || 0) + ' = <span class="' + (end > 0 ? 'ok-t' : end < 0 ? 'bad-t' : '') + '">' + signed(end) + '</span></b>' +
+    ' <span class="muted">(' + esc(t(end < 0 ? 'bal_end_owed' : 'bal_end_left')) + ')</span>' + (o.reset ? '<br><span class="small muted">' + esc(t('bal_out_reset')) + '</span>' : '');
+  if (go) go.disabled = o.src === 'open' && v === o.open;
+}
+ACT.balSign = function (el) { if (!S.bal) return; S.bal.sign = +el.dataset.v < 0 ? -1 : 1; $$('#balSeg .seg button').forEach(function (b) { b.classList.toggle('on', b === el); b.setAttribute('aria-pressed', b === el); }); balPaint(); };
+ACT.balStep = function (el) {
+  var x = $('#balN'); if (!x || !S.bal) return;
+  var v = S.bal.sign * (+x.value || 0) + +el.dataset.v; // −/+ ឆ្លងកាត់ 0 → ប្តូរ សល់ ⇄ ជំពាក់
+  v = Math.max(-366, Math.min(366, v));
+  if (v !== 0) { var sg = v < 0 ? -1 : 1; if (sg !== S.bal.sign) { S.bal.sign = sg; $$('#balSeg .seg button').forEach(function (b) { var on = +b.dataset.v === sg; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); } }
+  x.value = Math.abs(v); balPaint();
+};
+ACT.balSave = function (btn) {
+  var b = S.bal; if (!b) return;
+  var clear = !!btn.dataset.clear, wEl = $('#balWhy'), why = wEl ? wEl.value.trim() : '', v = balVal();
+  if (why.length < 3) { toast(t('dt_why_need'), 'warn'); if (wEl) wEl.focus(); return; }
+  if (!clear && v === null) { toast(t('bal_bad'), 'warn'); return; }
+  withBtn(btn, async function () {
+    try {
+      var r = await call('dayOffBalSave', clear ? { empId: b.o.empId, month: b.o.month, clear: true, why: why } : { empId: b.o.empId, month: b.o.month, bal: v, why: why });
+      closeSheet(true); S.bal = null;
+      toast(t('bal_saved', { a: signed(r.before), b: signed(r.after) }));
+      if (b.after) b.after(r);
+    } catch (e) { handleErr(e); }
+  });
+};
+ACT.balEdit = function (el) {
+  var d = S.ro && S.ro.data; if (!d) return;
+  var r = d.rows.filter(function (x) { return sameId(x.id, el.dataset.id); })[0]; if (!r) return;
+  var sm = roRowSum(r, r.codes, d);
+  balSheet({ empId: r.id, name: r.name, month: d.month, open: sm['in'], src: sm.src, allow: d.allow || 0, used: sm.off, reset: !!(d.reset && d.reset.done) },
+    function () { S.ro.data = null; render(); });
+};
 ACT.drRun = async function (btn) {
   var m = S.ro.data.month;
   var ok = await ask({ title: t('dr_q', { y: m.slice(0, 4) }), text: esc(t('dr_q_txt')), ok: t('dr_btn'), danger: true });
@@ -6207,7 +6526,7 @@ function drawSettings() {
   if (id === 'security') html += '<div class="note info" style="margin-top:14px">' + icon('phone') + '<div>' + esc(t('st_security_note')) + '</div></div>';
   if (id === 'notify') html += notifyPanels(d, val);
   if (id === 'approvals') html += approvalPanel(d.approval);
-  if (id === 'roles') html += '<div id="rpBox">' + rolesPanel(d.roles) + '</div>';
+  if (id === 'roles') html += '<div id="rpBox">' + rolesPanel(d.roles) + '</div>' + (d.roles && d.roles.uc ? '<div id="ucBox">' + ucPanel(d.roles.uc) + '</div>' : '');
   if (id === 'storage') html += '<div id="stoBox">' + skel(6) + '</div>';
   if (id === 'photos') html += pmPanels();
   if (id === 'backup') html += backupPanels(d);
@@ -6353,6 +6672,45 @@ ACT.rpSave = function (btn) {
     try {
       await call('saveRolePerms', { perms: S.rp });
       S.rp = null; toast(t('rp_saved'));
+      S.settings = await call('getSettings'); drawSettings();
+    } catch (e) { handleErr(e); }
+  });
+};
+
+/* ---------- v4.5: User Center — ផ្នែកដែល Role នីមួយៗឃើញ (System Admin) ---------- */
+function ucPanel(u) {
+  if (!S.ucm) S.ucm = JSON.parse(JSON.stringify(u.map));
+  var head = '<tr><th scope="col" class="rp-k">' + esc(t('uc_part')) + '</th>' + u.roles.map(function (x) { return '<th scope="col">' + esc(x.label) + '</th>'; }).join('') + '</tr>';
+  var body = u.sections.map(function (k) {
+    return '<tr><th scope="row" class="rp-k"><b>' + icon(UC_IC[k], 'i-sm') + ' ' + esc(t('uc_s_' + k)) + '</b><small>' + esc(t('uc_s_' + k + '_d')) + '</small></th>' + u.roles.map(function (x) {
+      var on = (S.ucm[x.key] || []).indexOf(k) !== -1;
+      return '<td><label class="rp-c"><input type="checkbox" data-uc="' + x.key + '" data-k="' + k + '" ' + (on ? 'checked' : '') + ' aria-label="' + esc(x.label + ': ' + t('uc_s_' + k)) + '"><i>' + icon('check', 'i-sm') + '</i></label></td>';
+    }).join('') + '</tr>';
+  }).join('');
+  var dirty = JSON.stringify(S.ucm) !== JSON.stringify(u.map);
+  return '<section class="panel" style="margin-top:14px"><div class="panel-h"><h2>' + icon('user', 'i-sm') + ' ' + esc(t('uc_set_t')) + '</h2></div>' +
+    '<p class="small muted" style="margin:0 0 10px">' + esc(t('uc_set_d')) + '</p>' +
+    '<div class="rp-wrap"><table class="rp"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="ucDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
+    '<button class="btn dark" data-act="ucSaveSet" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('uc_save')) + '</button></div></section>';
+}
+document.addEventListener('change', function (ev) {
+  var c = ev.target.closest && ev.target.closest('input[data-uc]');
+  if (!c || !S.settings || !S.settings.roles || !S.settings.roles.uc) return;
+  var u = S.settings.roles.uc, role = c.dataset.uc, k = c.dataset.k, list = (S.ucm[role] || []).filter(function (x) { return x !== k; });
+  if (c.checked) list.push(k);
+  S.ucm[role] = u.sections.filter(function (x) { return list.indexOf(x) !== -1; });
+  var sx = $('#ucBox .rp-wrap') ? $('#ucBox .rp-wrap').scrollLeft : 0, y = window.scrollY;
+  $('#ucBox').innerHTML = ucPanel(u);
+  if ($('#ucBox .rp-wrap')) $('#ucBox .rp-wrap').scrollLeft = sx;
+  window.scrollTo(0, y);
+});
+ACT.ucDefault = function () { var u = S.settings.roles.uc; S.ucm = JSON.parse(JSON.stringify(u.defaults)); $('#ucBox').innerHTML = ucPanel(u); };
+ACT.ucSaveSet = function (btn) {
+  withBtn(btn, async function () {
+    try {
+      await call('ucSave', { uc: S.ucm });
+      S.ucm = null; toast(t('uc_saved'));
       S.settings = await call('getSettings'); drawSettings();
     } catch (e) { handleErr(e); }
   });
@@ -6558,7 +6916,7 @@ ACT.resetRun = async function (btn) {
     try {
       var r = await call('systemReset', { word: $('#rsWord').value.trim(), keepStaff: keepStaff, keepSettings: keepSettings });
       Wait.hide();
-      Cache.clear(); S.staff = null; S.ro = null; S.rep = null; S.sto = null; S.bkKey = ''; S.rp = null;
+      Cache.clear(); S.staff = null; S.ro = null; S.rep = null; S.sto = null; S.bkKey = ''; S.rp = null; S.ucm = null;
       S.home = null; await ensureHome().catch(function () {});
       openSheet('<div class="result"><div class="big">' + icon('check') + '</div><h3 style="margin:0 0 6px">' + esc(t('rs_done')) + '</h3><p class="muted">' + esc(r.summary) + '</p>' +
         '<button class="btn primary block lg" data-act="closeSheet" style="margin-top:18px">' + esc(t('done')) + '</button></div>');
@@ -6854,17 +7212,29 @@ ACT.dbDelete = async function (btn) {
 /* Logs ២ (v4.1)៖ «My activity» = អ្នករាល់គ្នាឃើញតែអ្វីខ្លួនបានធ្វើ · «Everyone» = តែ System Admin និង Manager */
 function auPage(mode) {
   return async function (el, rid) {
-    var all = mode === 'all', keep = S.au && S.au.mode === mode;
-    S.au = { mode: mode, type: keep ? S.au.type : '', q: '', who: keep ? S.au.who : '', list: [], more: 0, people: keep ? S.au.people : null, from: keep ? S.au.from : '', to: keep ? S.au.to : '' };
+    // v4.5: open = Today only · choose another Period to see other days (kept while you stay on this page)
+    var all = mode === 'all', keep = S.au && S.au.mode === mode && S.routeFrom === S.route, rg = auPerRange('today');
+    S.au = { mode: mode, type: keep ? S.au.type : '', q: '', who: keep ? S.au.who : '', list: [], more: 0, people: keep ? S.au.people : null,
+      per: keep ? S.au.per : 'today', from: keep ? S.au.from : rg.from, to: keep ? S.au.to : rg.to };
     var seg = can('audit') ? '<div class="ro-mode">' + segBtns([['mine', t('au_mine')], ['all', t('au_all')]], mode, 'auMode') + '<span class="small muted">' + esc(t(all ? 'au_all_d' : 'au_mine_d')) + '</span></div>'
       : '<p class="small muted" style="margin:-8px 0 12px">' + esc(t('au_mine_d')) + '</p>';
     el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t(all ? 'nav_audit' : 'nav_my_activity')) + '</h1><div class="tools"><button class="btn ghost sm" data-act="auReload">' + icon('refresh') + esc(t('refresh')) + '</button></div></div>' + seg +
       '<div class="au-chips" role="group">' + AU_GROUPS.map(function (g) { return '<button type="button" class="chip' + (S.au.type === g ? ' on' : '') + '" data-act="auType" data-v="' + g + '">' + esc(t('au_g_' + (g || 'ALL'))) + '</button>'; }).join('') + '</div>' +
       '<div class="filters">' + (all ? '<select class="input" id="auWho" style="width:auto;min-width:0;max-width:100%" aria-label="' + esc(t('au_who')) + '"><option value="">' + esc(t('au_who_all')) + '</option></select>' : '') +
       '<input class="input" id="auQ" type="search" placeholder="' + esc(t(all ? 'au_search' : 'au_search_mine')) + '" autocomplete="off"></div>' +
-      '<div id="auRng">' + rangeBox('au', S.au.from, S.au.to, '', 'auRangeX') + '</div>' +
+      '<div id="auRng">' + auRngHtml() + '</div>' +
       '<section class="panel" id="auList">' + skel(8) + '</section>';
-    $('#auRng').addEventListener('change', function () { var r = rangeRead('au', true); if (!r) return; S.au.from = r.from; S.au.to = r.to; auRngDraw(); auLoad(S.rid, false); });
+    $('#auRng').addEventListener('change', function (ev) {
+      if (ev.target && ev.target.id === 'auPer') {
+        S.au.per = ev.target.value;
+        var g = auPerRange(S.au.per);
+        if (g) { S.au.from = g.from; S.au.to = g.to; }
+        auRngDraw();
+        if (!g) { var f = $('#auFrom'); if (f) try { f.focus(); } catch (e) {} }
+        auLoad(S.rid, false); return;
+      }
+      var r = rangeRead('au', true); if (!r) return; S.au.from = r.from; S.au.to = r.to; auRngDraw(); auLoad(S.rid, false);
+    });
     var tm = 0;
     $('#auQ').addEventListener('input', function () { clearTimeout(tm); var v = this.value; tm = setTimeout(function () { S.au.q = v.trim(); auLoad(S.rid, false); }, 350); });
     if (all) { auPeople(); $('#auWho').addEventListener('change', function () { S.au.who = this.value; auLoad(S.rid, false); }); }
@@ -6896,9 +7266,23 @@ async function auLoad(rid, more) {
   a.list = more ? a.list.concat(r.list) : r.list; a.more = r.more || 0;
   auDraw();
 }
-/** v4.4: បង្ហាញ/លាក់ប៊ូតុង Clear */
-function auRngDraw() { var b = $('#auRng'); if (b) b.innerHTML = rangeBox('au', S.au.from, S.au.to, '', 'auRangeX'); }
-ACT.auRangeX = function () { S.au.from = ''; S.au.to = ''; auRngDraw(); auLoad(S.rid, false); };
+/** v4.5: Period = Today (default) · Yesterday · Last 7 days · Last 30 days · Choose dates (From – To) */
+var AU_PER = ['today', 'yday', '7', '30', 'pick'];
+function auPerRange(p) {
+  var td = today();
+  if (p === 'today') return { from: td, to: td };
+  if (p === 'yday') { var y = addDays(td, -1); return { from: y, to: y }; }
+  if (p === '7' || p === '30') return { from: addDays(td, 1 - +p), to: td };
+  return null;
+}
+function auRngHtml() {
+  var a = S.au, mx = today();
+  return '<div class="rng"><label class="rng-f"><span>' + esc(t('au_per')) + '</span><select class="input" id="auPer">' + AU_PER.map(function (k) {
+      return '<option value="' + k + '"' + (a.per === k ? ' selected' : '') + '>' + esc(t('au_p_' + k)) + '</option>'; }).join('') + '</select></label>' +
+    (a.per === 'pick' ? '<label class="rng-f"><span>' + esc(t('rng_from')) + '</span><input class="input" type="date" id="auFrom" value="' + esc(a.from || '') + '" max="' + mx + '"></label>' +
+      '<label class="rng-f"><span>' + esc(t('rng_to')) + '</span><input class="input" type="date" id="auTo" value="' + esc(a.to || '') + '" max="' + mx + '"></label>' : '') + '</div>';
+}
+function auRngDraw() { var b = $('#auRng'); if (b) b.innerHTML = auRngHtml(); }
 ACT.auType = function (el) { S.au.type = el.dataset.v; $$('.au-chips .chip').forEach(function (c) { c.classList.toggle('on', c === el); }); auLoad(S.rid, false); };
 ACT.auMore = function (btn) { withBtn(btn, function () { return auLoad(S.rid, true); }); };
 ACT.auReload = function (btn) { withBtn(btn, function () { return auLoad(S.rid, false); }); };
@@ -6928,7 +7312,7 @@ function auDetail(d) {
 function auDayLabel(ds) { return ds === today() ? t('today') : ds === addDays(today(), -1) ? t('yesterday') : longDate(ds); }
 function auDraw() {
   var a = S.au, box = $('#auList');
-  if (!a.list.length) { box.innerHTML = emptyBox('shield', a.q || a.type || a.who || a.from ? t('au_none_filter') : t('no_data')) + (a.more ? '<button class="btn ghost block" data-act="auMore" style="margin-top:12px">' + icon('down') + esc(t('au_more')) + '</button>' : ''); return; }
+  if (!a.list.length) { box.innerHTML = emptyBox('shield', a.q || a.type || a.who ? t('au_none_filter') : a.per === 'today' ? t('au_none_today') : t('au_none_per')) + (a.more ? '<button class="btn ghost block" data-act="auMore" style="margin-top:12px">' + icon('down') + esc(t('au_more')) + '</button>' : ''); return; }
   var html = '', day = '';
   a.list.forEach(function (x) {
     var d = new Date(x.time), ds = isNaN(d) ? '' : ymd(d);
@@ -6968,7 +7352,7 @@ var Mock = (function () {
   var RP_NEEDS = { viewAll: 'admin', manageUsers: 'admin', editRoster: 'admin', reports: 'admin', payroll: 'admin', editPay: 'payroll', staffNotes: 'admin', audit: 'admin', photos: 'admin', editData: 'admin' };
   var CONFIRM = {};
   ('saveEmployee resetPin setEmpStatus rosterCreate rosterSave dayOffReset saveCodeColors saveApprovalRules saveRolePerms paySave payRulesSave payDaySave payOpenSave payClose payReopen ' +
-    'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow quickSet noteSave noteDone noteDelete payMarkPaid rosterShow')
+    'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow quickSet noteSave noteDone noteDelete payMarkPaid rosterShow dayOffBalSave ucSave')
     .split(' ').forEach(function (a) { CONFIRM[a] = 1; });
   var ROLE_LABEL = { SUPER_ADMIN: 'System Admin', MANAGER: 'Manager', HR: 'HR Admin', EXECUTIVE: 'Executive (Approver L2)', TEAM_LEAD: 'Team Lead (Approver)', SHIFT_LEAD: 'Shift Lead', STAFF: 'Staff' };
   var POSITIONS = ['Manager', 'HR', 'Executive', 'Senior Supervisor', 'Senior Controller', 'Controller', 'Operator Banking', 'Operator Chat'];
@@ -6998,7 +7382,7 @@ var Mock = (function () {
   var PROTECTED = ['SUPER_ADMIN', 'MANAGER', 'HR'];
   var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
     adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', myPhoto: '', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
-    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'payroll', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
+    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'payroll', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', dayOffBalSave: 'payroll', ucList: 'userCenter', ucGet: 'userCenter', ucSave: 'secrets', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
     auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
     backupKeyCreate: 'secrets', backupKeyRevoke: 'secrets', dayOffReset: 'editPay', pushKey: 'any', pushSubscribe: 'any', pushUnsubscribe: 'any', pushTest: '', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
     firstSetup: 'pub', adminRecover: 'pub', dataLogs: 'editData', dataLogSave: 'editData', dataLogDelete: 'editData', dataLogAdd: 'editData', dataReqSave: 'editData', dataReqDelete: 'editData',
@@ -7166,7 +7550,18 @@ var Mock = (function () {
     var base = (PERMS[role] || []).filter(function (x) { return AP_PERMS.indexOf(x) === -1; }), add = AP_LEVELS[rules()[role] || 'NONE'] || [];
     if (role !== 'SUPER_ADMIN') base = base.filter(function (x) { return RP_KEYS.indexOf(x) === -1; }).concat(rolePerms(role));
     if (add.length && base.indexOf('admin') === -1) base = base.concat(['admin', 'viewTeam']);
-    return base.concat(add);
+    var out = base.concat(add);
+    if (ucFor(role, out).length) out.push('userCenter'); // v4.5
+    return out;
+  }
+  /** v4.5 User Center (Demo ដូច Server) */
+  var UC_SEC = ['account', 'signin', 'attend', 'leave', 'dayoff', 'notes', 'activity'], UC_ROLES = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD'];
+  var UC_DEF = { MANAGER: UC_SEC.slice(), HR: ['account', 'signin', 'attend', 'leave', 'dayoff', 'notes'] };
+  function ucMap() { var o = {}; UC_ROLES.forEach(function (r) { var v = db.uc && Array.isArray(db.uc[r]) ? db.uc[r] : (UC_DEF[r] || []); o[r] = UC_SEC.filter(function (x) { return v.indexOf(x) !== -1; }); }); return o; }
+  function ucFor(role, perms) {
+    if (role === 'SUPER_ADMIN') return UC_SEC.slice();
+    if (perms.indexOf('admin') === -1 || UC_ROLES.indexOf(role) === -1) return [];
+    return (ucMap()[role] || []).filter(function (x) { return x !== 'notes' || perms.indexOf('staffNotes') !== -1; });
   }
   function colors() {
     var out = Object.assign({}, DEF_COLORS), saved = {};
@@ -7219,7 +7614,7 @@ var Mock = (function () {
     if (/^(DATA_|FORCE_OUT|DB_)/.test(a)) return 'DATA';
     if (/^(LEAVE|REQ|SWAP|DECIDE|APPROVE|REJECT|CANCEL)/.test(a)) return 'REQUESTS';
     if (/^(ROSTER|CODE_COLORS)/.test(a)) return 'ROSTER';
-    if (/^PAY/.test(a)) return 'PAYROLL';
+    if (/^(PAY|DAYOFF_)/.test(a)) return 'PAYROLL';
     return 'SYSTEM';
   }
   /* ---- កែ Database (Demo): តារាងនិម្មិតពីទិន្នន័យ Demo ---- */
@@ -7297,6 +7692,14 @@ var Mock = (function () {
       String(l.flags || '').split(',').filter(String).map(function (f) { return f.charAt(0) + f.slice(1).toLowerCase().replace(/_/g, ' '); }).join(', '), l.reason ? 'Reason: ' + l.reason : ''].filter(String).join(' · ');
   }
   function audit(ctx, action, target, detail) { db.audit.push({ time: new Date().toISOString(), actorId: ctx ? ctx.emp.id : 'SYSTEM', actor: ctx ? ctx.emp.name : 'SYSTEM', action: action, target: target || '', detail: detail || '' }); }
+  /** v4.5: Day off ចូលដើមខែ (Demo)៖ HR កំណត់ (PayOpen) > ពី Roster ខែមុន > 0 */
+  function demoBalIn(m, id, allow) {
+    var o = (db.payOpen || {})[m + '|' + id], prev = db.roster[shiftMonth(m, -1)];
+    if (o) return { open: (+o.creditIn || 0) - (+o.owedIn || 0), src: 'open', allow: allow };
+    var open = 0;
+    if (prev && prev[id] && !resetRow(shiftMonth(m, -1))) open = allow - prev[id].filter(function (cd) { return cd === 'OFF'; }).length;
+    return { open: open, src: prev && prev[id] ? 'plan' : 'none', allow: allow };
+  }
   function notify(empId, title, body, link, type) { db.notifs.push({ id: 'N' + tok(6), time: new Date().toISOString(), empId: empId, type: type || '', title: title, body: body || '', link: link || '', read: false }); }
   function sameSection(a, b) { return !!(a && b && a.team && b.team && a.team === b.team && String(a.site || '').toUpperCase() === String(b.site || '').toUpperCase()); }
   function byPlace(a, b) {
@@ -7427,7 +7830,7 @@ var Mock = (function () {
   function payParts(r) { return { s: r2((+r.salaryPay || 0) + (+r.unusedPay || 0) + (+r.adjSalary || 0)), m: r2((+r.mealPay || 0) + (+r.adjMeal || 0)), r: r2((+r.rentPay || 0) + (+r.adjRent || 0)) }; }
 
   var H = {
-    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.4.4' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
+    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.5.0' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
     login: function (c, d) {
       var e = empById(String(d.empId || '').trim()), pin = String(d.pin || '').trim();
       if (!d.empId || !pin) throw E('MISSING', 'Please enter your User and password');
@@ -7651,6 +8054,58 @@ var Mock = (function () {
       audit(c, 'REQUEST_' + fin, r.reqId, r.empId);
       return { status: fin };
     },
+    ucList: function (c) {
+      var sec = ucFor(c.role, c.perms); if (!sec.length) throw E('NO_PERMISSION', 'User Center is not turned on for your role');
+      var sign = sec.indexOf('signin') !== -1;
+      var list = scope(c).filter(function (e) { return c.role === 'SUPER_ADMIN' || roleOf(e) !== 'SUPER_ADMIN'; }).map(function (e) {
+        var o = { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team || '', site: e.site || '', role: roleOf(e), status: e.status, avatar: e.avatar || '' };
+        if (sign) { o.lastLogin = e.lastLogin || ''; o.locked = e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(); o.blocked = e.lockedUntil === 'OFF'; o.bound = !!e.dev; o.onDuty = !!(db.state[e.id] && db.state[e.id].active); }
+        return o;
+      });
+      list.sort(byPlace);
+      return { list: list, sections: sec, sites: SITES_C, roles: Object.keys(ROLE_LABEL).map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }) };
+    },
+    ucGet: function (c, d) {
+      var sec = ucFor(c.role, c.perms); if (!sec.length) throw E('NO_PERMISSION', 'User Center is not turned on for your role');
+      var e = empById(d.empId);
+      if (!e || !scope(c).some(function (x) { return x.id === e.id; }) || (c.role !== 'SUPER_ADMIN' && roleOf(e) === 'SUPER_ADMIN')) throw E('NOT_FOUND', 'Employee not found');
+      var on = function (k) { return sec.indexOf(k) !== -1; }, self = e.id === c.emp.id, work = roleOf(e) !== 'SUPER_ADMIN', m = today().slice(0, 7), boss = e.reportsTo ? empById(e.reportsTo) : null;
+      var out = { sections: sec, self: self, roles: Object.keys(ROLE_LABEL).map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }),
+        person: { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team || '', site: e.site || '', role: roleOf(e), roleLabel: ROLE_LABEL[roleOf(e)], status: e.status, avatar: e.avatar || '' },
+        can: { edit: c.perms.indexOf('manageUsers') !== -1 && !self && (c.role === 'SUPER_ADMIN' || PROTECTED.indexOf(roleOf(e)) === -1), notes: on('notes') && work && !self && c.perms.indexOf('staffNotes') !== -1 } };
+      if (on('account')) out.account = { phone: e.phone || '', sex: e.sex || '', joined: e.joined || '', reportsTo: boss ? { id: boss.id, name: boss.name } : null, telegram: !!e.tg, mustChangePin: !!e.must };
+      if (on('signin')) out.signin = { lastLogin: e.lastLogin || '', locked: e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(), blocked: e.lockedUntil === 'OFF', deviceLock: devLocked(e),
+        device: e.dev ? { at: e.devAt || '', info: e.devInfo || '' } : null, quick: '', onDuty: !!(db.state[e.id] && db.state[e.id].active), home: homeStatus(e) };
+      if (on('attend') && work) {
+        var L = db.logs.filter(function (l) { return live(l) && l.empId === e.id && l.date.slice(0, 7) === m; }), sm = { days: 0, late: 0, lateMin: 0, early: 0, missed: 0, workMin: 0 };
+        L.forEach(function (l) { if (l.action === 'IN') { sm.days++; if (l.status === 'LATE') { sm.late++; sm.lateMin += +l.lateMin || 0; } } if (l.action === 'OUT') { if (l.status === 'EARLY') sm.early++; if (l.status === 'MISSED_OUT') sm.missed++; sm.workMin += +l.workMin || 0; } });
+        out.attend = { month: m, summary: sm, list: L.slice(-20).reverse().map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0 }; }) };
+      }
+      if (on('leave') && work) {
+        var R = db.reqs.filter(function (r) { return r.empId === e.id && !r.deleted; }), used = {};
+        R.forEach(function (r) { if (r.status === 'APPROVED' && String(r.from).slice(0, 4) === m.slice(0, 4)) used[r.type] = (used[r.type] || 0) + (+r.days || 0); });
+        out.leave = { year: m.slice(0, 4), used: used, pending: R.filter(function (r) { return /^PENDING/.test(r.status); }).length,
+          list: R.slice(-12).reverse().map(function (r) { return { reqId: r.reqId, type: r.type, from: r.from, to: r.to, days: +r.days || 0, status: r.status, reason: r.reason, createdAt: r.createdAt }; }) };
+      }
+      if (on('dayoff') && work) {
+        var allow = +payRules().offPerMonth || 0, bi = demoBalIn(m, e.id, allow), row = (db.roster[m] || {})[e.id] || [], off = row.filter(function (x) { return x === 'OFF'; }).length, pc = !!(db.payClose || {})[m];
+        out.dayoff = { month: m, open: bi.open, src: bi.src, allow: allow, used: off, close: bi.open + allow - off, reset: !!resetRow(m),
+          canBal: ['SUPER_ADMIN', 'MANAGER', 'HR'].indexOf(c.role) !== -1 && c.perms.indexOf('payroll') !== -1 && !pc && (!self || c.role === 'SUPER_ADMIN') };
+      }
+      if (out.can.notes) { var ns = (noteSum(c) || {})[e.id.toLowerCase()] || (noteSum(c) || {})[e.id]; out.notes = { open: ns ? ns.n : 0, due: !!(ns && ns.due) }; }
+      if (on('activity')) out.activity = H.auditList(c, { who: e.id }).list.slice(0, 30);
+      return out;
+    },
+    ucSave: function (c, d) {
+      var src = d.uc || {}, cur = ucMap(), out = {};
+      UC_ROLES.forEach(function (r) {
+        var v = Array.isArray(src[r]) ? src[r] : cur[r];
+        v.forEach(function (x) { if (UC_SEC.indexOf(x) === -1) throw E('BAD_RULE', 'Unknown section: ' + x); });
+        out[r] = UC_SEC.filter(function (x) { return v.indexOf(x) !== -1; });
+      });
+      db.uc = out; audit(c, 'USER_CENTER_RULES', 'roles', UC_ROLES.map(function (r) { return ROLE_LABEL[r] + ': ' + out[r].join(','); }).join(' · '));
+      return { uc: ucMap() };
+    },
     adminEmployees: function (c) {
       return { list: scope(c).map(function (e) {
         var see = c.perms.indexOf('manageUsers') !== -1 || canApprove(c.emp, fakeReq(e));
@@ -7717,14 +8172,11 @@ var Mock = (function () {
       var rows = scope(c).filter(function (e) { return e.status === 'Active'; }).map(function (e) { var codes = r && r[e.id] ? r[e.id].slice() : []; while (codes.length < days) codes.push(''); return { id: e.id, name: e.name, position: e.position, team: e.team, site: e.site || '', inSheet: !!(r && r[e.id]), codes: codes }; });
       rows.sort(byPlace);
       var allow = +payRules().offPerMonth || 0, prev = db.roster[shiftMonth(m, -1)], rs = (db.dayReset || {})[m];
-      rows.forEach(function (x) {
-        var open = 0;
-        if (prev && prev[x.id] && !resetRow(shiftMonth(m, -1))) open = allow - prev[x.id].filter(function (cd) { return cd === 'OFF'; }).length;
-        x.bal = { open: open, src: prev && prev[x.id] ? 'plan' : 'none', allow: allow };
-      });
+      rows.forEach(function (x) { x.bal = demoBalIn(m, x.id, allow); });
       return { month: m, days: days, exists: !!r0, rows: rows, canEdit: c.perms.indexOf('editRoster') !== -1, codes: CODES, colors: colors(), canColors: c.perms.indexOf('settings') !== -1, sites: SITES_C, allow: allow,
         pub: pubInfo(m), canShow: c.perms.indexOf('editRoster') !== -1 && c.perms.indexOf('viewAll') !== -1, hiddenFromMe: !!r0 && !canSee,
         notes: noteSum(c), payClosed: !!(db.payClose || {})[m],
+        canBal: ['SUPER_ADMIN', 'MANAGER', 'HR'].indexOf(c.role) !== -1 && c.perms.indexOf('payroll') !== -1 && !(db.payClose || {})[m] && m <= shiftMonth(today().slice(0, 7), 1), selfId: c.emp.id, isSuper: c.role === 'SUPER_ADMIN',
         reset: m.slice(5) === '12' ? { done: !!resetRow(m), auto: !!(resetRow(m) && resetRow(m).auto), mode: payRules().yearReset, skipped: !!(rs && rs.status === 'SKIP'), by: rs ? rs.by : '', at: rs ? rs.at : '', can: c.perms.indexOf('editPay') !== -1 && !(db.payClose || {})[m] } : null };
     },
     rosterYear: function (c, d) {
@@ -8106,6 +8558,28 @@ var Mock = (function () {
       audit(c, 'PAY_OPENING', e.id + ' ' + month, d.clear ? 'cleared' : 'owed ' + v.owedIn + ' · saved ' + v.creditIn + ' · borrowed this year ' + v.ytd);
       return { done: true };
     },
+    dayOffBalSave: function (c, d) {
+      if (['SUPER_ADMIN', 'MANAGER', 'HR'].indexOf(c.role) === -1) throw E('NO_PERMISSION', 'Only the System Admin, Manager and HR can change day off balances');
+      var e = empById(d.empId), month = String(d.month || '');
+      if (!e || e.id === 'ADMIN') throw E('NOT_FOUND', 'Employee not found');
+      if (e.id === c.emp.id && c.role !== 'SUPER_ADMIN') throw E('NO_PERMISSION', 'You cannot change your own day off balance');
+      if (!/^\d{4}-\d{2}$/.test(month)) throw E('BAD_DATE', 'Invalid month');
+      if (month > shiftMonth(today().slice(0, 7), 1)) throw E('BAD_DATE', 'You can change this month or next month only');
+      if ((db.payClose || {})[month]) throw E('MONTH_CLOSED', 'This month is closed');
+      var why = String(d.why || '').trim().slice(0, 200);
+      if (why.length < 3) throw E('REASON_REQUIRED', 'Please enter a reason');
+      var bal = 0;
+      if (!d.clear) { bal = Number(d.bal); if (d.bal === '' || d.bal === null || d.bal === undefined || !isFinite(bal) || Math.floor(bal) !== bal || Math.abs(bal) > 366) throw E('BAD_PAY', 'Day off balance must be a whole number from −366 to 366'); }
+      var allow = +payRules().offPerMonth || 0, key = month + '|' + e.id, before = demoBalIn(month, e.id, allow).open;
+      db.payOpen = db.payOpen || {};
+      if (d.clear && !db.payOpen[key]) throw E('NOT_FOUND', 'This balance is already counted from last month');
+      if (d.clear) delete db.payOpen[key];
+      else db.payOpen[key] = { owedIn: bal < 0 ? -bal : 0, creditIn: bal > 0 ? bal : 0, ytd: db.payOpen[key] ? db.payOpen[key].ytd : 0 };
+      var after = demoBalIn(month, e.id, allow).open, sg = function (n) { return n > 0 ? '+' + n : String(n); };
+      audit(c, 'DAYOFF_BALANCE', e.id + ' ' + month, (d.clear ? 'back to last month · ' : '') + sg(before) + ' → ' + sg(after) + ' · ' + why);
+      if (before !== after) notify(e.id, 'Your day off balance changed', 'Start of ' + month + ': ' + sg(before) + ' → ' + sg(after) + ' (+ left, − owed). Reason: ' + why + ' · By ' + c.emp.name, '#/roster', 'DAYOFF_BAL');
+      return { before: before, after: after, src: d.clear ? 'auto' : 'open' };
+    },
     paySave: function (c, d) {
       var e = empById(d.empId);
       if (!e || e.id === 'ADMIN') throw E('NOT_FOUND', 'Employee not found');
@@ -8156,7 +8630,8 @@ var Mock = (function () {
         telegram: { hasToken: false, bot: '' }, webAppUrl: '', cf: false,
         roles: c.role === 'SUPER_ADMIN' ? { roles: RP_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), keys: RP_KEYS, needs: RP_NEEDS,
           perms: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = rolePerms(r); }); return o; })(),
-          defaults: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = (PERMS[r] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; }); }); return o; })() } : null,
+          defaults: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = (PERMS[r] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; }); }); return o; })(),
+          uc: { map: ucMap(), sections: UC_SEC, roles: UC_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: JSON.parse(JSON.stringify(Object.assign({ MANAGER: [], HR: [], EXECUTIVE: [], TEAM_LEAD: [], SHIFT_LEAD: [] }, UC_DEF))) } } : null,
         backup: c.perms.indexOf('secrets') !== -1 ? bkInfo() : null,
         reset: c.perms.indexOf('secrets') !== -1 ? { at: db.resetAt || '', by: db.resetBy || '', word: 'RESET', backupHours: 24 } : null,
         push: { ready: false } };
@@ -8261,7 +8736,7 @@ var Mock = (function () {
         if (before && row >= before) continue;
         if (!mockInRange(r.time, d)) continue;
         if (pre && auditGroup(r.action) !== pre) continue;
-        if (who && String(r.actorId).toUpperCase() !== who && String(r.target).toUpperCase() !== who) continue;
+        if (who && String(r.actorId).toUpperCase() !== who && String(r.target).toUpperCase() !== who && String(r.target).toUpperCase().indexOf(who + ' ') !== 0) continue;
         if (q && (r.time + ' ' + r.actorId + ' ' + r.actor + ' ' + r.action + ' ' + r.target + ' ' + tn + ' ' + r.detail).toLowerCase().indexOf(q) === -1) continue;
         out.push({ row: row, time: r.time, actorId: r.actorId, actor: r.actor, action: r.action, group: auditGroup(r.action), target: r.target, targetName: tn, detail: r.detail });
       }
@@ -8480,7 +8955,7 @@ var CACHE_FRESH = { staff: 300000, hy_: 300000, roy_: 300000, tr_: 120000, ro_: 
 var READ_ACTS = { home: 1, me: 1, ping: 1, notifs: 1, notifsRead: 1, getSettings: 1, payroll: 1, adminEmployees: 1, notesList: 1, myRequests: 1, adminRequests: 1,
   swapPreview: 1, swapPartners: 1, storageInfo: 1, shiftReports: 1, rosterYear: 1, rosterGet: 1, photoMonths: 1, dbTables: 1, dbRows: 1, mySwaps: 1,
   myHistory: 1, adminOverview: 1, rosterAttend: 1, report: 1, teamRoster: 1, pushKey: 1,
-  adminPhoto: 1, myPhoto: 1, auditList: 1, myActivity: 1, adminHomes: 1, adminSwaps: 1, dataLogs: 1 };
+  adminPhoto: 1, myPhoto: 1, auditList: 1, myActivity: 1, adminHomes: 1, adminSwaps: 1, dataLogs: 1, ucList: 1, ucGet: 1 };
 async function swr(key, action, data, rid, draw) {
   var c = Cache.get(key), drawn = false;
   if (c) { try { draw(c, true); drawn = true; } catch (e) { console.warn(e); } }
@@ -8797,7 +9272,28 @@ L.en = {
   geo_not_yet: "No location yet",
   geo_denied: "You blocked Location. Turn it back on with these steps:",
   geo_android_steps: "Tap the 🔒 or ⓘ icon left of the web address|Choose \"Permissions\" → Location|Choose \"Allow\"|Come back and tap the button below",
-  geo_ios_steps: "Open Settings → Privacy & Security → Location Services → ON|Find Safari (or Chrome) → choose \"While Using the App\"|In Safari tap \"aA\" → Website Settings → Location → Allow|Come back and tap the button below",
+  geo_ios_steps: "Open Settings → Privacy & Security → Location Services → turn ON|Tap \"Safari Websites\" → choose \"While Using the App\"|Open Settings → Apps → Safari → Location → choose \"Allow\" (older iPhone: Settings → Safari)|Come back and tap the button below",
+  loc_title: "Location on this phone",
+  loc_on: "Allowed. The app won't ask again.",
+  loc_on_ios: "Allowed. If iPhone still asks every time, tap \"Stop the question\".",
+  loc_on_pill: "Allowed",
+  loc_off: "Location is blocked on this phone",
+  loc_off_pill: "Blocked",
+  loc_ask: "Not allowed yet. The app asks when you check in.",
+  loc_none: "This browser can't use Location",
+  loc_how: "Stop the question",
+  loc_fix: "How to turn it on",
+  loc_how_t: "Allow Location once on iPhone",
+  loc_how_sub: "iPhone forgets a website's \"Allow\" when the app is closed. Set Safari to Allow and it won't ask again:",
+  loc_and_sub: "Turn Location back on for this app:",
+  loc_ios_steps: "Open Settings → Apps → Safari (older iPhone: Settings → Safari)|Scroll down to \"Settings for Websites\" → Location → choose \"Allow\"|Open Settings → Privacy & Security → Location Services → \"Safari Websites\" → \"While Using the App\"|Close GO/7 and open it again",
+  loc_ios_note: "The app uses Location only when you check in or out.",
+  loc_test: "Test Location now",
+  hap_title: "Vibrate on PIN keys",
+  hap_sub: "A light tap each time you press a number",
+  hap_sub_ios: "A light tap each time you press a number (iPhone with iOS 18 or newer)",
+  hap_on: "On",
+  hap_off: "Off",
   geo_off: "Your phone can't find its location. Turn on GPS / Location Services in your phone settings and try again.",
   geo_blocked: "This page can't use Location. Please open the app from the company's official link.",
   geo_open_app: "Open the official app",
@@ -9620,6 +10116,14 @@ L.en = {
   open: "Open",
   au_search: "Search name, User, action…",
   au_none_filter: "Nothing matches this filter",
+  au_none_today: "Nothing yet today. Choose another Period to see other days.",
+  au_none_per: "Nothing in this period",
+  au_per: "Period",
+  au_p_today: "Today",
+  au_p_yday: "Yesterday",
+  au_p_7: "Last 7 days",
+  au_p_30: "Last 30 days",
+  au_p_pick: "Choose dates…",
   au_more: "Show older",
   au_system: "System",
   au_g_ALL: "All",
@@ -9745,7 +10249,28 @@ L.vi = {
   geo_allow: 'Cho phép Location', geo_popup: 'Bấm Cho phép (Allow) trong hộp hiện ra. Không thấy hộp? Bấm nút bên dưới.', geo_try: 'Thử lại', geo_check_again: 'Tôi đã bật — kiểm tra lại', geo_thanks: 'Cảm ơn! Đã bật Location',
   geo_not_yet: 'Chưa lấy được vị trí', geo_denied: 'Bạn đã từ chối Location. Hãy bật lại theo các bước sau:',
   geo_android_steps: 'Bấm biểu tượng 🔒 hoặc ⓘ bên trái địa chỉ web|Chọn «Quyền / Permissions» → Vị trí|Chọn «Cho phép / Allow»|Quay lại và bấm nút bên dưới',
-  geo_ios_steps: 'Mở Cài đặt → Quyền riêng tư & Bảo mật → Dịch vụ định vị → BẬT|Tìm Safari (hoặc Chrome) → chọn «Khi dùng ứng dụng»|Trong Safari bấm «aA» → Cài đặt trang web → Vị trí → Cho phép|Quay lại và bấm nút bên dưới',
+  geo_ios_steps: 'Mở Cài đặt → Quyền riêng tư & Bảo mật → Dịch vụ định vị → BẬT|Bấm «Trang web Safari» → chọn «Khi dùng ứng dụng»|Mở Cài đặt → Ứng dụng → Safari → Vị trí → chọn «Cho phép» (iPhone cũ: Cài đặt → Safari)|Quay lại và bấm nút bên dưới',
+  loc_title: 'Vị trí trên điện thoại này',
+  loc_on: 'Đã cho phép. Ứng dụng sẽ không hỏi lại.',
+  loc_on_ios: 'Đã cho phép. Nếu iPhone vẫn hỏi mỗi lần, bấm «Không hỏi nữa».',
+  loc_on_pill: 'Đã cho phép',
+  loc_off: 'Vị trí đang bị chặn trên điện thoại này',
+  loc_off_pill: 'Bị chặn',
+  loc_ask: 'Chưa cho phép. Ứng dụng sẽ hỏi khi bạn chấm công.',
+  loc_none: 'Trình duyệt này không dùng được Vị trí',
+  loc_how: 'Không hỏi nữa',
+  loc_fix: 'Cách bật lại',
+  loc_how_t: 'Cho phép Vị trí một lần trên iPhone',
+  loc_how_sub: 'iPhone quên «Cho phép» của trang web khi đóng ứng dụng. Đặt Safari thành Cho phép để không bị hỏi lại:',
+  loc_and_sub: 'Bật lại Vị trí cho ứng dụng này:',
+  loc_ios_steps: 'Mở Cài đặt → Ứng dụng → Safari (iPhone cũ: Cài đặt → Safari)|Kéo xuống «Cài đặt cho trang web» → Vị trí → chọn «Cho phép»|Mở Cài đặt → Quyền riêng tư & Bảo mật → Dịch vụ định vị → «Trang web Safari» → «Khi dùng ứng dụng»|Đóng GO/7 rồi mở lại',
+  loc_ios_note: 'Ứng dụng chỉ dùng Vị trí khi bạn chấm công vào hoặc ra.',
+  loc_test: 'Thử Vị trí ngay',
+  hap_title: 'Rung khi bấm phím PIN',
+  hap_sub: 'Rung nhẹ mỗi lần bấm số',
+  hap_sub_ios: 'Rung nhẹ mỗi lần bấm số (iPhone iOS 18 trở lên)',
+  hap_on: 'Bật',
+  hap_off: 'Tắt',
   geo_off: 'Điện thoại không lấy được vị trí. Hãy bật GPS / Dịch vụ định vị trong cài đặt rồi thử lại.',
   geo_blocked: 'Trang này không dùng được Location. Vui lòng mở ứng dụng bằng link chính thức của công ty.', geo_open_app: 'Mở ứng dụng chính thức', geo_ask_admin: 'Hãy hỏi HR link ứng dụng chính thức',
   geo_skip_admin: 'Tiếp tục không cần Location (Admin)',
@@ -10232,6 +10757,14 @@ L.vi = {
   open: "Mở",
   au_search: "Tìm tên, User, hành động…",
   au_none_filter: "Không có kết quả phù hợp",
+  au_none_today: 'Hôm nay chưa có gì. Chọn Khoảng thời gian khác để xem các ngày khác.',
+  au_none_per: 'Không có gì trong khoảng thời gian này',
+  au_per: 'Khoảng thời gian',
+  au_p_today: 'Hôm nay',
+  au_p_yday: 'Hôm qua',
+  au_p_7: '7 ngày qua',
+  au_p_30: '30 ngày qua',
+  au_p_pick: 'Chọn ngày…',
   au_more: "Xem cũ hơn",
   au_system: "Hệ thống",
   au_g_ALL: "Tất cả",
@@ -10447,7 +10980,7 @@ Object.assign(L.en, {
   OFF_t: "Days off", UPL_t: "Unpaid leave", CS_t: "Shift change (paid)",
   ro_sum_note: "Day off balance: Out = In + {n} days off a month − days off taken. + means days left, − means days owed.",
   ro_src_none: "Start (0)",
-  ro_src_open: "Set by HR",
+  ro_src_open: "Set by HR / Admin",
   ro_src_closed: "From closed payroll",
   ro_src_plan: "From last month's roster",
   ro_img: "Image",
@@ -10571,6 +11104,78 @@ Object.assign(L.en, {
   au_CONFIRM_FAIL: "Wrong password when confirming",
   au_DATA_CLEANUP: "Deleted old data",
   au_DAYOFF_RESET: "Year-end day off reset",
+  au_DAYOFF_BALANCE: "Day off balance changed",
+  bal_edit_t: "Tap to change the day off balance",
+  bal_t: "Day off balance",
+  bal_sub: "start of {m}",
+  bal_in: "In now",
+  bal_allow: "Day off this month",
+  bal_used: "OFF in roster",
+  bal_src: "Source: {s}",
+  bal_new: "New balance at the start of the month",
+  bal_left: "Days left (+)",
+  bal_owed: "Days owed (−)",
+  bal_days: "Days",
+  bal_out_l: "End of month:",
+  bal_end_left: "left for next month",
+  bal_end_owed: "owed to next month",
+  bal_out_reset: "Year-end reset is on: January starts again at 0.",
+  bal_why_ph: "e.g. checked with the HR file",
+  bal_note: "The staff member gets a notification, and the change is saved in Audit Logs.",
+  bal_auto: "Back to automatic",
+  bal_auto_t: "Count from last month again",
+  bal_saved: "Day off balance saved: {a} → {b}",
+  bal_bad: "Enter a whole number of days from 0 to 366",
+  nav_uc: "User Center",
+  uc_sub: "Find a person and check everything about them in one place.",
+  uc_search: "Search name, Staff ID, User, team…",
+  uc_role_all: "All roles",
+  uc_s_account: "Account",
+  uc_s_signin: "Phone & sign-in",
+  uc_s_attend: "Attendance this month",
+  uc_s_leave: "Leave",
+  uc_s_dayoff: "Day off balance",
+  uc_s_notes: "Notes",
+  uc_s_activity: "Activity",
+  uc_s_account_d: "Name, Staff ID, position, team, role, phone",
+  uc_s_signin_d: "Phone, last sign-in, lock, PIN, home location status",
+  uc_s_attend_d: "Check-ins this month, late, early, missed",
+  uc_s_leave_d: "Leave requests and days used this year",
+  uc_s_dayoff_d: "Day off left or owed this month",
+  uc_s_notes_d: "HR notes (also needs the Staff notes right)",
+  uc_s_activity_d: "What this person did and what was done to them",
+  uc_edit: "Edit account",
+  uc_pw: "Password",
+  uc_never: "Never",
+  uc_none: "None",
+  uc_quick: "PIN / pattern",
+  uc_acct: "Account",
+  uc_open: "Open",
+  uc_now: "Right now",
+  uc_off_duty: "Not checked in",
+  uc_no_att: "No check-ins this month",
+  uc_open_report: "Open report",
+  uc_pending: "{n} request(s) waiting for approval",
+  uc_used: "Leave used in {y}",
+  uc_no_leave: "No leave requests yet",
+  uc_open_req: "Open Requests",
+  uc_bal_out: "End of month",
+  uc_bal_change: "Change balance",
+  uc_notes_n: "{n} open note(s)",
+  uc_notes_0: "No open notes",
+  uc_notes_due: "reminder month reached",
+  uc_notes_open: "Open notes",
+  uc_by: "By {n}",
+  uc_no_act: "No activity yet",
+  uc_show_more: "Show {n} more",
+  uc_open_audit: "Open Audit Logs",
+  uc_more_hidden: "Some parts are hidden for your role. The System Admin chooses them in Settings → Roles & permissions.",
+  uc_part: "Part",
+  uc_set_t: "User Center: what each role sees",
+  uc_set_d: "Tick the parts each role sees in the User Center. A role with nothing ticked has no User Center. The System Admin always sees everything. Changing things still needs the rights above (for example Manage staff to edit an account).",
+  uc_save: "Save User Center",
+  uc_saved: "User Center saved",
+  au_USER_CENTER_RULES: "User Center parts changed",
   au_DAYOFF_RESET_UNDO: "Undid day off reset",
   au_PHOTO_DELETE_ONE: "Deleted a photo",
   au_PHOTO_RETENTION: "Changed how long photos are kept",
@@ -10721,7 +11326,7 @@ Object.assign(L.vi, {
   OFF_t: "Ngày nghỉ", UPL_t: "Nghỉ không lương", CS_t: "Đổi ca (có lương)",
   ro_sum_note: "Số ngày nghỉ: Cuối = Đầu + {n} ngày nghỉ mỗi tháng − số ngày đã nghỉ. + là còn ngày, − là nợ ngày.",
   ro_src_none: "Bắt đầu (0)",
-  ro_src_open: "Do HR đặt",
+  ro_src_open: "Do HR / Admin đặt",
   ro_src_closed: "Từ bảng lương đã chốt",
   ro_src_plan: "Từ lịch ca tháng trước",
   ro_img: "Ảnh",
@@ -10839,6 +11444,78 @@ Object.assign(L.vi, {
   au_CONFIRM_FAIL: "Sai mật khẩu khi xác nhận",
   au_DATA_CLEANUP: "Xóa dữ liệu cũ",
   au_DAYOFF_RESET: "Reset ngày nghỉ cuối năm",
+  au_DAYOFF_BALANCE: "Đã sửa số ngày nghỉ còn lại",
+  bal_edit_t: 'Bấm để sửa số ngày nghỉ còn lại',
+  bal_t: 'Số ngày nghỉ còn lại',
+  bal_sub: 'đầu {m}',
+  bal_in: 'Hiện tại',
+  bal_allow: 'Ngày nghỉ tháng này',
+  bal_used: 'OFF trong lịch',
+  bal_src: 'Nguồn: {s}',
+  bal_new: 'Số dư mới đầu tháng',
+  bal_left: 'Còn lại (+)',
+  bal_owed: 'Nợ (−)',
+  bal_days: 'Số ngày',
+  bal_out_l: 'Cuối tháng:',
+  bal_end_left: 'còn cho tháng sau',
+  bal_end_owed: 'nợ sang tháng sau',
+  bal_out_reset: 'Đang bật reset cuối năm: tháng 1 bắt đầu lại từ 0.',
+  bal_why_ph: 'VD: đã kiểm tra hồ sơ HR',
+  bal_note: 'Nhân viên sẽ nhận thông báo, và thay đổi được lưu trong Audit Logs.',
+  bal_auto: 'Tính tự động lại',
+  bal_auto_t: 'Tính lại từ tháng trước',
+  bal_saved: 'Đã lưu số ngày nghỉ: {a} → {b}',
+  bal_bad: 'Nhập số ngày nguyên từ 0 đến 366',
+  nav_uc: 'Trung tâm người dùng',
+  uc_sub: 'Tìm một người và xem mọi thông tin của họ ở một nơi.',
+  uc_search: 'Tìm tên, Mã NV, User, nhóm…',
+  uc_role_all: 'Mọi vai trò',
+  uc_s_account: 'Tài khoản',
+  uc_s_signin: 'Điện thoại & đăng nhập',
+  uc_s_attend: 'Chấm công tháng này',
+  uc_s_leave: 'Nghỉ phép',
+  uc_s_dayoff: 'Số ngày nghỉ còn lại',
+  uc_s_notes: 'Ghi chú',
+  uc_s_activity: 'Hoạt động',
+  uc_s_account_d: 'Tên, Mã NV, chức vụ, nhóm, vai trò, điện thoại',
+  uc_s_signin_d: 'Điện thoại, lần đăng nhập cuối, khóa, PIN, trạng thái vị trí nhà',
+  uc_s_attend_d: 'Chấm công tháng này, trễ, về sớm, quên',
+  uc_s_leave_d: 'Đơn nghỉ và số ngày đã dùng năm nay',
+  uc_s_dayoff_d: 'Ngày nghỉ còn lại hoặc nợ tháng này',
+  uc_s_notes_d: 'Ghi chú của HR (cần thêm quyền Ghi chú nhân viên)',
+  uc_s_activity_d: 'Người này đã làm gì và ai đã thay đổi gì cho họ',
+  uc_edit: 'Sửa tài khoản',
+  uc_pw: 'Mật khẩu',
+  uc_never: 'Chưa bao giờ',
+  uc_none: 'Không có',
+  uc_quick: 'PIN / hình vẽ',
+  uc_acct: 'Tài khoản',
+  uc_open: 'Đang mở',
+  uc_now: 'Hiện tại',
+  uc_off_duty: 'Chưa chấm công vào',
+  uc_no_att: 'Tháng này chưa chấm công',
+  uc_open_report: 'Mở báo cáo',
+  uc_pending: '{n} đơn đang chờ duyệt',
+  uc_used: 'Đã nghỉ trong năm {y}',
+  uc_no_leave: 'Chưa có đơn nghỉ',
+  uc_open_req: 'Mở Yêu cầu',
+  uc_bal_out: 'Cuối tháng',
+  uc_bal_change: 'Sửa số dư',
+  uc_notes_n: '{n} ghi chú chưa xong',
+  uc_notes_0: 'Không có ghi chú',
+  uc_notes_due: 'đã đến tháng nhắc',
+  uc_notes_open: 'Mở ghi chú',
+  uc_by: 'Bởi {n}',
+  uc_no_act: 'Chưa có hoạt động',
+  uc_show_more: 'Xem thêm {n}',
+  uc_open_audit: 'Mở Audit Logs',
+  uc_more_hidden: 'Một số phần bị ẩn với vai trò của bạn. System Admin chọn trong Cài đặt → Vai trò & quyền.',
+  uc_part: 'Phần',
+  uc_set_t: 'Trung tâm người dùng: mỗi vai trò thấy gì',
+  uc_set_d: 'Đánh dấu các phần mỗi vai trò thấy trong Trung tâm người dùng. Vai trò không có phần nào sẽ không có mục này. System Admin luôn thấy tất cả. Muốn sửa vẫn cần các quyền ở trên (ví dụ Quản lý nhân viên để sửa tài khoản).',
+  uc_save: 'Lưu Trung tâm người dùng',
+  uc_saved: 'Đã lưu Trung tâm người dùng',
+  au_USER_CENTER_RULES: 'Đã đổi phần Trung tâm người dùng',
   au_DAYOFF_RESET_UNDO: "Hoàn tác reset ngày nghỉ",
   au_PHOTO_DELETE_ONE: "Xóa một ảnh",
   au_PHOTO_RETENTION: "Đổi thời gian giữ ảnh",
@@ -11583,13 +12260,49 @@ var Quick = {
   }
 };
 
+/** v4.5: ញ័រស្រាលៗ ពេលចុចលេខ PIN / គូរ Pattern។ Android = navigator.vibrate;
+ *  iPhone (iOS 18+) គ្មាន Vibration API → ចុច <input type=checkbox switch> ដែលលាក់ (iPhone ញ័រ "tick" ដូចប៊ូតុង Switch)។
+ *  បិទ/បើកបាននៅទំព័រ Me (go7_hap, ទូរស័ព្ទនីមួយៗ) */
+var Haptic = {
+  on: function () { return store.get('go7_hap') !== '0'; },
+  can: function () { return !!navigator.vibrate || isIOSDev(); },
+  tick: function () {
+    try {
+      var lb = document.createElement('label'), inp = document.createElement('input');
+      lb.setAttribute('aria-hidden', 'true'); lb.style.display = 'none';
+      inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1;
+      lb.appendChild(inp);
+      lb.addEventListener('click', function (e) { e.stopPropagation(); });
+      document.head.appendChild(lb); lb.click(); document.head.removeChild(lb);
+    } catch (e) {}
+  },
+  tap: function (ms, force) {
+    if (!force && !Haptic.on()) return;
+    try { if (navigator.vibrate) { navigator.vibrate(ms || 8); return; } } catch (e) {}
+    if (isIOSDev()) Haptic.tick();
+  },
+  fail: function () {
+    if (!Haptic.on()) return;
+    try { if (navigator.vibrate) { navigator.vibrate([60, 40, 60]); return; } } catch (e) {}
+    if (isIOSDev()) { Haptic.tick(); setTimeout(Haptic.tick, 110); }
+  }
+};
+function hapPaint() {
+  var li = $('#meHap'); if (!li) return;
+  if (!Haptic.can()) { li.remove(); return; }
+  var on = Haptic.on();
+  li.innerHTML = '<span class="mini-av">' + icon('phone', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('hap_title')) + '</div><div class="t2">' + esc(t(isIOSDev() ? 'hap_sub_ios' : 'hap_sub')) + '</div></div>' +
+    '<div class="seg"><button data-act="hapSet" data-v="1" class="' + (on ? 'on' : '') + '">' + esc(t('hap_on')) + '</button><button data-act="hapSet" data-v="0" class="' + (on ? '' : 'on') + '">' + esc(t('hap_off')) + '</button></div>';
+}
+ACT.hapSet = function (el) { store.set('go7_hap', el.dataset.v); if (el.dataset.v === '1') Haptic.tap(12, true); hapPaint(); };
+
 /** ក្តារលេខ (PIN) ឬ ក្តារ ៩ ចំណុច (Pattern) · onDone(code) ពេលបញ្ចូលរួច */
 function codePad(box, type, onDone, opt) {
   opt = opt || {};
   if (box._padOff) box._padOff();
   var pad = { val: '', off: false };
   var showErr = function (msg) { if (opt.errEl) opt.errEl.textContent = msg || ''; };
-  var buzz = function (ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+  var buzz = function (ms) { if (Array.isArray(ms)) Haptic.fail(); else Haptic.tap(ms); }; // v4.5: iPhone too (iOS 18+)
   if (type === 'pattern') {
     var dots = '';
     for (var i = 0; i < 9; i++) {
@@ -11658,7 +12371,7 @@ function codePad(box, type, onDone, opt) {
   var paintD = function () { Array.prototype.forEach.call(dotsEl.children, function (d, i) { d.classList.toggle('on', i < pad.val.length); }); };
   var press = function (k) {
     if (pad.off) return;
-    if (k === 'del') { pad.val = pad.val.slice(0, -1); paintD(); return; }
+    if (k === 'del') { if (pad.val) buzz(5); pad.val = pad.val.slice(0, -1); paintD(); return; }
     if (pad.val.length >= len) return;
     if (!pad.val) showErr('');
     pad.val += k; paintD(); buzz(6);
@@ -11988,6 +12701,7 @@ var Notes = {
     try {
       if (S.route === '/admin/roster' && $('#roWrap') && S.ro && S.ro.data) keep('#roWrap', drawRoster);
       else if (S.route === '/admin/staff' && $('#stList') && S.staff) drawStaff();
+      else if (S.route === '/admin/users' && S.ucId) ucReload();
       else if (S.route === '/admin/payroll' && $('#payBody') && S.pay && S.pay.d) drawPayroll();
       else if (S.route === '/admin/overview' && $('#ovNotes')) Notes.ovPanel();
     } catch (e) {}
@@ -12258,7 +12972,7 @@ IC.eyeoff = '<path d="M3 3l18 18"/><path d="M10.6 5.1C11 5 11.5 5 12 5c6.4 0 10 
 IC.report = '<path d="M6 3.5h9l4 4V21H6z"/><path d="M15 3.5v4h4"/><path d="M9.5 17.5v-3M12.5 17.5v-6M15.5 17.5v-4"/>';
 Object.assign(NTYPE, {
   ROSTER_EDIT: ['edit', 'info'], ROSTER_SHOW: ['eye', 'ok'], ROSTER_HIDE: ['eyeoff', 'warn'], ROSTER_READY: ['cal', 'ok'], ROSTER_MINE: ['cal', 'info'],
-  ROSTER_HIDDEN: ['eyeoff', 'warn'], SHIFT_REPORT: ['report', 'vio'], PAY_PAID_NOTE: ['cash', 'warn'], NOTE_DUE: ['note', 'warn'], YEAR_RESET: ['refresh', 'info'], ACCOUNT_OFF: ['lock', 'bad']
+  ROSTER_HIDDEN: ['eyeoff', 'warn'], SHIFT_REPORT: ['report', 'vio'], PAY_PAID_NOTE: ['cash', 'warn'], NOTE_DUE: ['note', 'warn'], YEAR_RESET: ['refresh', 'info'], ACCOUNT_OFF: ['lock', 'bad'], DAYOFF_BAL: ['cal', 'info']
 });
 CONFIRM_ACTS.rosterShow = 1; CONFIRM_ACTS.payMarkPaid = 1;
 PAGES['/admin/roster'].wide = true;
