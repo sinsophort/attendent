@@ -60,6 +60,7 @@ button{cursor:pointer}
 .small{font-size:13.5px}
 .ok-t{color:var(--ok)} .bad-t{color:var(--bad)} .warn-t{color:var(--warn)}
 :focus-visible{outline:3px solid var(--amber);outline-offset:2px;border-radius:6px}
+h1[tabindex="-1"]:focus{outline:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 /* ---------- icons ---------- */
@@ -380,6 +381,7 @@ button.avatar{padding:0}
 .tl li:first-child::before{top:50%}.tl li:last-child::before{bottom:50%}.tl li:only-child::before{display:none}
 .tl .dot{width:12px;height:12px;position:relative;z-index:1;border:2px solid var(--surface);box-sizing:content-box;margin-left:-2px}
 .tl time{font-weight:600;font-variant-numeric:tabular-nums;min-width:48px}
+.tl .grow{min-width:0;white-space:nowrap}.tl .grow>.muted{display:block;white-space:normal}
 .roster-mini{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rm{border-radius:12px;padding:10px 12px;background:var(--surface-2)}
 .rm span{display:block;font-size:13px;color:var(--muted)}
@@ -515,6 +517,26 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .a-ABS{background:var(--bad);color:#fff}
 .ro td.a-NOTIN,.legend .a-NOTIN{background:var(--bad-soft);color:var(--bad);box-shadow:inset 0 -3px 0 var(--pc,transparent),inset 0 0 0 1.5px var(--bad)}
 .a-W{background:var(--info-soft);color:var(--info)}
+.a-RO{background:var(--ok-soft);color:var(--ok);font-weight:700}
+/* v4.6 */
+.dial.is-roster .dial-pill{background:var(--surface);color:var(--ink);border:2px solid var(--ok);box-shadow:0 10px 24px -12px rgba(15,27,61,.35)}
+.rb-note b{display:inline-block;margin-bottom:2px}
+.ck-np{margin:6px 0 14px}
+.uc-find{display:flex;gap:8px;align-items:stretch;margin:0 0 14px}
+.uc-find-box{position:relative;flex:1;min-width:0;display:block}
+.uc-find-ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;display:flex}
+.uc-find .input{width:100%;padding-left:40px;font-size:16px;min-height:46px}
+.uc-find .btn{flex:none;min-height:46px;padding:0 18px}
+.uc-find.big .input,.uc-find.big .btn{min-height:52px}
+.uc-find.big .input{font-size:17px}
+.uc-res{margin-bottom:14px}
+.uc-all-bar{display:flex;justify-content:center;margin:4px 0 12px}
+.ci-list .ci-row{flex-wrap:wrap;row-gap:8px}
+.ci-seg{flex:1 1 300px;display:flex;justify-content:stretch}
+.ci-seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;font-size:13.5px;white-space:nowrap}
+.ci-seg button.on{color:var(--ink);font-weight:600}
+.rchip.is-off{opacity:.45;cursor:not-allowed}
+@media (max-width:420px){.ci-seg button .i,.uc-find .btn .i{display:none}.uc-find .btn{padding:0 14px}}
 .a-LV{background:var(--vio-soft);color:var(--vio)}
 .a-OFF,.a-CS,.a-UPL{color:var(--muted)}
 .a-PLAN{color:var(--muted)}
@@ -1385,6 +1407,7 @@ button.nt-badge{border:0;cursor:pointer}
   .sheet-wrap.full .sheet-x{top:calc(10px + var(--st));width:42px;height:42px}
   .sheet-wrap.full .sheet-body{flex:1 0 auto;display:flex;flex-direction:column}
   .sheet-wrap.full .sheet-body>.btn.block:last-child{margin-top:auto;position:sticky;bottom:0;z-index:2;box-shadow:0 -14px 16px -2px var(--surface)}
+  .sheet-wrap.full .sheet-body>.btn.primary.block:last-child:disabled{opacity:1;background:#F8D48C;color:rgba(15,27,61,.5);background:color-mix(in srgb,var(--amber) 50%,var(--surface));color:color-mix(in srgb,#0F1B3D 50%,var(--surface))}
   .sheet-wrap.full h3{font-size:21px}
   .sheet-wrap.full .cam{width:min(100%,52vh);max-width:none;margin:8px auto 14px}
   .sheet-wrap.full .cam-tools{margin-bottom:14px}
@@ -1521,7 +1544,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.5.1';
+var VERSION = '4.6.0';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -2800,9 +2823,10 @@ function drawHome(el) {
   if (active) S.sel.shift = h.state.shiftKey;
   else if (h.shiftLocked || !S.sel.shift || h.allowedShifts.indexOf(S.sel.shift) === -1) S.sel.shift = h.shift;
   var sh = h.shifts[S.sel.shift] || SHIFTS_C.Day;
-  var onPc = !active && f.phoneOnly && deviceKind() === 'desktop';
-  var blocked = onPc ? t('pc_staff_block') : !f.checkinEnabled ? t('checkin_off') : (!active && h.roster.offToday ? (h.roster.today === 'CS' ? t('off_today_cs') : t('off_today', { c: codeName(h.roster.today) })) : '');
-  S.homeBlocked = blocked;
+  var ro = !!f.rosterOnly && !active; // v4.6: Role «តាម Roster» (ឧ. Manager) មិន Check-in
+  var onPc = !ro && !active && f.phoneOnly && deviceKind() === 'desktop';
+  var blocked = ro ? '' : onPc ? t('pc_staff_block') : !f.checkinEnabled ? t('checkin_off') : (!active && h.roster.offToday ? (h.roster.today === 'CS' ? t('off_today_cs') : t('off_today', { c: codeName(h.roster.today) })) : '');
+  S.homeBlocked = ro ? t('rb_note') : blocked;
   var hour = pp(now()).H;
   var greet = hour < 11 ? t('greet_morning') : hour < 17 ? t('greet_afternoon') : t('greet_evening');
   var pending = (h.pendingForMe > 0 && can('admin')) ? '<a class="todo-banner" href="#/admin/requests" data-act="goPending"><span class="n">' + h.pendingForMe + '</span><span class="grow">' + esc(t('pending_for_you')) + '</span>' + icon('right') + '</a>' : '';
@@ -2827,14 +2851,16 @@ function drawHome(el) {
     '<div class="home-wrap"><div>' +
       '<section class="hello"><h1>' + esc(greet) + ', ' + esc(firstName(prof.name)) + '</h1><p>' + esc(longDate(h.today)) + '</p></section>' +
       '<section class="clock-zone">' +
-        '<button class="dial ' + (active ? 'is-on' : '') + (blocked ? ' is-blocked' : '') + '" data-act="openCheck" ' + (blocked ? 'aria-disabled="true"' : '') + ' aria-label="' + esc(active ? t('check_out') : t('check_in')) + '">' + dialSVG() +
-          '<span class="dial-pill">' + icon(onPc ? 'phone' : blocked ? 'lock' : active ? 'logout' : 'camera') + esc(onPc ? t('pc_use_phone') : blocked ? t('unavailable') : active ? t('check_out') : t('check_in')) + '</span></button>' +
+        (ro ? '<button class="dial is-roster" data-act="rbInfo" aria-label="' + esc(t('rb_title')) + '">' + dialSVG() + '<span class="dial-pill">' + icon('cal') + esc(t('rb_pill')) + '</span></button>'
+          : '<button class="dial ' + (active ? 'is-on' : '') + (blocked ? ' is-blocked' : '') + '" data-act="openCheck" ' + (blocked ? 'aria-disabled="true"' : '') + ' aria-label="' + esc(active ? t('check_out') : t('check_in')) + '">' + dialSVG() +
+          '<span class="dial-pill">' + icon(onPc ? 'phone' : blocked ? 'lock' : active ? 'logout' : f.noPhoto ? 'login' : 'camera') + esc(onPc ? t('pc_use_phone') : blocked ? t('unavailable') : active ? t('check_out') : t('check_in')) + '</span></button>') +
         '<div class="digits" id="digits">--:--</div>' +
         '<div class="shift-line" id="shiftLine"></div><div class="shift-sub" id="shiftSub"></div>' +
-        (onPc ? pcNote() : blocked ? '<div class="note warn" style="margin-top:12px">' + icon('info') + '<div>' + esc(blocked) + '</div></div>' : picker) +
+        (ro ? '<div class="note info rb-note" style="margin-top:12px;text-align:left">' + icon('cal') + '<div><b>' + esc(t('rb_title')) + '</b><br>' + esc(t('rb_note')) + '</div></div>'
+          : onPc ? pcNote() : blocked ? '<div class="note warn" style="margin-top:12px">' + icon('info') + '<div>' + esc(blocked) + '</div></div>' : picker) +
       '</section></div>' +
       '<div class="home-grid">' +
-        '<section class="panel"><div class="panel-h"><h2>' + esc(t('today_records')) + '</h2></div>' + tl + '</section>' +
+        (ro && !logs.length ? '' : '<section class="panel"><div class="panel-h"><h2>' + esc(t('today_records')) + '</h2></div>' + tl + '</section>') +
         '<section class="panel"><div class="panel-h"><h2>' + esc(t('my_roster')) + '</h2><a href="#/history" class="small">' + esc(t('see_month')) + '</a></div>' + rm + '</section>' +
         (f.leaveEnabled ? '<section class="panel" style="display:flex;align-items:center;gap:12px"><div class="grow" style="flex:1"><b>' + esc(t('need_leave')) + '</b><div class="small muted">' + esc(t('need_leave_sub')) + '</div></div><a class="btn ghost sm" href="#/leave">' + esc(t('request_leave')) + '</a></section>' : '') +
       '</div>' +
@@ -2851,7 +2877,19 @@ function homeTick() {
   $('#dM').setAttribute('transform', 'rotate(' + (p.M * 6 + p.S * 0.1) + ' 120 120)');
   $('#digits').innerHTML = p2(p.H) + ':' + p2(p.M) + '<small>:' + p2(p.S) + '</small>';
   var line = '', sub = '', cls = '', frac = 0;
-  if (h.state.active) {
+  if (h.flags.rosterOnly && !h.state.active) {
+    // v4.6: តាម Roster — បង្ហាញវេនថ្ងៃនេះ (គ្មាន Check-in)
+    var rc = h.roster.today, rk = rc === '7' ? 'Day' : rc === '19' ? 'Night' : '';
+    if (rk) {
+      var rs = h.shifts[rk] || SHIFTS_C[rk], r0 = at(today(), rs.start), r1 = at(today(), rs.end);
+      if (r1 <= r0) r1 = new Date(r1.getTime() + 86400000);
+      line = t('rb_today', { s: shiftName(rk), a: rs.start, b: rs.end });
+      var inShift = d >= r0 && d < r1;
+      frac = inShift ? Math.min(1, Math.max(0, (d - r0) / (r1 - r0))) : d >= r1 ? 1 : 0;
+      cls = inShift ? 'ok-t' : '';
+      sub = inShift ? t('rb_now') : d >= r1 ? t('rb_done') : t('starts_in', { d: dur((r0 - d) / 60000) });
+    } else line = rc ? t('rb_off', { c: codeName(rc) }) : t('rb_none');
+  } else if (h.state.active) {
     var s = Date.parse(h.shiftStart), e = Date.parse(h.shiftEnd), inAt = Date.parse(h.state.inAt);
     frac = Math.min(1, Math.max(0, (d - s) / (e - s)));
     line = t('working_for', { d: dur((d - inAt) / 60000) });
@@ -2902,6 +2940,7 @@ function drawAdminHome(el) {
 ACT.pickShift = function (el) { S.sel.shift = el.dataset.k; drawHome($('#page')); if (navigator.vibrate) navigator.vibrate(10); };
 ACT.pickShiftBlocked = function () { toast(t('shift_locked'), 'warn'); };
 ACT.openCheckBlocked = function () { if (S.homeBlocked) toast(S.homeBlocked, 'warn'); };
+ACT.rbInfo = function () { toast(t('rb_note')); if (navigator.vibrate) navigator.vibrate(10); };
 
 /* ---------------- Check sheet (camera + GPS) ---------------- */
 ACT.openCheck = function () {
@@ -2910,19 +2949,23 @@ ACT.openCheck = function () {
   var action = h.state.active ? 'OUT' : 'IN';
   var f = h.flags, sh = h.shifts[S.sel.shift] || SHIFTS_C.Day;
   var earlyMin = action === 'OUT' ? Math.max(0, Math.ceil((Date.parse(h.shiftEnd) - now()) / 60000)) : 0;
-  S.ck = { action: action, photo: null, lat: null, lng: null, acc: null, stream: null, gpsDone: false, early: earlyMin };
+  var noPhoto = !!f.noPhoto || !!f.rosterOnly; // v4.6: Role ដែល Admin កំណត់ «គ្មានរូប» (ឧ. Executive)
+  S.ck = { action: action, photo: null, lat: null, lng: null, acc: null, stream: null, gpsDone: false, early: earlyMin, noPhoto: noPhoto };
   openSheet(
     '<h3>' + esc(action === 'IN' ? t('check_in') : t('check_out')) + '</h3>' +
-    '<p class="sub"><span class="ck-shift" style="' + shiftStyle(S.sel.shift) + '"><i>' + shiftIcon(S.sel.shift) + '</i>' + esc(shiftName(S.sel.shift)) + ' <span class="muted num" style="font-weight:500">' + sh.start + '–' + sh.end + '</span></span>' + (f.requirePhoto ? ' · ' + esc(t('photo_required')) : '') + '</p>' +
+    '<p class="sub"><span class="ck-shift" style="' + shiftStyle(S.sel.shift) + '"><i>' + shiftIcon(S.sel.shift) + '</i>' + esc(shiftName(S.sel.shift)) + ' <span class="muted num" style="font-weight:500">' + sh.start + '–' + sh.end + '</span></span>' + (noPhoto ? ' · ' + esc(t('np_short')) : f.requirePhoto ? ' · ' + esc(t('photo_required')) : '') + '</p>' +
+    (noPhoto ? '<div class="note info ck-np">' + icon('check') + '<div>' + esc(t(f.requireGps ? 'np_note_gps' : 'np_note')) + '</div></div>' :
     '<div class="cam" id="cam"><video id="camVideo" playsinline muted autoplay></video><img id="camShot" alt="" hidden><div class="cam-guide" id="camGuide"></div><div class="cam-msg" id="camMsg">' + esc(t('cam_starting')) + '</div></div>' +
     '<div class="cam-tools"><button class="btn dark" id="btnSnap" data-act="snap" disabled>' + icon('camera') + esc(t('snap')) + '</button>' +
       '<button class="btn ghost" id="btnFile" data-act="pickFile" hidden>' + icon('camera') + esc(t('open_camera')) + '</button>' +
-      '<button class="btn ghost" id="btnRetake" data-act="retake" hidden>' + icon('refresh') + esc(t('retake')) + '</button></div>' +
+      '<button class="btn ghost" id="btnRetake" data-act="retake" hidden>' + icon('refresh') + esc(t('retake')) + '</button></div>') +
     (f.requireGps ? '<div class="gps" id="gpsLine">' + icon('pin') + '<span>' + esc(t('gps_getting')) + '</span></div>' : '') +
     '<div id="reasonBox" ' + (earlyMin > 0 ? '' : 'hidden') + '><label class="field"><span id="reasonLbl">' + esc(t('reason_early', { d: dur(earlyMin) })) + '</span><textarea class="input" id="ckReason" rows="2" maxlength="300" placeholder="' + esc(t('reason_ph')) + '"></textarea></label></div>' +
     '<button class="btn primary block lg" id="btnSubmit" data-act="submitCheck" disabled>' + icon('check') + esc(action === 'IN' ? t('confirm_in') : t('confirm_out')) + '</button>',
     { onClose: stopCam });
-  startCam(); if (f.requireGps) startGps();
+  if (!noPhoto) startCam();
+  if (f.requireGps) startGps();
+  updateSubmit();
 };
 function stopCam() {
   if (S.ck && S.ck.stream) { S.ck.stream.getTracks().forEach(function (tr) { tr.stop(); }); S.ck.stream = null; }
@@ -2974,7 +3017,7 @@ function updateSubmit() {
   var ck = S.ck, b = $('#btnSubmit');
   if (!ck || !b) return;
   var f = S.home.flags;
-  b.disabled = (f.requirePhoto && !ck.photo) || (f.requireGps && ck.lat === null);
+  b.disabled = (f.requirePhoto && !ck.noPhoto && !ck.photo) || (f.requireGps && ck.lat === null);
 }
 function stampPhoto(g, w, h) {
   var band = Math.round(h * 0.2);
@@ -3050,9 +3093,9 @@ ACT.submitCheck = function (btn) {
   var reason = $('#ckReason') ? $('#ckReason').value.trim() : '';
   if (ck.action === 'OUT' && !$('#reasonBox').hidden && reason.length < 3) { toast(t('e_REASON_REQUIRED_short'), 'warn'); $('#ckReason').focus(); return; }
   withBtn(btn, async function () {
-    Wait.show(t(ck.action === 'IN' ? 'wait_in' : 'wait_out'), t('wait_photo'));
+    Wait.show(t(ck.action === 'IN' ? 'wait_in' : 'wait_out'), t(ck.noPhoto ? (S.home.flags.requireGps ? 'np_wait_gps' : 'np_wait') : 'wait_photo'));
     try {
-      var r = await call('checkIn', { action: ck.action, photo: ck.photo || '', photoSrc: ck.src === 'file' ? 'file' : 'camera', lat: ck.lat, lng: ck.lng, acc: ck.acc, shift: S.sel.shift, reason: reason, device: deviceInfo() });
+      var r = await call('checkIn', { action: ck.action, photo: ck.noPhoto ? '' : ck.photo || '', photoSrc: ck.src === 'file' ? 'file' : 'camera', lat: ck.lat, lng: ck.lng, acc: ck.acc, shift: S.sel.shift, reason: reason, device: deviceInfo() });
       Wait.hide();
       stopCam();
       showCheckResult(r.record, r.homeSaved);
@@ -3065,7 +3108,7 @@ ACT.submitCheck = function (btn) {
         $('#ckReason').focus(); toast(errText(e), 'warn');
       } else if (e.code === 'DUP_PHOTO') { toast(errText(e), 'bad'); ACT.retake(); }
       else if (e.code === 'ALREADY_IN' || e.code === 'NOT_IN') { toast(errText(e), 'warn'); closeSheet(); refreshHome(true); }
-      else if (e.code === 'DEVICE_TAKEN' || e.code === 'DEVICE_MISSING' || e.code === 'BAD_PHOTO' || e.code === 'OFF_DAY' || e.code === 'PHONE_ONLY' || e.code === 'NO_CHECKIN') { closeSheet(); stopCam(); openSheet('<div class="result"><div class="big warn">' + icon(e.code === 'BAD_PHOTO' ? 'camera' : 'phone') + '</div><h3 style="margin:0 0 6px">' + esc(t('ck_blocked')) + '</h3><p class="muted">' + esc(errText(e)) + '</p><button class="btn primary block lg" data-act="closeSheet" style="margin-top:18px">' + esc(t('ok')) + '</button></div>'); }
+      else if (e.code === 'DEVICE_TAKEN' || e.code === 'DEVICE_MISSING' || e.code === 'BAD_PHOTO' || e.code === 'OFF_DAY' || e.code === 'PHONE_ONLY' || e.code === 'NO_CHECKIN' || e.code === 'ROSTER_ONLY') { closeSheet(); stopCam(); openSheet('<div class="result"><div class="big warn">' + icon(e.code === 'BAD_PHOTO' ? 'camera' : 'phone') + '</div><h3 style="margin:0 0 6px">' + esc(t('ck_blocked')) + '</h3><p class="muted">' + esc(errText(e)) + '</p><button class="btn primary block lg" data-act="closeSheet" style="margin-top:18px">' + esc(t('ok')) + '</button></div>'); }
       else handleErr(e);
     }
   });
@@ -3438,14 +3481,25 @@ function drawHistory(d) {
         (r.photo && r.id ? '<div class="tags">' + attPill(r) + '</div></div>' + phThumb(r.id, String(r.date).slice(0, 10), actLabel(r.action), true) : '</div>' + attPill(r)) + '</li>';
     }).join('') + '</ul></div>';
   }).join('') : emptyBox('history', t('no_history'));
-  $('#histBody').innerHTML =
-    '<div class="sumline"><div><b>' + s.days + '</b><span>' + esc(t('sum_days')) + '</span></div><div><b class="' + (s.late ? 'bad-t' : '') + '">' + s.late + '</b><span>' + esc(t('sum_late')) + '</span></div>' +
+  // v4.6: Role «តាម Roster» → សរុបពី Roster (មិនមែនពី Check-in)
+  var roMe = !!(S.profile && S.profile.rosterOnly), sumHtml;
+  if (roMe) {
+    var cm = today().slice(0, 7), lastD = d.month === cm ? +today().slice(8, 10) : d.month < cm ? 31 : 0, rc = { w: 0, off: 0, lv: 0 };
+    Object.keys(d.roster || {}).forEach(function (k) {
+      if (+k > lastD) return;
+      var c0 = d.roster[k];
+      if (c0 === '7' || c0 === '19') rc.w++; else if (c0 === 'OFF') rc.off++; else if (['AL', 'SL', 'P', 'ML', 'UPL'].indexOf(c0) !== -1) rc.lv++;
+    });
+    sumHtml = '<div class="note info" style="margin-bottom:12px">' + icon('cal') + '<div><b>' + esc(t('rb_title')) + '</b><br>' + esc(t('rb_hist')) + '</div></div>' +
+      '<div class="sumline"><div><b>' + rc.w + '</b><span>' + esc(t('rb_days')) + '</span></div><div><b>' + rc.off + '</b><span>' + esc(t('rb_offd')) + '</span></div><div><b>' + rc.lv + '</b><span>' + esc(t('rb_lvd')) + '</span></div></div>';
+  } else sumHtml = '<div class="sumline"><div><b>' + s.days + '</b><span>' + esc(t('sum_days')) + '</span></div><div><b class="' + (s.late ? 'bad-t' : '') + '">' + s.late + '</b><span>' + esc(t('sum_late')) + '</span></div>' +
     '<div><b>' + esc(Math.round(s.lateMin)) + '</b><span>' + esc(t('sum_late_min')) + '</span></div><div><b>' + s.early + '</b><span>' + esc(t('sum_early')) + '</span></div>' +
-    '<div><b class="' + (s.missed ? 'bad-t' : '') + '">' + s.missed + '</b><span>' + esc(t('sum_missed')) + '</span></div><div><b>' + (Math.round(s.workMin / 6) / 10) + '</b><span>' + esc(t('sum_hours')) + '</span></div></div>' +
+    '<div><b class="' + (s.missed ? 'bad-t' : '') + '">' + s.missed + '</b><span>' + esc(t('sum_missed')) + '</span></div><div><b>' + (Math.round(s.workMin / 6) / 10) + '</b><span>' + esc(t('sum_hours')) + '</span></div></div>';
+  $('#histBody').innerHTML = sumHtml +
     '<div class="cols side-r"><section class="panel"><div class="panel-h"><h2>' + esc(t('roster_month')) + '</h2></div>' + (d.roster ? cal : emptyBox('cal', t('no_roster_me'))) +
     legendHtml() + '</section>' +
-    '<section class="panel" data-pv><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' +
-      (keys.length && d.photoDays ? '<p class="small muted" style="margin:-4px 0 4px">' + icon('image', 'i-sm') + ' ' + esc(t('hist_ph_note')) + '</p>' : '') + list + '</section></div>';
+    (roMe && !keys.length ? '' : '<section class="panel" data-pv><div class="panel-h"><h2>' + esc(t('records')) + '</h2></div>' +
+      (keys.length && d.photoDays ? '<p class="small muted" style="margin:-4px 0 4px">' + icon('image', 'i-sm') + ' ' + esc(t('hist_ph_note')) + '</p>' : '') + list + '</section>') + '</div>';
   PV.thumbs($('#histBody')); // v4.4.2: រូប Check-in/out របស់ខ្លួនឯង
 }
 
@@ -3473,8 +3527,8 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
       '<li class="row"><span class="mini-av">' + icon('send', 'i-sm') + '</span><div class="grow"><div class="t1">Telegram</div><div class="t2">' + esc(p.telegramLinked ? t('tg_linked') : t('tg_not_linked')) + '</div></div>' +
         '<button class="btn ' + (p.telegramLinked ? 'ghost' : 'primary') + ' sm" data-act="tgLink">' + esc(p.telegramLinked ? t('tg_relink') : t('tg_link')) + '</button></li>' +
       '<li class="row" id="pushRow"><span class="mini-av">' + icon('bell', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('push_title')) + '</div><div class="t2">' + esc(t('loading')) + '</div></div><div class="acts row-acts"></div></li>' +
-      homeRow(p) +
-      '<li class="row" id="meLoc"><span class="mini-av">' + icon('pin', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('loc_title')) + '</div><div class="t2">' + esc(t('loading')) + '</div></div></li>' +
+      (p.noCheckin || p.rosterOnly ? '' : homeRow(p) +
+      '<li class="row" id="meLoc"><span class="mini-av">' + icon('pin', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('loc_title')) + '</div><div class="t2">' + esc(t('loading')) + '</div></div></li>') +
       '<li class="row" id="meHap"></li>' +
       '<li class="row"><span class="mini-av">' + icon('info', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('language')) + '</div></div>' +
         '<div class="seg"><button data-act="lang" data-v="en" class="' + (lang === 'en' ? 'on' : '') + '">English</button><button data-act="lang" data-v="vi" class="' + (lang === 'vi' ? 'on' : '') + '">Tiếng Việt</button></div></li>' +
@@ -3695,7 +3749,7 @@ function geoRequest() {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   });
 }
-function needGeo() { return !!(S.home && S.home.flags && S.home.flags.requireGps && !S.geoSkip); }
+function needGeo() { var f = S.home && S.home.flags; return !!(f && f.requireGps && !f.noCheckin && !f.rosterOnly && !S.geoSkip); } // v4.6: មិន Check-in → មិនសួរ Location
 async function ensureLocation() {
   if (!needGeo()) return true;
   var st = await geoState();
@@ -3945,7 +3999,7 @@ function drawOverview(d) {
     }).join('') + '</div></div>' +
     '<label class="sw" title="' + esc(t('sys_toggle')) + '"><input type="checkbox" id="sysSw" ' + (d.systemOpen ? 'checked' : '') + '><i></i></label></div>' : '';
   var stat = function (n, k, cls, href) { return '<' + (href ? 'a href="' + href + '"' : 'div') + ' class="stat ' + (n ? cls || '' : '') + '"><b>' + n + '</b><span>' + esc(t(k)) + '</span></' + (href ? 'a' : 'div') + '>'; };
-  var stats = '<div class="stats">' + stat(s.scheduled, 'ov_scheduled') + stat(s.checkedIn, 'ov_checked', 'ok') + stat(s.onDuty, 'ov_on_duty', 'info') + stat(s.late, 'ov_late', 'bad') +
+  var stats = '<div class="stats">' + stat(s.scheduled, 'ov_scheduled') + (s.byRoster ? stat(s.byRoster, 'ov_by_roster', 'info') : '') + stat(s.checkedIn, 'ov_checked', 'ok') + stat(s.onDuty, 'ov_on_duty', 'info') + stat(s.late, 'ov_late', 'bad') +
     stat(s.notYet, 'ov_not_yet', 'warn') + stat(s.onLeave, 'ov_on_leave') + stat(s.pending, 'ov_pending', 'warn', '#/admin/requests') + stat(s.flagged, 'ov_flagged', 'bad') + '</div>';
   var noRoster = !d.rosterExists ? '<div class="note warn" style="margin-bottom:14px">' + icon('cal') + '<div>' + esc(t('ov_no_roster')) + ' <a href="#/admin/roster">' + esc(t('ov_make_roster')) + '</a></div></div>'
     : d.rosterHidden ? '<div class="note warn" style="margin-bottom:14px">' + icon('eyeoff') + '<div>' + esc(t('ov_ro_hidden')) + ' <a href="#/admin/roster">' + esc(t('ov_ro_open')) + '</a></div></div>' : '';
@@ -4632,6 +4686,7 @@ function ucDraw() {
     html += ucSec('account', ucKv([[t('staff_id'), p.staffId], [t('login_user'), p.id], [t('position'), p.position], [t('team'), p.team], [t('site'), p.site], [t('role'), p.roleLabel],
       [t('reports_to'), a.reportsTo ? a.reportsTo.name : ''], [t('phone'), a.phone], [t('sex'), a.sex ? t('sex_' + a.sex) : ''], [t('joined'), a.joined ? longDate(a.joined) : ''],
       ['Telegram', t(a.telegram ? 'tg_linked' : 'tg_not_linked')], [t('status'), t(p.status === 'Active' ? 'active' : 'inactive')],
+      p.ciMode && p.role !== 'SUPER_ADMIN' ? [t('uc_ci'), '<span class="pill' + (p.ciMode === 'NONE' ? ' ok' : p.ciMode === 'NOPHOTO' ? ' info' : '') + '">' + esc(t('ci_m_' + p.ciMode)) + '</span> <span class="small muted">' + esc(t('ci_d_' + p.ciMode)) + '</span>', true] : null,
       a.mustChangePin ? [t('uc_pw'), '<span class="pill warn">' + esc(t('pin_pending')) + '</span>', true] : null]),
       can.edit ? '<button class="btn ghost sm" data-act="ucEdit" data-id="' + esc(p.id) + '">' + icon('edit', 'i-sm') + esc(t('uc_edit')) + '</button>' : '');
   }
@@ -4654,6 +4709,7 @@ function ucDraw() {
   if (has('attend')) {
     var at0 = d.attend, sm = at0.summary;
     html += ucSec('attend', '<p class="small muted" style="margin:-4px 0 8px">' + esc(monthLabel(at0.month)) + '</p>' +
+      (at0.rosterOnly ? '<div class="note info" style="margin-bottom:10px">' + icon('cal') + '<div>' + esc(t('uc_ro_note')) + '</div></div>' : '') +
       '<div class="sumline"><div><b>' + sm.days + '</b><span>' + esc(t('sum_days')) + '</span></div><div><b class="' + (sm.late ? 'bad-t' : '') + '">' + sm.late + '</b><span>' + esc(t('sum_late')) + '</span></div>' +
       '<div><b>' + sm.early + '</b><span>' + esc(t('sum_early')) + '</span></div><div><b class="' + (sm.missed ? 'bad-t' : '') + '">' + sm.missed + '</b><span>' + esc(t('sum_missed')) + '</span></div>' +
       '<div><b>' + (Math.round(sm.workMin / 6) / 10) + '</b><span>' + esc(t('sum_hours')) + '</span></div></div>' +
@@ -5232,7 +5288,7 @@ function finishPaint() { if (S.ro && S.ro.dirty) { S.ro.dirty = false; var sc = 
 document.addEventListener('mouseup', function () { if (S.ro && S.ro.painting) { S.ro.painting = false; finishPaint(); } });
 
 /* ---------- Roster ផ្ទាំង Attendance (v3.5.0)៖ Check-in/out ពិត ធៀបនឹងវេនក្នុង Roster ---------- */
-var AT_CLS = { OK: 'ok', LATE: 'warn', EARLY: 'warn', LE: 'warn', MISS: 'bad', ABS: 'bad', NOTIN: 'bad', W: 'info', LV: 'vio', OFF: '', CS: '', UPL: '', PLAN: '' };
+var AT_CLS = { OK: 'ok', LATE: 'warn', EARLY: 'warn', LE: 'warn', MISS: 'bad', ABS: 'bad', NOTIN: 'bad', W: 'info', LV: 'vio', RO: 'ok', OFF: '', CS: '', UPL: '', PLAN: '' };
 var AT_SUM = ['OK', 'LATE', 'EARLY', 'LE', 'MISS', 'ABS', 'LV'];
 var AT_ISSUE = ['LATE', 'EARLY', 'LE', 'MISS', 'ABS'];
 var LEAVE_CODES_C = ['P', 'AL', 'SL', 'ML'];
@@ -5245,6 +5301,7 @@ function attMark(c) {
     case 'ABS': return '✕';
     case 'NOTIN': return '?';
     case 'W': return '●';
+    case 'RO': return 'R';
     case 'LV': return LEAVE_CODES_C.indexOf(c.c) !== -1 ? c.c : 'L';
     default: return c.c || '';
   }
@@ -5262,7 +5319,7 @@ function attChips(rowsCells) {
   return '<div class="at-sum">' + AT_SUM.map(function (k) { return '<span class="pill ' + AT_CLS[k] + '"><b class="num">' + n[k] + '</b> ' + esc(t('at_' + k)) + '</span>'; }).join('') + '</div>';
 }
 function attLegend() {
-  return '<div class="legend at-leg">' + [['OK', '✓'], ['LATE', '+5'], ['EARLY', '−20'], ['MISS', '!'], ['ABS', '✕'], ['NOTIN', '?'], ['W', '●'], ['LV', 'L']].map(function (x) {
+  return '<div class="legend at-leg">' + [['OK', '✓'], ['LATE', '+5'], ['EARLY', '−20'], ['MISS', '!'], ['ABS', '✕'], ['NOTIN', '?'], ['W', '●'], ['LV', 'L']].concat((S.ra && S.ra.rows || []).some(function (r) { return r.ro; }) ? [['RO', 'R']] : []).map(function (x) {
     return '<span><i class="ac a-' + x[0] + '">' + esc(x[1]) + '</i>' + esc(t(x[0] === 'LATE' ? 'at_LATE' : x[0] === 'EARLY' ? 'at_EARLY' : 'at_' + x[0])) + '</span>';
   }).join('') + '<span><i class="ac a-PLAN" style="--pc:' + codeColor('7') + '">7</i>' + esc(t('at_bar')) + '</span></div>';
 }
@@ -5282,7 +5339,7 @@ function drawAttend() {
       return '<td class="ac a-' + (c.s || 'x') + (c.x ? ' xs' : '') + (wd === 0 ? ' sun' : '') + '" data-act="attCell" data-id="' + esc(r.id) + '" data-d="' + (idx + 1) + '" style="--pc:' + (c.c ? codeColor(c.c) : 'transparent') + '" title="' + esc(tip) + '">' + esc(attMark(c)) + '</td>';
     }).join('');
     var nt = Notes.sumOf(d.notes, r.id);
-    return groupRow(r, rows[ri - 1], d.days + 1) + '<tr><td class="nm' + (nt ? ' has-nt' : '') + '"><button data-act="attPerson" data-id="' + esc(r.id) + '" title="' + esc(r.name) + '">' + esc(r.name) + '</button><small>' + esc(r.id) + ' · ' + esc(r.position) + '</small>' + Notes.badge(nt) + '</td>' + cells +
+    return groupRow(r, rows[ri - 1], d.days + 1) + '<tr><td class="nm' + (nt ? ' has-nt' : '') + '"><button data-act="attPerson" data-id="' + esc(r.id) + '" title="' + esc(r.name) + '">' + esc(r.name) + '</button><small>' + esc(r.id) + ' · ' + esc(r.position) + (r.ro ? ' · ' + esc(t('rb_tag')) : '') + '</small>' + Notes.badge(nt) + '</td>' + cells +
       '<td class="num' + (bad ? ' bad-t' : ' muted') + '">' + bad + '</td></tr>';
   }).join('');
   box.innerHTML = (!d.exists ? '<div class="note warn" style="margin-bottom:12px">' + icon('info') + '<div>' + esc(t('ro_none', { m: monthLabel(d.month) })) + '</div></div>' : '') +
@@ -6527,9 +6584,10 @@ function drawSettings() {
   var html = setHead(id);
   if (tab.keys && id !== 'notify') html += '<section class="panel">' + tab.keys.map(function (k) { return setRow(k, val); }).join('') + '</section>';
   if (id === 'security') html += '<div class="note info" style="margin-top:14px">' + icon('phone') + '<div>' + esc(t('st_security_note')) + '</div></div>';
-  if (id === 'notify') html += notifyPanels(d, val);
+  if (id === 'notify') html += (d.alerts ? '<div id="caBox">' + caPanel(d.alerts) + '</div>' : '') + notifyPanels(d, val);
   if (id === 'approvals') html += approvalPanel(d.approval);
-  if (id === 'roles') html += '<div id="rpBox">' + rolesPanel(d.roles) + '</div>' + (d.roles && d.roles.uc ? '<div id="ucBox">' + ucPanel(d.roles.uc) + '</div>' : '');
+  if (id === 'roles') html += (d.roles && d.roles.ci ? '<div id="ciBox">' + ciPanel(d.roles.ci) + '</div>' : '') + '<div id="rpBox">' + rolesPanel(d.roles) + '</div>' + (d.roles && d.roles.uc ? '<div id="ucBox">' + ucPanel(d.roles.uc) + '</div>' : '');
+  if (id === 'features' && d.roles && d.roles.ci) html += '<div class="note info" style="margin-top:14px">' + icon('login') + '<div>' + esc(t('ft_ci_note')) + ' <a href="#/admin/settings/roles">' + esc(t('ft_ci_go')) + '</a></div></div>';
   if (id === 'storage') html += '<div id="stoBox">' + skel(6) + '</div>';
   if (id === 'photos') html += pmPanels();
   if (id === 'backup') html += backupPanels(d);
@@ -7369,7 +7427,7 @@ var Mock = (function () {
     ['SHIFT_PICK', 'TRUE'], ['DEVICE_LOCK', 'TRUE'], ['ADMIN_IDLE_MIN', '30'], ['CHECKIN_PHONE_ONLY', 'TRUE'], ['CONFIRM_GRACE_MIN', '5'],
     ['LOGIN_FAIL_LIMIT', '3'], ['CONFIRM_FAIL_LIMIT', '3'], ['QUICK_UNLOCK', 'TRUE'], ['QUICK_LOCK_MIN', '5'], ['ONE_SIGNIN', 'TRUE'],
     ['ROSTER_NOTIFY_ROLES', 'MANAGER,HR,EXECUTIVE'], ['SHIFT_REPORT_TIMES', '08:30,20:30'], ['SHIFT_REPORT_ROLES', 'MANAGER'], ['SHIFT_REPORT_TELEGRAM', 'TRUE'], ['LEAVE_REMIND_TIME', '08:30']];
-  var HIDDEN = ['APPROVAL_RULES', 'ROSTER_COLORS', 'CONTROLLER_CAN_APPROVE', 'PAY_RULES'];
+  var HIDDEN = ['APPROVAL_RULES', 'ROSTER_COLORS', 'CONTROLLER_CAN_APPROVE', 'PAY_RULES', 'CHECKIN_ROLES', 'CHANGE_ALERTS'];
   var PAY_DEF = { offPerMonth: 4, divisor: '30', extraOff: 'BORROW', borrowMax: 14, owedRule: 'CARRY', unusedOff: 'CARRY', leaveAsOff: true, leavePaid: true, meal: 'MONTH', rent: 'MONTH', currency: 'USD',
     company: '', dept: 'GO / 7   DEPARTMENT', preparedBy: '', payDay: 25, yearReset: 'AUTO' };
   var PAY_ENUM = { divisor: ['30', '26', 'MONTH'], extraOff: ['BORROW', 'UNPAID'], owedRule: ['CARRY', 'DEDUCT'], unusedOff: ['CARRY', 'PAY', 'NONE'], meal: ['DAY', 'WORKDAYS', 'MONTH', 'FIXED'], rent: ['DAY', 'WORKDAYS', 'MONTH', 'FIXED'], yearReset: ['AUTO', 'MANUAL'] };
@@ -7389,7 +7447,7 @@ var Mock = (function () {
     auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
     backupKeyCreate: 'secrets', backupKeyRevoke: 'secrets', dayOffReset: 'editPay', pushKey: 'any', pushSubscribe: 'any', pushUnsubscribe: 'any', pushTest: '', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
     firstSetup: 'pub', adminRecover: 'pub', dataLogs: 'editData', dataLogSave: 'editData', dataLogDelete: 'editData', dataLogAdd: 'editData', dataReqSave: 'editData', dataReqDelete: 'editData',
-    quickLogin: 'pub', quickSet: 'any', quickOff: 'any', notesList: 'staffNotes', noteSave: 'staffNotes', noteDone: 'staffNotes', noteDelete: 'staffNotes', payMarkPaid: 'editPay', rosterShow: 'editRoster', shiftReports: 'reports' };
+    quickLogin: 'pub', quickSet: 'any', quickOff: 'any', ciSave: 'secrets', alertSave: 'secrets', notesList: 'staffNotes', noteSave: 'staffNotes', noteDone: 'staffNotes', noteDelete: 'staffNotes', payMarkPaid: 'editPay', rosterShow: 'editRoster', shiftReports: 'reports' };
   function E(code, msg, extra) { return { __err: true, code: code, msg: msg, extra: extra || null }; }
   function rnd(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
   function tok(n) { var s = ''; while (s.length < n) s += Math.random().toString(16).slice(2); return s.slice(0, n); }
@@ -7399,6 +7457,26 @@ var Mock = (function () {
   function on(k) { return String(db.settings[k]).toUpperCase() === 'TRUE'; }
   function hhmmss(d) { var p = pp(d); return p2(p.H) + ':' + p2(p.M) + ':' + p2(p.S); }
   function shiftEnd(sd, k) { var s = SH[k], e = at(sd, s.end); if (e <= at(sd, s.start)) e = new Date(e.getTime() + 86400000); return e; }
+  // v4.6 Demo: Check-in តាម Role · Change alerts
+  var CI_ROLES_D = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD', 'STAFF'], CI_MODES_D = ['PHOTO', 'NOPHOTO', 'NONE'], CI_DEF_D = { MANAGER: 'NONE', EXECUTIVE: 'NOPHOTO' };
+  function ciMapD() { var o = {}, out = {}; try { o = JSON.parse(st().CHECKIN_ROLES || '{}') || {}; } catch (e) {} CI_ROLES_D.forEach(function (r) { out[r] = CI_MODES_D.indexOf(o[r]) !== -1 ? o[r] : (CI_DEF_D[r] || 'PHOTO'); }); return out; }
+  function ciModeD(e) { var r = roleOf(e); return r === 'SUPER_ADMIN' ? 'NONE' : (ciMapD()[r] || 'PHOTO'); }
+  function rosterOnlyD(e) { return !!e && roleOf(e) !== 'SUPER_ADMIN' && ciModeD(e) === 'NONE'; }
+  var CA_KINDS_D = [['STAFF', 'Staff accounts', /^(CREATE_USER|UPDATE_USER|USER_[A-Z_]+|RESET_PIN)$/], ['HOME', 'Home location', /^HOME_(CONFIRMED|REJECTED)$/], ['NOTES', 'Staff notes', /^NOTE_[A-Z]+$/],
+    ['DATA', 'Attendance and leave records', /^(DATA_[A-Z_]+|FORCE_OUT|DB_EDIT|DB_DELETE)$/], ['PHOTOS', 'Check-in photos', /^PHOTO_[A-Z_]+$/], ['PAYROLL', 'Payroll and day off', /^(PAY_[A-Z_]+|DAYOFF_[A-Z_]+)$/],
+    ['DECISIONS', 'Leave and swap decisions', /^(REQUEST_(APPROVED|REJECTED|PENDING_L2)|SWAP_(APPROVED|REJECTED))$/]];
+  var CA_ROLES_D = ['SUPER_ADMIN', 'MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD'];
+  function caRulesD() {
+    var o = {}; try { o = JSON.parse(st().CHANGE_ALERTS || '{}') || {}; } catch (e) {}
+    var kinds = {}; CA_KINDS_D.forEach(function (k) { kinds[k[0]] = typeof (o.kinds || {})[k[0]] === 'boolean' ? o.kinds[k[0]] : k[0] !== 'DECISIONS'; });
+    return { kinds: kinds, to: Array.isArray(o.to) ? o.to.filter(function (r) { return CA_ROLES_D.indexOf(r) !== -1; }) : ['SUPER_ADMIN', 'MANAGER'] };
+  }
+  function caInfoD() {
+    var R = caRulesD();
+    return { kinds: CA_KINDS_D.map(function (k) { return { key: k[0], label: k[1], on: R.kinds[k[0]] }; }), to: R.to,
+      roles: CA_ROLES_D.map(function (r) { return { key: r, label: ROLE_LABEL[r], audit: permsOf(r).indexOf('audit') !== -1 }; }),
+      rosterRoles: String(st().ROSTER_NOTIFY_ROLES || '').split(/[,;\s]+/).filter(function (r) { return ROLE_LABEL[r]; }).map(function (r) { return ROLE_LABEL[r]; }) };
+  }
 
   function seed() {
     var R = rnd(7), t0 = today(), m = t0.slice(0, 7), dToday = +t0.slice(8, 10), days = dim(m);
@@ -7447,7 +7525,7 @@ var Mock = (function () {
     };
     var pm = shiftMonth(m, -1);
     emps.forEach(function (e, ei) {
-      if (e.id === 'ADMIN') return;
+      if (e.id === 'ADMIN' || e.role === 'MANAGER') return; // v4.6: Manager = តាម Roster
       for (var d = 1; d <= dim(pm); d++) {
         var sd = pm + '-' + p2(d), k = CODE_SHIFT[roster[pm][e.id][d - 1]];
         if (!k || R() < (ei % 5 === 0 ? 0.09 : 0.02)) continue;
@@ -7457,6 +7535,7 @@ var Mock = (function () {
       }
     });
     emps.forEach(function (e) {
+      if (e.role === 'MANAGER') return;
       for (var d = 1; d <= dToday; d++) {
         var sd = m + '-' + p2(d), k = CODE_SHIFT[roster[m][e.id][d - 1]];
         if (!k) continue;
@@ -7576,7 +7655,8 @@ var Mock = (function () {
     var r = roleOf(e);
     return { id: e.id, name: e.name, position: e.position, team: e.team, role: r, roleLabel: ROLE_LABEL[r], perms: permsOf(r), site: e.site || '', telegramLinked: !!e.tg, initials: initials(e.name), home: homeStatus(e), staffId: e.staffId || '',
       avatar: e.avatar || '', deviceLock: devLocked(e), deviceBound: !!e.dev, idleMin: Math.max(0, +st().ADMIN_IDLE_MIN || 0), lastLogin: e.lastLogin || '',
-      quickAllowed: on('QUICK_UNLOCK'), quick: on('QUICK_UNLOCK') && e.quick && e.quick.tv === (e.tv || 0) ? e.quick.type : '', lockMin: Math.max(1, +st().QUICK_LOCK_MIN || 5) };
+      quickAllowed: on('QUICK_UNLOCK'), quick: on('QUICK_UNLOCK') && e.quick && e.quick.tv === (e.tv || 0) ? e.quick.type : '', lockMin: Math.max(1, +st().QUICK_LOCK_MIN || 5),
+      noCheckin: r === 'SUPER_ADMIN', rosterOnly: rosterOnlyD(e), ciMode: ciModeD(e) };
   }
   /** v4.3 ចំណាំ HR (Demo) */
   function noteSum(c) {
@@ -7694,7 +7774,18 @@ var Mock = (function () {
     return [(l.shift === 'Night' ? 'Night shift ' : 'Morning shift ') + l.shiftDate, stx, l.distance !== '' && l.distance !== undefined && l.distance !== null ? l.distance + ' m from home' : '',
       String(l.flags || '').split(',').filter(String).map(function (f) { return f.charAt(0) + f.slice(1).toLowerCase().replace(/_/g, ' '); }).join(', '), l.reason ? 'Reason: ' + l.reason : ''].filter(String).join(' · ');
   }
-  function audit(ctx, action, target, detail) { db.audit.push({ time: new Date().toISOString(), actorId: ctx ? ctx.emp.id : 'SYSTEM', actor: ctx ? ctx.emp.name : 'SYSTEM', action: action, target: target || '', detail: detail || '' }); }
+  function audit(ctx, action, target, detail) {
+    db.audit.push({ time: new Date().toISOString(), actorId: ctx ? ctx.emp.id : 'SYSTEM', actor: ctx ? ctx.emp.name : 'SYSTEM', action: action, target: target || '', detail: detail || '' });
+    // v4.6 Change alerts (System Admin → កត់តែ Log)
+    if (!ctx || !ctx.emp || roleOf(ctx.emp) === 'SUPER_ADMIN') return;
+    var k = CA_KINDS_D.filter(function (x) { return x[2].test(action); })[0], R = caRulesD();
+    if (!k || !R.kinds[k[0]]) return;
+    var who = target ? empById(String(target)) : null;
+    db.emps.forEach(function (e) {
+      if (e.status !== 'Active' || e.id === ctx.emp.id || R.to.indexOf(roleOf(e)) === -1 || permsOf(roleOf(e)).indexOf('audit') === -1) return;
+      notify(e.id, '✏️ ' + k[1] + ': ' + action.toLowerCase().replace(/_/g, ' '), ctx.emp.name + ' (' + ROLE_LABEL[roleOf(ctx.emp)] + ')' + (who ? ' · ' + who.name : '') + (action !== 'PAY_EDIT' && detail ? ' · ' + detail : ''), '/admin/audit', 'CHANGE');
+    });
+  }
   /** v4.5: Day off ចូលដើមខែ (Demo)៖ HR កំណត់ (PayOpen) > ពី Roster ខែមុន > 0 */
   function demoBalIn(m, id, allow) {
     var o = (db.payOpen || {})[m + '|' + id], prev = db.roster[shiftMonth(m, -1)];
@@ -7814,6 +7905,7 @@ var Mock = (function () {
       for (var day = 1; day <= last; day++) {
         var cd = rr ? (rr[day - 1] || '') : '';
         var mk1 = worked[e.id] && worked[e.id][day] ? 'W' : leave[e.id] && leave[e.id][day] ? (R.leaveAsOff ? 'O' : 'L')
+          : rosterOnlyD(e) && CODE_SHIFT[cd] ? 'W' // v4.6: តាម Roster
           : ['AL', 'SL', 'P', 'ML'].indexOf(cd) !== -1 ? 'L' : cd === 'CS' ? 'C' : cd === 'UPL' ? 'A' : cd === '' || cd === 'OFF' ? 'O' : 'A';
         if (mk1 === 'A' && month === cur && day === last) mk1 = 'N';
         var fx = (db.payAdj || {})[e.id + '|' + month + '-' + p2(day)];
@@ -7895,7 +7987,7 @@ var Mock = (function () {
         shift: shift, shiftDate: sd, shiftStart: at(sd, SH[shift].start).toISOString(), shiftEnd: shiftEnd(sd, shift).toISOString(), shiftLocked: !!s.active || (!!lockedShift && !on('SHIFT_PICK')), rosterShift: lockedShift,
         allowedShifts: Object.keys(SH), shifts: SH,
         roster: { today: rt, tomorrow: liveCode(me.id, addDays(t0, 1)), offToday: !lockedShift && !!rt && offCodes().indexOf(rt) !== -1, week: [0, 1, 2, 3, 4, 5, 6].map(function (i) { var ds = addDays(t0, i); return { date: ds, code: liveCode(me.id, ds) }; }) },
-        flags: { checkinEnabled: on('CHECKIN_ENABLED'), leaveEnabled: on('LEAVE_ENABLED'), requirePhoto: on('REQUIRE_PHOTO'), requireGps: on('REQUIRE_GPS'), systemOpen: on('SYSTEM_OPEN'), telegramBot: st().TG_BOT_USERNAME, l2Days: +st().L2_THRESHOLD_DAYS, appUrl: st().APP_URL, swapEnabled: on('SWAP_ENABLED'), homeAuto: on('HOME_AUTO'),
+        flags: { checkinEnabled: on('CHECKIN_ENABLED'), leaveEnabled: on('LEAVE_ENABLED'), requirePhoto: on('REQUIRE_PHOTO') && ciModeD(me) === 'PHOTO', noPhoto: ciModeD(me) === 'NOPHOTO', rosterOnly: rosterOnlyD(me), requireGps: on('REQUIRE_GPS'), systemOpen: on('SYSTEM_OPEN'), telegramBot: st().TG_BOT_USERNAME, l2Days: +st().L2_THRESHOLD_DAYS, appUrl: st().APP_URL, swapEnabled: on('SWAP_ENABLED'), homeAuto: on('HOME_AUTO'),
           phoneOnly: on('CHECKIN_PHONE_ONLY') && PROTECTED.indexOf(roleOf(me)) === -1, noCheckin: roleOf(me) === 'SUPER_ADMIN', confirmMin: Math.min(60, Math.max(0, +st().CONFIRM_GRACE_MIN || 0)) },
         announcement: st().ANNOUNCEMENT, graceMin: +st().GRACE_MIN, todayLogs: logs, leaveTypes: lt(), pendingForMe: c.perms.indexOf('admin') !== -1 ? pendingFor(c) : 0,
         pendingBy: c.perms.indexOf('admin') !== -1 ? pendingBy(c) : { leave: 0, swap: 0, home: 0 },
@@ -7919,9 +8011,11 @@ var Mock = (function () {
       var me = c.emp, now2 = new Date(), t0 = ymd(now2), flags = [];
       if (!on('CHECKIN_ENABLED')) throw E('CHECKIN_OFF', 'Check-in is turned off for now by Admin');
       if (roleOf(me) === 'SUPER_ADMIN') throw E('NO_CHECKIN', 'The System Admin account does not check in');
+      var ciM = ciModeD(me);
+      if (ciM === 'NONE' && d.action !== 'OUT') throw E('ROSTER_ONLY', 'Your role does not check in or out. Your work days follow the roster');
       if (on('CHECKIN_PHONE_ONLY') && PROTECTED.indexOf(roleOf(me)) === -1 && d.kind === 'desktop') throw E('PHONE_ONLY', 'Please check in from your phone. On a computer you can see your roster, leave and history');
-      var action = d.action === 'OUT' ? 'OUT' : 'IN', photo = String(d.photo || '');
-      if (on('REQUIRE_PHOTO') && !photo) throw E('PHOTO_REQUIRED', 'Please take a photo before sending');
+      var action = d.action === 'OUT' ? 'OUT' : 'IN', photo = ciM === 'PHOTO' ? String(d.photo || '') : '';
+      if (ciM === 'PHOTO' && on('REQUIRE_PHOTO') && !photo) throw E('PHOTO_REQUIRED', 'Please take a photo before sending');
       var gpsOn = on('REQUIRE_GPS'), hasGps = gpsOn && d.lat !== null && d.lat !== undefined && d.lat !== '';
       if (gpsOn && !hasGps) throw E('GPS_REQUIRED', 'Please turn on Location (GPS) and try again');
       // ចងគណនីនឹងទូរស័ព្ទ (Check-in ដំបូងចងទូរស័ព្ទនេះ)
@@ -8014,18 +8108,20 @@ var Mock = (function () {
       var onLeave = db.reqs.filter(function (r) { return !r.deleted && r.status === 'APPROVED' && r.from <= date && r.to >= date && ids[r.empId]; });
       var lv = {}; onLeave.forEach(function (r) { lv[r.empId] = 1; });
       var ins = {}; logs.forEach(function (l) { if (l.action === 'IN' && l.shiftDate === date) ins[l.empId] = 1; });
-      var sched = 0, notYet = [], off = 0, now2 = new Date();
+      var sched = 0, notYet = [], off = 0, now2 = new Date(), byRo = 0;
       sc.forEach(function (e) {
         var cd = code(e.id, date);
         if (cd && offCodes().indexOf(cd) !== -1) { off++; return; }
-        var k = CODE_SHIFT[cd]; if (!k) return; sched++;
+        var k = CODE_SHIFT[cd]; if (!k) return;
+        if (rosterOnlyD(e)) { byRo++; return; }
+        sched++;
         if (!ins[e.id] && !lv[e.id]) { var mins = Math.round((now2 - at(date, SH[k].start)) / 60000); if (mins > +st().GRACE_MIN) notYet.push({ id: e.id, name: e.name, position: e.position, shift: k, lateBy: mins, telegram: !!e.tg }); }
       });
       var duty = Object.keys(db.state).filter(function (id) { return db.state[id].active && ids[id]; });
       return { date: date, systemOpen: on('SYSTEM_OPEN'), canToggle: c.perms.indexOf('settings') !== -1,
         features: { checkin: on('CHECKIN_ENABLED'), leave: on('LEAVE_ENABLED'), photo: on('REQUIRE_PHOTO'), gps: on('REQUIRE_GPS'), telegram: on('TELEGRAM_ENABLED'), swap: on('SWAP_ENABLED') },
         stats: { staff: sc.length, scheduled: sched, onDuty: duty.length, checkedIn: Object.keys(ins).length, late: logs.filter(function (l) { return l.action === 'IN' && l.status === 'LATE' && l.shiftDate === date; }).length,
-          notYet: notYet.length, onLeave: onLeave.length, off: off, pending: pendingFor(c), flagged: logs.filter(function (l) { return l.flags && l.flags !== 'NO_GPS'; }).length },
+          notYet: notYet.length, onLeave: onLeave.length, off: off, pending: pendingFor(c), byRoster: byRo, flagged: logs.filter(function (l) { return l.flags && l.flags !== 'NO_GPS'; }).length },
         onDuty: duty.map(function (id) { var s = db.state[id]; return { id: id, name: ids[id].name, shift: s.shiftKey, inAt: s.inAt }; }),
         notYet: notYet.sort(function (a, b) { return b.lateBy - a.lateBy; }), onLeave: onLeave.map(reqPub),
         activity: logs.slice().sort(function (a, b) { return a.ts < b.ts ? 1 : -1; }).map(function (l) { return { logId: l.logId, time: l.time, date: l.date, id: l.empId, name: l.name, position: l.position, shift: l.shift, action: l.action, status: l.status, lateMin: l.lateMin, earlyMin: l.earlyMin, reason: l.reason, flags: l.flags, photo: true, distance: l.distance }; }),
@@ -8074,7 +8170,7 @@ var Mock = (function () {
       if (!e || !scope(c).some(function (x) { return x.id === e.id; }) || (c.role !== 'SUPER_ADMIN' && roleOf(e) === 'SUPER_ADMIN')) throw E('NOT_FOUND', 'Employee not found');
       var on = function (k) { return sec.indexOf(k) !== -1; }, self = e.id === c.emp.id, work = roleOf(e) !== 'SUPER_ADMIN', m = today().slice(0, 7), boss = e.reportsTo ? empById(e.reportsTo) : null;
       var out = { sections: sec, self: self, roles: Object.keys(ROLE_LABEL).map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }),
-        person: { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team || '', site: e.site || '', role: roleOf(e), roleLabel: ROLE_LABEL[roleOf(e)], status: e.status, avatar: e.avatar || '' },
+        person: { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team || '', site: e.site || '', role: roleOf(e), roleLabel: ROLE_LABEL[roleOf(e)], status: e.status, avatar: e.avatar || '', ciMode: ciModeD(e) },
         can: { edit: c.perms.indexOf('manageUsers') !== -1 && !self && (c.role === 'SUPER_ADMIN' || PROTECTED.indexOf(roleOf(e)) === -1), notes: on('notes') && work && !self && c.perms.indexOf('staffNotes') !== -1 } };
       if (on('account')) out.account = { phone: e.phone || '', sex: e.sex || '', joined: e.joined || '', reportsTo: boss ? { id: boss.id, name: boss.name } : null, telegram: !!e.tg, mustChangePin: !!e.must };
       if (on('signin')) out.signin = { lastLogin: e.lastLogin || '', locked: e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(), blocked: e.lockedUntil === 'OFF', deviceLock: devLocked(e),
@@ -8082,7 +8178,7 @@ var Mock = (function () {
       if (on('attend') && work) {
         var L = db.logs.filter(function (l) { return live(l) && l.empId === e.id && l.date.slice(0, 7) === m; }), sm = { days: 0, late: 0, lateMin: 0, early: 0, missed: 0, workMin: 0 };
         L.forEach(function (l) { if (l.action === 'IN') { sm.days++; if (l.status === 'LATE') { sm.late++; sm.lateMin += +l.lateMin || 0; } } if (l.action === 'OUT') { if (l.status === 'EARLY') sm.early++; if (l.status === 'MISSED_OUT') sm.missed++; sm.workMin += +l.workMin || 0; } });
-        out.attend = { month: m, summary: sm, list: L.slice(-20).reverse().map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0 }; }) };
+        out.attend = { month: m, summary: sm, rosterOnly: rosterOnlyD(e), list: L.slice(-20).reverse().map(function (l) { return { date: l.date, shiftDate: l.shiftDate, time: l.time, shift: l.shift, action: l.action, status: l.status, lateMin: +l.lateMin || 0, earlyMin: +l.earlyMin || 0 }; }) };
       }
       if (on('leave') && work) {
         var R = db.reqs.filter(function (r) { return r.empId === e.id && !r.deleted; }), used = {};
@@ -8098,6 +8194,19 @@ var Mock = (function () {
       if (out.can.notes) { var ns = (noteSum(c) || {})[e.id.toLowerCase()] || (noteSum(c) || {})[e.id]; out.notes = { open: ns ? ns.n : 0, due: !!(ns && ns.due) }; }
       if (on('activity')) out.activity = H.auditList(c, { who: e.id }).list.slice(0, 30);
       return out;
+    },
+    ciSave: function (c, d) {
+      var src = d.ci || {}, cur = ciMapD(), out = {}, diff = [];
+      CI_ROLES_D.forEach(function (r) { var v = src.hasOwnProperty(r) ? src[r] : cur[r]; if (CI_MODES_D.indexOf(v) === -1) throw E('BAD_RULE', 'Unknown check-in mode: ' + v); out[r] = v; if (v !== cur[r]) diff.push(ROLE_LABEL[r] + ': ' + cur[r] + ' → ' + v); });
+      st().CHECKIN_ROLES = JSON.stringify(out); audit(c, 'CHECKIN_RULES', 'roles', diff.join(' · ') || 'No change');
+      return { ci: ciMapD() };
+    },
+    alertSave: function (c, d) {
+      var src = d.alerts || {}, cur = caRulesD(), kinds = {}, to = cur.to;
+      CA_KINDS_D.forEach(function (k) { var v = src.kinds && src.kinds.hasOwnProperty(k[0]) ? src.kinds[k[0]] : cur.kinds[k[0]]; if (typeof v !== 'boolean') throw E('BAD_RULE', 'On or off only: ' + k[1]); kinds[k[0]] = v; });
+      if (src.to !== undefined) { if (!Array.isArray(src.to) || src.to.some(function (r) { return CA_ROLES_D.indexOf(r) === -1; })) throw E('BAD_RULE', 'Unknown role'); to = src.to; }
+      st().CHANGE_ALERTS = JSON.stringify({ kinds: kinds, to: to }); audit(c, 'CHANGE_ALERTS', 'notifications', 'Saved');
+      return { alerts: caInfoD() };
     },
     ucSave: function (c, d) {
       var src = d.uc || {}, cur = ucMap(), out = {};
@@ -8227,7 +8336,7 @@ var Mock = (function () {
       db.reqs.forEach(function (r) { if (r.deleted || r.status !== 'APPROVED' || !ids[r.empId]) return; for (var x = r.from, i = 0; x <= r.to && i < 62; x = addDays(x, 1), i++) if (x.slice(0, 7) === m) (leave[r.empId] = leave[r.empId] || {})[+x.slice(8, 10)] = r.type; });
       var sum = { OK: 0, LATE: 0, EARLY: 0, LE: 0, MISS: 0, ABS: 0, LV: 0 };
       var rows = sc.map(function (e) {
-        var rr = db.roster[m] && db.roster[m][e.id], cells = [];
+        var rr = db.roster[m] && db.roster[m][e.id], cells = [], roD = rosterOnlyD(e);
         for (var day = 1; day <= days; day++) {
           var date = m + '-' + p2(day), cd = rr ? (rr[day - 1] || '') : '', lg = logs[e.id] && logs[e.id][day], lv = leave[e.id] && leave[e.id][day], cc = { c: cd };
           if (lg && lg.in) {
@@ -8245,12 +8354,12 @@ var Mock = (function () {
           else if (cd === 'UPL') cc.s = 'UPL';
           else if (cd === 'CS') cc.s = 'CS';
           else if (cd && off.indexOf(cd) !== -1) cc.s = 'OFF';
-          else if (CODE_SHIFT[cd]) { var k = CODE_SHIFT[cd], s1 = at(date, SH[k].start); cc.s = now2 < new Date(s1.getTime() + grace * 60000) ? 'PLAN' : now2 < shiftEnd(date, k) ? 'NOTIN' : 'ABS'; }
+          else if (CODE_SHIFT[cd]) { var k = CODE_SHIFT[cd], s1 = at(date, SH[k].start); cc.s = now2 < (roD ? s1 : new Date(s1.getTime() + grace * 60000)) ? 'PLAN' : roD ? 'RO' : now2 < shiftEnd(date, k) ? 'NOTIN' : 'ABS'; }
           else cc.s = cd ? 'PLAN' : '';
           if (sum.hasOwnProperty(cc.s)) sum[cc.s]++;
           cells.push(cc);
         }
-        return { id: e.id, name: e.name, position: e.position, team: e.team, site: e.site || '', cells: cells };
+        return { id: e.id, name: e.name, position: e.position, team: e.team, site: e.site || '', cells: cells, ro: roD || undefined };
       });
       rows.sort(byPlace);
       return { month: m, days: days, today: t0, exists: !!db.roster[m], hidden: !!db.roster[m] && !pubShown(m), rows: rows, sum: sum, shifts: SH, graceMin: grace, colors: colors(), self: !admin, sites: SITES_C, notes: admin ? noteSum(c) : null };
@@ -8634,7 +8743,9 @@ var Mock = (function () {
         roles: c.role === 'SUPER_ADMIN' ? { roles: RP_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), keys: RP_KEYS, needs: RP_NEEDS,
           perms: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = rolePerms(r); }); return o; })(),
           defaults: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = (PERMS[r] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; }); }); return o; })(),
-          uc: { map: ucMap(), sections: UC_SEC, roles: UC_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: JSON.parse(JSON.stringify(Object.assign({ MANAGER: [], HR: [], EXECUTIVE: [], TEAM_LEAD: [], SHIFT_LEAD: [] }, UC_DEF))) } } : null,
+          uc: { map: ucMap(), sections: UC_SEC, roles: UC_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: JSON.parse(JSON.stringify(Object.assign({ MANAGER: [], HR: [], EXECUTIVE: [], TEAM_LEAD: [], SHIFT_LEAD: [] }, UC_DEF))) },
+          ci: { map: ciMapD(), modes: CI_MODES_D, roles: CI_ROLES_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: (function () { var o = {}; CI_ROLES_D.forEach(function (r) { o[r] = CI_DEF_D[r] || 'PHOTO'; }); return o; })() } } : null,
+        alerts: c.perms.indexOf('secrets') !== -1 ? caInfoD() : null,
         backup: c.perms.indexOf('secrets') !== -1 ? bkInfo() : null,
         reset: c.perms.indexOf('secrets') !== -1 ? { at: db.resetAt || '', by: db.resetBy || '', word: 'RESET', backupHours: 24 } : null,
         push: { ready: false } };
@@ -13229,6 +13340,343 @@ function rosterNotifyPanel(val) {
   return '<section class="panel"><div class="panel-h"><h2>' + esc(t('sn_title')) + '</h2></div><p class="small muted" style="margin-bottom:4px">' + esc(t('sn_sub')) + '</p>' +
     roleChipsRow('ROSTER_NOTIFY_ROLES', val) + setRow('SHIFT_REPORT_TIMES', val) + roleChipsRow('SHIFT_REPORT_ROLES', val) + setRow('SHIFT_REPORT_TELEGRAM', val) + setRow('LEAVE_REMIND_TIME', val) + '</section>';
 }
+
+/* =====================================================================
+ *  v4.6 Check-in តាម Role · Change alerts · User Center ស្វែងរកមុន
+ * ===================================================================== */
+Object.assign(NTYPE, { CHANGE: ['edit', 'vio'] });
+CONFIRM_ACTS.ciSave = 1; CONFIRM_ACTS.alertSave = 1;
+var CI_MODES_C = ['PHOTO', 'NOPHOTO', 'NONE'];
+/** Settings → Roles & permissions · Check-in by role (System Admin) */
+function ciPanel(c) {
+  if (!S.cim) S.cim = JSON.parse(JSON.stringify(c.map));
+  var dirty = JSON.stringify(S.cim) !== JSON.stringify(c.map);
+  var rows = c.roles.map(function (r) {
+    var v = S.cim[r.key] || 'PHOTO';
+    return '<li class="row ci-row"><div class="grow"><div class="t1">' + esc(r.label) + '</div><div class="t2">' + esc(t('ci_d_' + v)) + '</div></div>' +
+      '<div class="seg ci-seg" role="radiogroup" aria-label="' + esc(r.label) + '">' + CI_MODES_C.map(function (m) {
+        return '<button type="button" role="radio" aria-checked="' + (v === m) + '" class="' + (v === m ? 'on' : '') + '" data-act="ciPick" data-r="' + r.key + '" data-v="' + m + '">' + icon(m === 'PHOTO' ? 'camera' : m === 'NOPHOTO' ? 'login' : 'cal', 'i-sm') + esc(t('ci_m_' + m)) + '</button>';
+      }).join('') + '</div></li>';
+  }).join('');
+  return '<section class="panel ci-panel"><div class="panel-h"><h2>' + icon('login', 'i-sm') + ' ' + esc(t('ci_title')) + '</h2></div>' +
+    '<p class="small muted" style="margin:0 0 10px">' + esc(t('ci_sub')) + '</p>' +
+    '<ul class="list ci-list">' + rows + '<li class="row ci-row"><div class="grow"><div class="t1">System Admin</div><div class="t2">' + esc(t('ci_d_admin')) + '</div></div><span class="pill">' + esc(t('ci_none')) + '</span></li></ul>' +
+    '<p class="small muted" style="margin:10px 0 0">' + esc(t('ci_foot')) + '</p>' +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="ciDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
+    '<button class="btn dark" data-act="ciSaveSet" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('ci_save')) + '</button></div></section>';
+}
+function ciRedraw() { var c = S.settings && S.settings.roles && S.settings.roles.ci, b = $('#ciBox'); if (c && b) { var y = window.scrollY; b.innerHTML = ciPanel(c); window.scrollTo(0, y); } }
+ACT.ciPick = function (el) { S.cim[el.dataset.r] = el.dataset.v; ciRedraw(); };
+ACT.ciDefault = function () { S.cim = JSON.parse(JSON.stringify(S.settings.roles.ci.defaults)); ciRedraw(); };
+ACT.ciSaveSet = function (btn) {
+  withBtn(btn, async function () {
+    try {
+      await call('ciSave', { ci: S.cim });
+      S.cim = null; toast(t('ci_saved'));
+      S.settings = await call('getSettings'); drawSettings();
+      if (S.home) refreshHome(true);
+    } catch (e) { handleErr(e); }
+  });
+};
+
+/** Settings → Notifications · Change alerts (System Admin) */
+var CA_IC = { STAFF: 'users', HOME: 'pin', NOTES: 'note', DATA: 'edit', PHOTOS: 'image', PAYROLL: 'cash', DECISIONS: 'inbox' };
+function caPanel(a) {
+  if (!S.cam) S.cam = { kinds: {}, to: a.to.slice() };
+  a.kinds.forEach(function (k) { if (!S.cam.kinds.hasOwnProperty(k.key)) S.cam.kinds[k.key] = k.on; });
+  var orig = {}; a.kinds.forEach(function (k) { orig[k.key] = k.on; });
+  var dirty = JSON.stringify(S.cam.kinds) !== JSON.stringify(orig) || S.cam.to.slice().sort().join() !== a.to.slice().sort().join();
+  var kinds = a.kinds.map(function (k) {
+    var on = !!S.cam.kinds[k.key], lbl = t('ca_k_' + k.key) === 'ca_k_' + k.key ? k.label : t('ca_k_' + k.key);
+    return '<div class="set-row" data-row="ca_' + k.key + '"><div class="grow"><div class="t1">' + icon(CA_IC[k.key] || 'edit', 'i-sm') + ' ' + esc(lbl) + '</div><div class="t2">' + esc(t('ca_d_' + k.key)) + '</div></div>' +
+      '<div class="ctl sm"><label class="sw"><input type="checkbox" data-ca="' + k.key + '" ' + (on ? 'checked' : '') + ' aria-label="' + esc(lbl) + '"><i></i></label></div></div>';
+  }).join('');
+  var chips = a.roles.map(function (r) {
+    var on = S.cam.to.indexOf(r.key) !== -1, off = !r.audit;
+    return '<label class="rchip' + (on && !off ? ' on' : '') + (off ? ' is-off' : '') + '"' + (off ? ' title="' + esc(t('ca_no_audit')) + '"' : '') + '><input type="checkbox" data-cato="' + r.key + '"' + (on && !off ? ' checked' : '') + (off ? ' disabled' : '') + '>' + icon('check', 'i-sm') + esc(setRoleLabel(r.key)) + '</label>';
+  }).join('');
+  var anyOn = a.kinds.some(function (k) { return S.cam.kinds[k.key]; });
+  return '<section class="panel ca-panel"><div class="panel-h"><h2>' + icon('bell', 'i-sm') + ' ' + esc(t('ca_title')) + '</h2><span class="pill ' + (anyOn && S.cam.to.length ? 'ok' : '') + '">' + esc(anyOn && S.cam.to.length ? t('ca_on') : t('ca_off')) + '</span></div>' +
+    '<p class="small muted" style="margin:0 0 4px">' + esc(t('ca_sub')) + '</p>' +
+    '<div class="note info" style="margin:8px 0 6px">' + icon('shield') + '<div>' + esc(t('ca_admin')) + '</div></div>' + kinds +
+    '<div class="set-row full"><div class="grow"><div class="t1">' + esc(t('ca_to')) + '</div><div class="t2">' + esc(t('ca_to_d')) + '</div></div><div class="ctl role-chips ca-to" role="group" aria-label="' + esc(t('ca_to')) + '">' + chips + '</div></div>' +
+    '<p class="small muted" style="margin:8px 0 0">' + esc(t('ca_roster', { r: (a.rosterRoles || []).join(', ') || '—' })) + '</p>' +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="caDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
+    '<button class="btn dark" data-act="caSaveSet" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('ca_save')) + '</button></div></section>';
+}
+function caRedraw() { var a = S.settings && S.settings.alerts, b = $('#caBox'); if (a && b) { var y = window.scrollY; b.innerHTML = caPanel(a); window.scrollTo(0, y); } }
+document.addEventListener('change', function (ev) {
+  var x = ev.target; if (!x || !x.closest || !S.cam) return;
+  if (x.matches('input[data-ca]')) { S.cam.kinds[x.dataset.ca] = x.checked; caRedraw(); }
+  else if (x.matches('input[data-cato]')) {
+    var r = x.dataset.cato, list = S.cam.to.filter(function (k) { return k !== r; });
+    if (x.checked) list.push(r);
+    S.cam.to = NOTIFY_ROLES_C.concat(['SUPER_ADMIN']).filter(function (k, i, arr) { return arr.indexOf(k) === i && list.indexOf(k) !== -1; });
+    caRedraw();
+  }
+});
+ACT.caDefault = function () { var a = S.settings.alerts; S.cam = { kinds: {}, to: ['SUPER_ADMIN', 'MANAGER'] }; a.kinds.forEach(function (k) { S.cam.kinds[k.key] = k.key !== 'DECISIONS'; }); caRedraw(); };
+ACT.caSaveSet = function (btn) {
+  withBtn(btn, async function () {
+    try {
+      var r = await call('alertSave', { alerts: S.cam });
+      S.cam = null; S.settings.alerts = r.alerts; toast(t('ca_saved')); caRedraw();
+    } catch (e) { handleErr(e); }
+  });
+};
+
+/* ---------- User Center: វាយ User → ចុច Search → បើកព័ត៌មានលម្អិត ---------- */
+PAGES['/admin/users'].render = function (el, rid) {
+  if (!S.ucId) return ucSearchPage(el, rid);
+  var p = ucDetail(el, rid), back = el.querySelector('.uc-back');
+  if (back) back.insertAdjacentHTML('afterend', ucFindForm('') + '<div id="ucRes"></div>');
+  return p;
+};
+function ucFindForm(q, big) {
+  return '<form class="uc-find' + (big ? ' big' : '') + '" id="ucFind" role="search" autocomplete="off"><label class="uc-find-box"><span class="uc-find-ic">' + icon('search') + '</span>' +
+    '<input class="input" id="ucQ" name="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="' + esc(t('ucs_ph')) + '" placeholder="' + esc(t('ucs_ph')) + '" value="' + esc(q || '') + '"></label>' +
+    '<button class="btn primary" type="submit">' + icon('search', 'i-sm') + esc(t('ucs_btn')) + '</button></form>';
+}
+function ucRecentIds() { try { return JSON.parse(sessionStorage.getItem('go7_ucr') || '[]').filter(function (x) { return typeof x === 'string'; }).slice(0, 6); } catch (e) { return []; } }
+function ucRemember(id) { try { sessionStorage.setItem('go7_ucr', JSON.stringify([id].concat(ucRecentIds().filter(function (x) { return x !== id; })).slice(0, 6))); } catch (e) {} }
+async function ucSearchPage(el, rid) {
+  var f = S.ucF || (S.ucF = { q: '', role: '', site: '', status: 'Active' });
+  el.innerHTML = subnav() + '<div class="page-head"><h1>' + esc(t('nav_uc')) + '</h1></div><p class="muted" style="margin:-6px 0 12px">' + esc(t('ucs_sub')) + '</p>' +
+    ucFindForm(f.q, true) + '<div id="ucRes"></div><div id="ucRecent"></div>' +
+    '<div class="uc-all-bar"><button type="button" class="btn ghost sm" data-act="ucAll" aria-expanded="' + (!!S.ucAll) + '">' + icon(S.ucAll ? 'x' : 'users', 'i-sm') + esc(t(S.ucAll ? 'ucs_hide_all' : 'ucs_all')) + '</button></div>' +
+    '<div id="ucAllBox"' + (S.ucAll ? '' : ' hidden') + '></div>';
+  if (!f.q && !('ontouchstart' in window)) { var qi = $('#ucQ'); if (qi) qi.focus(); }
+  await swr('uc', 'ucList', {}, rid, function (d) {
+    if (S.ucId || !$('#ucRes')) return;
+    S.ucL = d;
+    if (f.q && !$('#ucRes').innerHTML) ucFind(f.q, true);
+    ucDrawRecent();
+    if (S.ucAll) ucAllDraw();
+  });
+}
+function ucRowHtml(e) {
+  return '<li class="row click" data-act="ucOpen" data-id="' + esc(e.id) + '">' + miniAv(e) + '<div class="grow"><div class="t1">' + esc(e.name) + '</div>' +
+    '<div class="t2 st-ids">' + (e.staffId ? '<span class="sid">' + esc(t('staff_id')) + ' ' + esc(e.staffId) + '</span>' : '') + '<span class="muted">' + esc(t('user_short', { id: e.id })) + '</span></div>' +
+    '<div class="t2">' + (e.site ? '<b>' + esc(e.site) + '</b> · ' : '') + esc(e.position) + (e.team ? ' · ' + esc(e.team) : '') + '</div>' +
+    '<div class="tags"><span class="pill' + (e.role !== 'STAFF' ? ' info' : '') + '">' + esc(ucRoleLabel(e.role)) + '</span>' + (e.status !== 'Active' ? '<span class="pill bad">' + esc(t('inactive')) + '</span>' : '') +
+    (e.blocked ? '<span class="pill bad">' + icon('ban', 'i-sm') + esc(t('st_off')) + '</span>' : e.locked ? '<span class="pill bad">' + icon('lock', 'i-sm') + esc(t('locked')) + '</span>' : '') +
+    (e.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : '') + '</div></div>' + icon('right') + '</li>';
+}
+function ucDrawRecent() {
+  var box = $('#ucRecent'), d = S.ucL; if (!box || !d) return;
+  var by = {}; d.list.forEach(function (e) { by[e.id] = e; });
+  var list = ucRecentIds().map(function (id) { return by[id]; }).filter(Boolean);
+  box.innerHTML = list.length ? '<section class="panel"><div class="panel-h"><h2>' + icon('clock', 'i-sm') + ' ' + esc(t('ucs_recent')) + '</h2></div><ul class="list">' + list.map(ucRowHtml).join('') + '</ul></section>' : '';
+}
+/** ស្វែងរក៖ ត្រូវ User ឬ Staff ID ចំ (ឬរកឃើញម្នាក់) → បើកភ្លាម · ច្រើននាក់ → បញ្ជីឱ្យជ្រើស */
+async function ucFind(q, stay) {
+  q = String(q || '').trim();
+  if (S.ucF) S.ucF.q = q;
+  var res = $('#ucRes'); if (!res) return;
+  if (!q) { res.innerHTML = ''; toast(t('ucs_need'), 'warn'); if ($('#ucQ')) $('#ucQ').focus(); return; }
+  if (!S.ucL) {
+    res.innerHTML = '<section class="panel">' + skel(3) + '</section>';
+    try { S.ucL = await call('ucList', {}, { quiet: true }); } catch (e) { res.innerHTML = '<section class="panel">' + emptyBox('alert', errText(e)) + '</section>'; return; }
+    if (!$('#ucRes')) return;
+  }
+  var k = q.toLowerCase(), list = S.ucL.list;
+  var exact = list.filter(function (e) { return String(e.id).toLowerCase() === k || (e.staffId && String(e.staffId).toLowerCase() === k); });
+  var hits = exact.length ? exact : list.filter(function (e) { return (e.name + ' ' + e.id + ' ' + (e.staffId || '') + ' ' + (e.team || '') + ' ' + (e.position || '')).toLowerCase().indexOf(k) !== -1; });
+  if (hits.length === 1 && !stay) { res.innerHTML = ''; ucGo(hits[0].id); return; }
+  hits.sort(function (a, b) { return (a.status === b.status ? 0 : a.status === 'Active' ? -1 : 1) || String(a.name).localeCompare(String(b.name)); });
+  res.innerHTML = '<section class="panel uc-res" aria-live="polite">' + (hits.length
+    ? '<div class="small muted" style="margin-bottom:4px">' + esc(t('ucs_found', { n: hits.length, q: q })) + '</div><ul class="list">' + hits.slice(0, 60).map(ucRowHtml).join('') + '</ul>' + (hits.length > 60 ? '<p class="small muted">' + esc(t('ucs_more')) + '</p>' : '')
+    : emptyBox('search', t('ucs_none', { q: q }))) + '</section>';
+}
+function ucGo(id) { ucRemember(id); location.hash = '#/admin/users?id=' + encodeURIComponent(id); }
+document.addEventListener('submit', function (ev) {
+  var f = ev.target; if (!f || f.id !== 'ucFind') return;
+  ev.preventDefault();
+  var q = f.querySelector('input'); if (q) q.blur();
+  ucFind(q ? q.value : '');
+});
+ACT.ucOpen = function (el) { ucGo(el.dataset.id); };
+ACT.ucAll = function () {
+  S.ucAll = !S.ucAll;
+  var b = $('#ucAllBox'); if (!b) return;
+  b.hidden = !S.ucAll;
+  var btn = document.querySelector('[data-act="ucAll"]');
+  if (btn) { btn.setAttribute('aria-expanded', String(S.ucAll)); btn.innerHTML = icon(S.ucAll ? 'x' : 'users', 'i-sm') + esc(t(S.ucAll ? 'ucs_hide_all' : 'ucs_all')); }
+  if (S.ucAll) ucAllDraw();
+};
+function ucAllDraw() {
+  var b = $('#ucAllBox'), d = S.ucL, f = S.ucF; if (!b || !d) return;
+  if (!$('#ucList')) {
+    var have = {}; d.list.forEach(function (x) { have[x.role] = 1; });
+    b.innerHTML = '<div class="filters"><input class="input" id="ucQ2" type="search" placeholder="' + esc(t('uc_search')) + '" value="" autocomplete="off">' +
+      '<select class="input" id="ucRole" aria-label="' + esc(t('role')) + '"><option value="">' + esc(t('uc_role_all')) + '</option>' + d.roles.filter(function (r) { return have[r.key]; }).map(function (r) { return '<option value="' + r.key + '"' + (f.role === r.key ? ' selected' : '') + '>' + esc(r.label) + '</option>'; }).join('') + '</select>' +
+      '<select class="input" id="ucSite" aria-label="' + esc(t('site')) + '"><option value="">' + esc(t('site_all')) + '</option>' + SITES_C.map(function (x) { return '<option' + (f.site === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '<option value="-"' + (f.site === '-' ? ' selected' : '') + '>' + esc(t('site_none')) + '</option></select>' +
+      '<select class="input" id="ucStatus" aria-label="' + esc(t('status')) + '">' + [['Active', 'active'], ['Inactive', 'inactive'], ['', 'all']].map(function (x) { return '<option value="' + x[0] + '"' + (f.status === x[0] ? ' selected' : '') + '>' + esc(t(x[1])) + '</option>'; }).join('') + '</select></div>' +
+      '<section class="panel" id="ucList"></section>';
+    S.ucF2 = '';
+    $('#ucQ2').addEventListener('input', function () { S.ucF2 = this.value.trim(); ucDrawAll(); });
+    [['ucRole', 'role'], ['ucSite', 'site'], ['ucStatus', 'status']].forEach(function (x) { $('#' + x[0]).addEventListener('input', function () { f[x[1]] = this.value; ucDrawAll(); }); });
+  }
+  ucDrawAll();
+}
+/** បញ្ជីទាំងអស់ (ប្រើតម្រងរបស់ខ្លួន មិនប៉ះពាល់ប្រអប់ Search ខាងលើ) */
+function ucDrawAll() { var f = S.ucF, keep = f.q; f.q = S.ucF2 || ''; try { ucDrawList(); } finally { f.q = keep; } }
+
+/* ---------- Texts ---------- */
+Object.assign(L.en, {
+  rb_pill: "By roster",
+  rb_title: "Your work follows the roster",
+  rb_note: "Your role doesn't check in or out. Your work days, pay and day off follow the roster.",
+  rb_today: "Today: {s} · {a}–{b}",
+  rb_now: "On shift now (by roster)",
+  rb_done: "Shift done for today",
+  rb_off: "Today: {c}",
+  rb_none: "No shift on the roster today",
+  rb_tag: "By roster",
+  rb_hist: "Your role doesn't check in. These numbers come from your roster up to today.",
+  rb_days: "Work days",
+  rb_offd: "Days off",
+  rb_lvd: "Leave days",
+  at_RO: "Worked (by roster)",
+  ov_by_roster: "By roster",
+  np_short: "No photo needed",
+  np_note: "Your role checks in without a photo. Just press the button below.",
+  np_note_gps: "Your role checks in without a photo. Your location is still checked.",
+  np_wait: "Sending",
+  np_wait_gps: "Sending your location",
+  e_ROSTER_ONLY: "Your role doesn't check in or out. Your work days follow the roster.",
+  st_roles_d: "Tick what each role can do and how each role checks in",
+  st_notify_d: "Change alerts, Telegram bot and phone notifications",
+  ci_title: "Check-in by role",
+  ci_sub: "Choose how each role checks in. Roster only means no Check-in or Check-out: work days, pay and day off follow the roster.",
+  ci_m_PHOTO: "With photo",
+  ci_m_NOPHOTO: "No photo",
+  ci_m_NONE: "Roster only",
+  ci_d_PHOTO: "Check in and out with a photo",
+  ci_d_NOPHOTO: "Check in and out without a photo",
+  ci_d_NONE: "No check-in · counted from the roster",
+  ci_d_admin: "Never checks in and isn't in the roster",
+  ci_none: "No check-in",
+  ci_foot: "With photo follows the Photo switch in Features. Location follows the GPS switch for With photo and No photo.",
+  ci_save: "Save check-in rules",
+  ci_saved: "Check-in rules saved",
+  ft_ci_note: "Photo and check-in can also be set for each role in Roles & permissions.",
+  ft_ci_go: "Check-in by role",
+  ca_title: "Change alerts",
+  ca_on: "On",
+  ca_off: "Off",
+  ca_sub: "When someone changes one of these, the roles you choose get a notification with who changed what.",
+  ca_admin: "Changes made by the System Admin don't send alerts. They are only written to Audit Logs and My Logs.",
+  ca_to: "Who is told",
+  ca_to_d: "Only roles that can open Audit Logs. The person who made the change is never told.",
+  ca_no_audit: "This role can't open Audit Logs. Give it Audit Logs in Roles & permissions first.",
+  ca_roster: "Roster changes have their own notice (Roster notices below), sent to: {r}.",
+  ca_save: "Save change alerts",
+  ca_saved: "Change alerts saved",
+  ca_k_STAFF: "Staff accounts",
+  ca_k_HOME: "Home location",
+  ca_k_NOTES: "Staff notes",
+  ca_k_DATA: "Attendance and leave records",
+  ca_k_PHOTOS: "Check-in photos",
+  ca_k_PAYROLL: "Payroll and day off",
+  ca_k_DECISIONS: "Leave and swap decisions",
+  ca_d_STAFF: "New user, edit, turn off or on, reset password, sign out, unlink phone",
+  ca_d_HOME: "Home location confirmed or rejected",
+  ca_d_NOTES: "Notes added, edited, done or deleted",
+  ca_d_DATA: "Records added, edited, deleted or restored, check-out by admin, table editor",
+  ca_d_PHOTOS: "Photos deleted, keep time changed",
+  ca_d_PAYROLL: "Salary, pay rules, starting balance, day off balance, close, mark as paid",
+  ca_d_DECISIONS: "Requests approved or rejected. Happens many times a day",
+  ucs_sub: "Type a User, Staff ID or name, then press Search to open that person's details.",
+  ucs_ph: "User, Staff ID, name",
+  ucs_btn: "Search",
+  ucs_need: "Type a User, Staff ID or name first",
+  ucs_found: "{n} found for “{q}”. Tap a person to open.",
+  ucs_none: "No one found for “{q}”. Check the User or Staff ID.",
+  ucs_more: "Showing the first 60. Type more to narrow it down.",
+  ucs_recent: "Opened recently",
+  ucs_all: "Show everyone",
+  ucs_hide_all: "Hide the full list",
+  uc_ci: "Check-in",
+  uc_ro_note: "This person's role doesn't check in. Work days, pay and day off follow the roster."
+});
+Object.assign(L.vi, {
+  rb_pill: "Theo lịch ca",
+  rb_title: "Công việc của bạn theo lịch ca",
+  rb_note: "Vai trò của bạn không cần Check-in hay Check-out. Ngày làm, lương và ngày nghỉ tính theo lịch ca.",
+  rb_today: "Hôm nay: {s} · {a}–{b}",
+  rb_now: "Đang trong ca (theo lịch ca)",
+  rb_done: "Đã hết ca hôm nay",
+  rb_off: "Hôm nay: {c}",
+  rb_none: "Hôm nay không có ca trong lịch",
+  rb_tag: "Theo lịch ca",
+  rb_hist: "Vai trò của bạn không Check-in. Các số này lấy từ lịch ca tới hôm nay.",
+  rb_days: "Ngày làm",
+  rb_offd: "Ngày nghỉ",
+  rb_lvd: "Ngày phép",
+  at_RO: "Đã làm (theo lịch ca)",
+  ov_by_roster: "Theo lịch ca",
+  np_short: "Không cần ảnh",
+  np_note: "Vai trò của bạn Check-in không cần ảnh. Chỉ cần bấm nút bên dưới.",
+  np_note_gps: "Vai trò của bạn Check-in không cần ảnh. Vị trí vẫn được kiểm tra.",
+  np_wait: "Đang gửi",
+  np_wait_gps: "Đang gửi vị trí",
+  e_ROSTER_ONLY: "Vai trò của bạn không cần Check-in hay Check-out. Ngày làm theo lịch ca.",
+  st_roles_d: "Chọn việc mỗi vai trò được làm và cách mỗi vai trò Check-in",
+  st_notify_d: "Thông báo thay đổi, bot Telegram và thông báo điện thoại",
+  ci_title: "Check-in theo vai trò",
+  ci_sub: "Chọn cách Check-in cho từng vai trò. Chỉ theo lịch ca nghĩa là không Check-in hay Check-out: ngày làm, lương và ngày nghỉ tính theo lịch ca.",
+  ci_m_PHOTO: "Có ảnh",
+  ci_m_NOPHOTO: "Không ảnh",
+  ci_m_NONE: "Theo lịch ca",
+  ci_d_PHOTO: "Check-in và Check-out có ảnh",
+  ci_d_NOPHOTO: "Check-in và Check-out không cần ảnh",
+  ci_d_NONE: "Không Check-in · tính theo lịch ca",
+  ci_d_admin: "Không bao giờ Check-in và không có trong lịch ca",
+  ci_none: "Không Check-in",
+  ci_foot: "Có ảnh làm theo công tắc Ảnh trong Tính năng. Vị trí làm theo công tắc GPS cho cả Có ảnh và Không ảnh.",
+  ci_save: "Lưu cách Check-in",
+  ci_saved: "Đã lưu cách Check-in",
+  ft_ci_note: "Ảnh và Check-in cũng có thể chọn cho từng vai trò trong Vai trò & quyền.",
+  ft_ci_go: "Check-in theo vai trò",
+  ca_title: "Thông báo thay đổi",
+  ca_on: "Bật",
+  ca_off: "Tắt",
+  ca_sub: "Khi có người thay đổi một mục dưới đây, các vai trò bạn chọn sẽ nhận thông báo ai đã đổi gì.",
+  ca_admin: "Thay đổi do System Admin làm không gửi thông báo. Chỉ được ghi vào Nhật ký hệ thống và Nhật ký của tôi.",
+  ca_to: "Ai được báo",
+  ca_to_d: "Chỉ các vai trò mở được Nhật ký hệ thống. Người thực hiện thay đổi không bao giờ bị báo.",
+  ca_no_audit: "Vai trò này không mở được Nhật ký hệ thống. Hãy cấp quyền Nhật ký trong Vai trò & quyền trước.",
+  ca_roster: "Thay đổi lịch ca có thông báo riêng (Thông báo lịch ca bên dưới), gửi tới: {r}.",
+  ca_save: "Lưu thông báo thay đổi",
+  ca_saved: "Đã lưu thông báo thay đổi",
+  ca_k_STAFF: "Tài khoản nhân viên",
+  ca_k_HOME: "Vị trí nhà",
+  ca_k_NOTES: "Ghi chú nhân viên",
+  ca_k_DATA: "Dữ liệu chấm công và nghỉ phép",
+  ca_k_PHOTOS: "Ảnh Check-in",
+  ca_k_PAYROLL: "Lương và ngày nghỉ",
+  ca_k_DECISIONS: "Duyệt nghỉ phép và đổi ca",
+  ca_d_STAFF: "Tạo user, sửa, tắt hoặc bật, đặt lại mật khẩu, đăng xuất, gỡ điện thoại",
+  ca_d_HOME: "Vị trí nhà được xác nhận hoặc từ chối",
+  ca_d_NOTES: "Ghi chú được thêm, sửa, hoàn thành hoặc xoá",
+  ca_d_DATA: "Bản ghi được thêm, sửa, xoá hoặc khôi phục, Check-out bởi admin, sửa bảng",
+  ca_d_PHOTOS: "Xoá ảnh, đổi thời gian giữ ảnh",
+  ca_d_PAYROLL: "Lương, quy tắc lương, số dư đầu kỳ, số ngày nghỉ, khoá tháng, đánh dấu đã trả",
+  ca_d_DECISIONS: "Yêu cầu được duyệt hoặc từ chối. Xảy ra nhiều lần mỗi ngày",
+  ucs_sub: "Nhập User, Mã NV hoặc tên, rồi bấm Tìm để mở thông tin của người đó.",
+  ucs_ph: "User, Mã NV, tên",
+  ucs_btn: "Tìm",
+  ucs_need: "Hãy nhập User, Mã NV hoặc tên trước",
+  ucs_found: "Tìm thấy {n} người cho “{q}”. Chạm vào một người để mở.",
+  ucs_none: "Không tìm thấy ai cho “{q}”. Hãy kiểm tra User hoặc Mã NV.",
+  ucs_more: "Đang hiện 60 người đầu. Nhập thêm để thu hẹp.",
+  ucs_recent: "Mở gần đây",
+  ucs_all: "Hiện tất cả",
+  ucs_hide_all: "Ẩn danh sách",
+  uc_ci: "Check-in",
+  uc_ro_note: "Vai trò của người này không Check-in. Ngày làm, lương và ngày nghỉ tính theo lịch ca."
+});
 
 /* ---------- v4.4: ការពារកុំឱ្យគេដាក់ App ក្នុង iframe គេហទំព័រផ្សេង (clickjacking) ---------- */
 if (MODE === 'http') {
