@@ -1686,7 +1686,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.7.0';
+var VERSION = '4.7.1';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -7928,7 +7928,7 @@ var Mock = (function () {
     var hidden = [pair[0].date.slice(0, 7), pair[1].date.slice(0, 7)].filter(function (m, i, a) { return a.indexOf(m) === i && db.roster[m] && !pubShown(m); });
     return { v: 1, date: date, time: hm0, asOf: asOf.toISOString(), started: part(pair[0], false), ended: part(pair[1], true), hidden: hidden };
   }
-  function tellMgmt(c, type, title, body, m) { roleIdsC('ROSTER_NOTIFY_ROLES', c.emp.id).forEach(function (id) { notify(id, title, body, '/admin/roster?m=' + m, type); }); }
+  function tellMgmt(c, type, title, body, m) { if (roleOf(c.emp) === 'SUPER_ADMIN') return; roleIdsC('ROSTER_NOTIFY_ROLES', c.emp.id).forEach(function (id) { notify(id, title, body, '/admin/roster?m=' + m, type); }); }
   function offCodes() { return st().OFF_CODES.split(',').map(function (x) { return x.trim().toUpperCase(); }); }
   /** ដូច attText_ នៅ Server */
   function attText(l) {
@@ -13396,7 +13396,7 @@ Object.assign(L.en, {
   s_LEAVE_REMIND_TIME: "Remind approvers about waiting leave",
   sd_LEAVE_REMIND_TIME: "Every morning at this time (24-hour, for example 08:30), approvers get a reminder of leave requests not approved or rejected yet. It repeats each day until they decide. Leave it empty to stop.",
   s_ROSTER_NOTIFY_ROLES: "Roster changes go to",
-  sd_ROSTER_NOTIFY_ROLES: "Notified when a roster is created, edited, shown or hidden, or changed by a day-off swap.",
+  sd_ROSTER_NOTIFY_ROLES: "Notified when a roster is created, edited, shown or hidden, or changed by a day-off swap. Nothing is sent when the System Admin makes the change; it is only logged.",
   s_SHIFT_REPORT_TIMES: "Shift report times",
   sd_SHIFT_REPORT_TIMES: "24-hour times separated by commas, for example 08:30,20:30. Leave it empty to stop the reports.",
   s_SHIFT_REPORT_ROLES: "Shift report goes to",
@@ -13500,7 +13500,7 @@ Object.assign(L.vi, {
   s_LEAVE_REMIND_TIME: "Nhắc người duyệt về đơn nghỉ đang chờ",
   sd_LEAVE_REMIND_TIME: "Mỗi sáng vào giờ này (24h, ví dụ 08:30), người duyệt nhận lời nhắc về các đơn nghỉ chưa duyệt hoặc từ chối. Nhắc lại mỗi ngày cho đến khi có quyết định. Để trống để tắt.",
   s_ROSTER_NOTIFY_ROLES: "Thay đổi lịch ca gửi đến",
-  sd_ROSTER_NOTIFY_ROLES: "Nhận thông báo khi lịch ca được tạo, sửa, hiện hoặc ẩn, hoặc thay đổi do đổi ngày nghỉ.",
+  sd_ROSTER_NOTIFY_ROLES: "Nhận thông báo khi lịch ca được tạo, sửa, hiện hoặc ẩn, hoặc thay đổi do đổi ngày nghỉ. Không gửi khi System Admin thay đổi; chỉ ghi vào nhật ký.",
   s_SHIFT_REPORT_TIMES: "Giờ gửi báo cáo ca",
   sd_SHIFT_REPORT_TIMES: "Giờ 24h, cách nhau bằng dấu phẩy, ví dụ 08:30,20:30. Để trống để dừng báo cáo.",
   s_SHIFT_REPORT_ROLES: "Báo cáo ca gửi đến",
