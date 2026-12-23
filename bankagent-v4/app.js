@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.20.1';
+const APP_VERSION = '4.21.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -344,7 +344,7 @@ function canAny(list) { return list.some(can); }
 function canOpt(btn) { const b = S.data && S.data.perms && S.data.perms.btns; if (!b) return false; return btn in b ? !!b[btn] : true; }
 // drop cached pages of the previous session (another person may sign in next)
 function resetUiCaches() {
-  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '', cycOpen: {} });
+  Object.assign(S.ui, { trash: null, ntShow: 0, ntFilter: 'all', rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '', cycOpen: {} });
   S.mine = [];
 }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
@@ -1245,14 +1245,19 @@ async function pollTick() {
   try {
     // first poll since the app opened: fetch the whole recent list (the page was empty after a reload before)
     const boot = !S.notif.loaded;
-    const r = await api('notifications', { sinceMs: boot ? 0 : (S.notif.lastMs || 0) }, { bg: true });
+    // v4.21: only the latest 30 (and every unread one) on the first load; older ones come when asked for ("Show older")
+    const r = await api('notifications', boot ? { sinceMs: 0, limit: 30 } : { sinceMs: S.notif.lastMs || 0 }, { bg: true });
     // daily summary: v4.12 server filters it by the role switch; an older server → Admin & Manager only
     const ftr = (S.data && S.data.features) || {};
     if (Array.isArray(r.items) && !('dailySummary' in ftr ? ftr.dailySummary : isAdminMgr())) r.items = r.items.filter(n => n.type !== 'DIGEST');
     const first = !S.notif.lastMs;   // never polled on this device: nothing to announce
     const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
-    if (boot) { S.notif.items = r.items || []; S.notif.loaded = true; }
-    else if (fresh.length) S.notif.items = fresh.concat(S.notif.items).slice(0, 120);
+    if (boot) { S.notif.items = r.items || []; S.notif.loaded = true; S.notif.more = !!r.more; }
+    else if (fresh.length) {
+      const all = fresh.concat(S.notif.items), cap = Math.max(120, (S.ui.ntShow || 0) + NT_STEP);
+      S.notif.items = all.slice(0, cap);
+      if (all.length > cap && ftr.notifPages) S.notif.more = true;   // the ones dropped here can be fetched again
+    }
     (r.items || []).forEach(n => { S.notif.seen[n.id] = true; });
     const maxMs = (r.items || []).reduce((m, n) => Math.max(m, n.ms), S.notif.lastMs || 0);
     const prevMs = S.notif.lastMs;
@@ -1662,7 +1667,7 @@ function renderLogin(app) {
       const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value });
       S.token = r.token; LS.set('token', r.token);
       S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword, mustChangeReason: r.mustChangeReason || '' }); LS.set('profile', S.profile);
-      S.notif.lastMs = 0; S.notif.loaded = false; S.notif.items = []; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
+      S.notif.lastMs = 0; S.notif.loaded = false; S.notif.more = false; S.notif.items = []; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
       resetUiCaches();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // closes the phone keyboard
       resetZoom();
@@ -2323,11 +2328,15 @@ ACTIONS.exportBanksOnly = () => {
 };
 // ⬇️ Report: ONE Excel file, one sheet per report (only what this role may export / see)
 const BANK_HEAD = ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Staff In Use', 'Bill Type', 'Status', 'Start Date', 'Stop Date',
-  '1 Month Use', 'Total Use', 'Short Float', 'Amt Agent Pay', 'Remaining', 'Payback Count', 'First Payback', 'Date Return', 'Counter Status', 'Phone ID', 'Model', 'Color', 'IMEI', 'Remark', 'Missing Info'];
+  '1 Month Use', 'Total Use', 'Total Debt', 'Amt Agent Pay', 'Short Float (Still Owed)', 'Payback Count', 'First Payback', 'Date Return', 'Counter Status', 'Phone ID', 'Model', 'Color', 'IMEI', 'Remark', 'Missing Info'];
+// Short Float = what the agent still owes NOW: an approved payback already lowers it (and raises Amt Agent Pay).
+// v4.21: the paid part is no longer subtracted a second time. The whole debt = still owed + paid back.
+function owedOf(b) { return Number(b.shortFloat) || 0; }
+function debtOf(b) { return owedOf(b) + (Number(b.amtPay) || 0); }
+function debtCell(b) { return typeof b.shortFloat === 'number' && typeof b.amtPay === 'number' ? debtOf(b) : (b.shortFloat === null || b.amtPay === null ? null : ''); }
 function bankRow(b) {
-  const rem = typeof b.shortFloat === 'number' && typeof b.amtPay === 'number' ? Math.max(0, b.shortFloat - b.amtPay) : (b.shortFloat === null || b.amtPay === null ? null : '');
   return [b.recordId, b.bankType, b.bankName, b.bankNumber, b.agent, b.prevAgent, b.staffInUse, b.billType, b.isRejected ? 'Rejected' : b.status,
-    b.startDate, b.stopDate, b.count1M, b.totalUse, b.shortFloat, b.amtPay, rem, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark,
+    b.startDate, b.stopDate, b.count1M, b.totalUse, debtCell(b), b.amtPay, b.shortFloat, b.payCount, b.firstPay, b.dateReturn, b.counterStatus, b.phoneId, b.phoneModel, b.phoneColor, b.imei, b.remark,
     b.missing && b.missing.length ? 'No ' + missingNames(b.missing) : ''].map(numOrBlank);
 }
 function fullReportSheets(r) { return r ? fullReportSheetsPeriod(r) : fullReportSheetsNow(); }
@@ -2350,13 +2359,13 @@ function fullReportSheetsNow() {
       [L('រង់ចាំ', 'Waiting'), banks.filter(b => ['Pending', 'Approved', 'Pending Start'].indexOf(b.status) >= 0).length], [L('បានឈប់ (Stopped)', 'Stopped'), banks.filter(b => b.status === 'Stopped').length],
       [L('បានបដិសេធ', 'Rejected'), all.filter(b => b.isRejected).length]];
     if (missingBanks().length) pre.push([L('ខ្វះព័ត៌មាន (រូប / ទូរស័ព្ទ)', 'Missing info (photos / phone)'), missingBanks().length]);
-    if (debt !== null) pre.push([L('Short Float សរុប', 'Short float total'), debt, 'vnd']);
+    if (debt !== null && paid !== null) pre.push([L('បំណុលសរុប', 'Debt in total'), debt + paid, 'vnd']);
     if (paid !== null) pre.push([L('Agent បានសងសរុប', 'Paid by agents'), paid, 'vnd']);
-    if (debt !== null && paid !== null) pre.push([L('នៅជំពាក់', 'Still owed'), Math.max(0, debt - paid), 'vnd']);
+    if (debt !== null) pre.push([L('នៅជំពាក់ (Short Float)', 'Still owed (Short Float)'), debt, 'vnd']);
     if (d.phones.length && can('exportPhone')) pre.push([L('ទូរស័ព្ទក្នុងស្តុក', 'Phones in stock'), d.phones.length]);
     pre.push({ sec: '🏦 ' + (showAg ? L('តាម Agent', 'By agent') : L('តាមប្រភេទធនាគារ', 'By bank type')) });
-    const head = [showAg ? 'Agent' : 'Bank Type', 'Total', 'In Use', 'Stopped', 'Waiting'].concat(money ? ['Short Float'] : [], paidOk ? ['Paid'] : [], money && paidOk ? ['Remaining'] : []);
-    const rows = Object.keys(by).sort().map(k => [k, by[k].total, by[k].inUse, by[k].stopped, by[k].waiting].concat(money ? [by[k].debt] : [], paidOk ? [by[k].paid] : [], money && paidOk ? [Math.max(0, by[k].debt - by[k].paid)] : []));
+    const head = [showAg ? 'Agent' : 'Bank Type', 'Total', 'In Use', 'Stopped', 'Waiting'].concat(money && paidOk ? ['Total Debt'] : [], paidOk ? ['Paid'] : [], money ? ['Still Owed (Short Float)'] : []);
+    const rows = Object.keys(by).sort().map(k => [k, by[k].total, by[k].inUse, by[k].stopped, by[k].waiting].concat(money && paidOk ? [by[k].debt + by[k].paid] : [], paidOk ? [by[k].paid] : [], money ? [by[k].debt] : []));
     sheets.push({ name: L('សង្ខេប', 'Summary'), title: 'GO/7 Bank — ' + L('របាយការណ៍ធនាគារ', 'Bank report'), sub: xlSub(), pre, header: head, rows, total: true, filter: false, tab: '1E3A8A' });
     const bs = (name, list, tab) => sheets.push({ name, title: 'GO/7 Bank — ' + name, sub: xlSub(list.length + ' ' + L('ធនាគារ', 'banks')), header: BANK_HEAD, rows: list.map(bankRow), total: true, freezeCols: 4, tab });
     bs(L('ធនាគារទាំងអស់', 'All banks'), banks, '2563EB');
@@ -2367,8 +2376,8 @@ function fullReportSheetsNow() {
     if (money) {
       const dr = banks.filter(b => (b.shortFloat || 0) > 0 || (b.amtPay || 0) > 0).sort((a, b) => (b.shortFloat || 0) - (a.shortFloat || 0));
       sheets.push({ name: L('បំណុល & ការសង', 'Debt & payback'), title: 'GO/7 Bank — ' + L('បំណុល & ការសង', 'Debt & payback'), sub: xlSub(dr.length + ' ' + L('ធនាគារ', 'banks')),
-        header: ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number'].concat(showAg ? ['Agent'] : [], ['Stop Date', 'Short Float', 'Amt Agent Pay', 'Remaining', 'Payback Count', 'First Payback', 'Status']),
-        rows: dr.map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber].concat(showAg ? [b.agent] : [], [b.stopDate, b.shortFloat, b.amtPay, typeof b.amtPay === 'number' ? Math.max(0, (b.shortFloat || 0) - b.amtPay) : null, b.payCount, b.firstPay, b.status]).map(numOrBlank)), total: true, freezeCols: 4, tab: 'F59E0B' });
+        header: ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number'].concat(showAg ? ['Agent'] : [], ['Stop Date', 'Total Debt', 'Amt Agent Pay', 'Short Float (Still Owed)', 'Payback Count', 'First Payback', 'Status']),
+        rows: dr.map(b => [b.recordId, b.bankType, b.bankName, b.bankNumber].concat(showAg ? [b.agent] : [], [b.stopDate, debtCell(b), b.amtPay, b.shortFloat, b.payCount, b.firstPay, b.status]).map(numOrBlank)), total: true, freezeCols: 4, tab: 'F59E0B' });
     }
     if (d.payLogs.length) sheets.push({ name: 'Payback Log', title: 'GO/7 Bank — Payback Log', sub: xlSub(d.payLogs.length + ' ' + L('ដង', 'paybacks')), header: ['Log ID', 'Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Pay Amount', 'Remaining Debt', 'Pay Date', 'Remark', 'Approved By'],
       rows: d.payLogs.map(p => [p.logId, p.recordId, p.bankType, p.bankName, p.bankNumber, p.agent, p.payAmount, p.remainingDebt, p.payDate, p.payRemark, p.approvedBy].map(numOrBlank)), total: true, tab: '7C3AED' });
@@ -2389,12 +2398,12 @@ function fullReportSheetsPeriod(r) {
   const P = repPeriodData(r), s = P.sum;
   const pre = [{ sec: '📅 ' + L('រយៈពេល', 'Period') + ': ' + lab }];
   if (dateOk) pre.push([L('បានប្រើក្នុងរយៈពេល', 'Banks used in this period'), s.pUsed], [L('បាន Start', 'Started'), s.pStart], [L('បាន Stop', 'Stopped'), s.pStop]);
-  if (dateOk && money) pre.push([L('Short float (ធនាគារ Stop)', 'Short float (banks stopped)'), s.debt, 'vnd']);
+  if (dateOk && money && paidOk) pre.push([L('បំណុលសរុប (ធនាគារ Stop)', 'Debt in total (banks stopped in this period)'), s.debt, 'vnd']);
   if (paidOk) pre.push([L('បានសង', 'Paid back'), s.paid, 'vnd'], [L('ចំនួនដងសង', 'Payments'), s.nPaid]);
-  if (dateOk && money && paidOk) pre.push([L('នៅជំពាក់', 'Still owed (banks stopped in this period)'), s.owed, 'vnd']);
+  if (dateOk && money) pre.push([L('នៅជំពាក់', 'Still owed (banks stopped in this period)'), s.owed, 'vnd']);
   pre.push({ sec: '🏦 ' + (showAg ? L('តាម Agent', 'By agent') : L('តាមប្រភេទធនាគារ', 'By bank type')) });
-  const head = [showAg ? 'Agent' : 'Bank Type'].concat(dateOk ? ['Used', 'Started', 'Stopped'] : [], dateOk && money ? ['Short Float'] : [], paidOk ? ['Paid Back'] : []);
-  const rows = P.keys.map(k => { const o = P.by[k]; return [k].concat(dateOk ? [o.pUsed, o.pStart, o.pStop] : [], dateOk && money ? [o.debt] : [], paidOk ? [o.paid] : []); });
+  const head = [showAg ? 'Agent' : 'Bank Type'].concat(dateOk ? ['Used', 'Started', 'Stopped'] : [], dateOk && money ? ['Short Float (Still Owed)'] : [], paidOk ? ['Paid Back'] : []);
+  const rows = P.keys.map(k => { const o = P.by[k]; return [k].concat(dateOk ? [o.pUsed, o.pStart, o.pStop] : [], dateOk && money ? [o.owed] : [], paidOk ? [o.paid] : []); });
   sheets.push({ name: L('សង្ខេប', 'Summary'), title: 'GO/7 Bank — ' + L('របាយការណ៍ ', 'Report ') + lab, sub: xlSub(lab), pre, header: head, rows, total: true, filter: false, tab: '1E3A8A' });
   const bs = (name, list, tab) => sheets.push({ name, title: 'GO/7 Bank — ' + name + ' • ' + lab, sub: xlSub(list.length + ' ' + L('ធនាគារ', 'banks') + ' • ' + lab), header: BANK_HEAD, rows: list.map(bankRow), total: true, freezeCols: 4, tab });
   if (dateOk) {
@@ -2405,8 +2414,8 @@ function fullReportSheetsPeriod(r) {
   if (money) {
     const dr = REP_ROWS_P(r);
     sheets.push({ name: L('បំណុល & ការសង', 'Debt & payback'), title: 'GO/7 Bank — ' + L('បំណុល & ការសង', 'Debt & payback') + ' • ' + lab, sub: xlSub(dr.length + ' ' + L('ធនាគារ', 'banks') + ' • ' + lab),
-      header: ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number'].concat(showAg ? ['Agent'] : [], ['Stop Date', 'Short Float'], paidOk ? ['Paid In Period', 'Paid In Total', 'Remaining'] : [], ['Payback Count', 'Status']),
-      rows: dr.map(x => { const b = x.b; return [b.recordId, b.bankType, b.bankName, b.bankNumber].concat(showAg ? [b.agent] : [], [b.stopDate, b.shortFloat], paidOk ? [x.paidIn, b.amtPay, typeof b.amtPay === 'number' ? Math.max(0, (b.shortFloat || 0) - b.amtPay) : null] : [], [b.payCount, b.status]).map(numOrBlank); }), total: true, freezeCols: 4, tab: 'F59E0B' });
+      header: ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number'].concat(showAg ? ['Agent'] : [], ['Stop Date'], paidOk ? ['Total Debt', 'Paid In Period', 'Paid In Total'] : [], ['Short Float (Still Owed)', 'Payback Count', 'Status']),
+      rows: dr.map(x => { const b = x.b; return [b.recordId, b.bankType, b.bankName, b.bankNumber].concat(showAg ? [b.agent] : [], [b.stopDate], paidOk ? [debtCell(b), x.paidIn, b.amtPay] : [], [b.shortFloat, b.payCount, b.status]).map(numOrBlank); }), total: true, freezeCols: 4, tab: 'F59E0B' });
   }
   if (P.pays.length) sheets.push({ name: 'Payback Log', title: 'GO/7 Bank — Payback Log • ' + lab, sub: xlSub(P.pays.length + ' ' + L('ដង', 'paybacks') + ' • ' + lab), header: PAY_HEAD,
     rows: P.pays.map(p => [p.logId, p.recordId, p.bankType, p.bankName, p.bankNumber, p.agent, p.payAmount, p.remainingDebt, p.payDate, p.payRemark, p.approvedBy].map(numOrBlank)), total: true, tab: '7C3AED' });
@@ -2436,6 +2445,8 @@ function bankActions(b) {
   if (c.editStart && can('editStartDate')) a.push(html`<button class="btn ghost sm" data-act="editStart" data-rec="${b.recordId}">✏️ ${t('editStart')}</button>`);
   if (c.editStop && can('editStopDate')) a.push(html`<button class="btn ghost sm" data-act="editStop" data-rec="${b.recordId}">✏️ ${t('editStop')}</button>`);
   if (c.editStaffBill && can('editStaffBill')) a.push(html`<button class="btn ghost sm" data-act="editStaffBill" data-rec="${b.recordId}">✏️ ${t('editStaffBill')}</button>`);
+  if (canEditBank() && !b.isRejected) a.push(html`<button class="btn ghost sm edit-bank" data-act="editBank" data-rec="${b.recordId}">🛠️ ${L('កែទិន្នន័យ', 'Edit data')}</button>`);
+  if (canDeleteBank()) a.push(html`<button class="btn bad-ghost sm del-bank" data-act="deleteBank" data-rec="${b.recordId}">🗑️ ${L('លុប', 'Delete')}</button>`);
   return a;
 }
 function kvBox(label, v, fmt, wide) {
@@ -2460,9 +2471,9 @@ function bankFlow(b) {
     { ic: '📥', t: L('Counter ទទួល', 'Counter got it'), d: first(b.counterReceivedInfo), s: recv ? 'done' : (stopped ? 'cur' : 'todo') },
     { ic: reused ? '🔄' : '📤', t: reused ? 'Reuse' : L('ប្រគល់ Agent', 'Back to agent'), d: reused ? '' : first(b.returnInfo), s: done ? 'done' : (recv ? 'cur' : 'todo') }
   ];
-  const owe = (b.shortFloat || 0) - (b.amtPay || 0);
+  const owe = owedOf(b), debt = debtOf(b);
   return html`<div class="flow" role="list" aria-label="${L('ដំណើរការ', 'Progress')}">${steps.map((x, i) => html`<div class="fs ${x.s}" role="listitem"><div class="fs-dot">${x.s === 'done' ? '✓' : x.s === 'bad' ? '✕' : i + 1}</div><div class="fs-t">${x.ic} ${x.t}</div><div class="fs-d">${x.s === 'bad' ? L('Reject', 'Rejected') : (x.d || (x.s === 'cur' ? (i === 0 ? L('រង់ចាំ Approve', 'awaiting approval') : L('ជំហានបន្ទាប់', 'next step')) : ''))}</div></div>`)}</div>
-    ${canCol('shortFloat') && canCol('amtPay') && b.shortFloat ? html`<div class="flow-money ${owe > 0 ? 'bad' : 'ok'}">💸 ${t('shortFloat')} ${vnd(b.shortFloat)} • ${L('បានសង', 'paid')} ${vnd(b.amtPay || 0)} • ${owe > 0 ? html`<b>${L('នៅជំពាក់ ', 'still owes ')}${vnd(owe)}</b>` : html`<b>✓ ${L('សងគ្រប់', 'fully paid')}</b>`}</div>` : ''}`;
+    ${canCol('shortFloat') && canCol('amtPay') && debt ? html`<div class="flow-money ${owe > 0 ? 'bad' : 'ok'}">💸 ${L('បំណុល', 'Debt')} ${vnd(debt)} • ${L('បានសង', 'paid')} ${vnd(b.amtPay || 0)} • ${owe > 0 ? html`<b>${L('នៅជំពាក់ ', 'still owes ')}${vnd(owe)}</b>` : html`<b>✓ ${L('សងគ្រប់', 'fully paid')}</b>`}</div>` : ''}`;
 }
 function bankTimeline(b) {
   const ev = [];
@@ -2471,7 +2482,7 @@ function bankTimeline(b) {
   if (b.billLog && b.billLog !== '-') String(b.billLog).split(/\n|\s\|\|\s|(?=\[\d{4}-\d{2}-\d{2})/).map(s => s.trim()).filter(Boolean).forEach(s => {
     const m = s.match(/^\[([^\]]+)\]\s*(.*)$/); ev.push({ when: m ? m[1] : '', t: '💵 ' + (m ? m[2] : s), cls: 'warn' });
   });
-  if (b.stopDate && b.stopDate !== '-') ev.push({ when: b.stopDate, t: L('បញ្ឈប់ (Stop Use)', 'Stopped') + (b.shortFloat ? ' • ' + t('shortFloat') + ' ' + vnd(b.shortFloat) : ''), cls: 'bad' });
+  if (b.stopDate && b.stopDate !== '-') ev.push({ when: b.stopDate, t: L('បញ្ឈប់ (Stop Use)', 'Stopped') + (debtOf(b) ? ' • ' + L('បំណុល', 'debt') + ' ' + vnd(debtOf(b)) : ''), cls: 'bad' });
   if (b.dateReturn && b.dateReturn !== '-') ev.push({ when: b.dateReturn, t: L('Staff ប្រគល់ទូរស័ព្ទ', 'Staff returned the phone'), cls: '' });
   if (b.counterReceivedInfo && b.counterReceivedInfo !== '-') ev.push({ when: b.counterReceivedInfo.split('|')[0], t: '📥 ' + L('Counter បានទទួល', 'Counter received') + ' — ' + b.counterReceivedInfo.split('|').slice(1).join('|'), cls: 'ok' });
   if (b.returnInfo && b.returnInfo !== '-') ev.push({ when: b.returnInfo.split('|')[0], t: '📤 ' + L('ប្រគល់ឱ្យ Agent', 'Returned to agent') + ' — ' + b.returnInfo.split('|').slice(1).join('|'), cls: 'ok' });
@@ -2945,8 +2956,8 @@ ACTIONS.exportRoster = () => {
 // Reports
 // ---------------------------------------------------------------------------
 const REP_STATUS = { all: b => true, inUse: b => b.status === 'In Use', stopped: b => b.status === 'Stopped', waiting: b => b.status !== 'In Use' && b.status !== 'Stopped',
-  debt: b => (b.shortFloat || 0) > 0, owed: b => (b.shortFloat || 0) - (b.amtPay || 0) > 0 };
-const REP_LABEL = { all: ['ធនាគារទាំងអស់', 'All banks'], inUse: ['កំពុងប្រើ', 'In use'], stopped: ['បានឈប់', 'Stopped'], waiting: ['រង់ចាំ', 'Waiting'], debt: ['មានបំណុល', 'With debt'], owed: ['នៅជំពាក់', 'Still owed'] };
+  debt: b => debtOf(b) > 0, owed: b => owedOf(b) > 0 };
+const REP_LABEL = { all: ['ធនាគារទាំងអស់', 'All banks'], inUse: ['កំពុងប្រើ', 'In use'], stopped: ['បានឈប់', 'Stopped'], waiting: ['រង់ចាំ', 'Waiting'], debt: ['បំណុលសរុប', 'Debt in total'], owed: ['នៅជំពាក់', 'Still owed'] };
 function repBanks() { return S.data.banks.filter(b => !b.isRejected); }
 function repGroupKey(b) { return agentVisible() ? (b.agent || '-') : (b.bankType || '-'); }
 // v4.12: Reports for a date range (From – To) — what happened between the two dates.
@@ -2959,12 +2970,12 @@ const REP_P = {
   pUsed: (b, r) => isYmdStr(b.startDate) && b.startDate <= r.to && (!isYmdStr(b.stopDate) || b.stopDate >= r.from),
   pStart: (b, r) => inRange(b.startDate, r),
   pStop: (b, r) => inRange(b.stopDate, r),
-  pDebt: (b, r) => inRange(b.stopDate, r) && (b.shortFloat || 0) > 0,
+  pDebt: (b, r) => inRange(b.stopDate, r) && debtOf(b) > 0,
   pPaid: (b, r) => repPaidIn(b, r) > 0,
-  pOwed: (b, r) => inRange(b.stopDate, r) && (b.shortFloat || 0) - (b.amtPay || 0) > 0
+  pOwed: (b, r) => inRange(b.stopDate, r) && owedOf(b) > 0
 };
 Object.assign(REP_LABEL, { pUsed: ['បានប្រើក្នុងរយៈពេលនេះ', 'Used in this period'], pStart: ['បាន Start', 'Started'], pStop: ['បាន Stop', 'Stopped'],
-  pDebt: ['Short float', 'Short float'], pPaid: ['បានសង', 'Paid back'], pOwed: ['នៅជំពាក់', 'Still owed'] });
+  pDebt: ['បំណុលសរុប', 'Debt in total'], pPaid: ['បានសង', 'Paid back'], pOwed: ['នៅជំពាក់', 'Still owed'] });
 function repPays(r) { return ((S.data && S.data.payLogs) || []).filter(p => inRange(p.payDate, r)); }
 function repPaidIn(b, r) { return ((S.data && S.data.payLogs) || []).filter(p => p.recordId === b.recordId && inRange(p.payDate, r)).reduce((s, p) => s + (Number(p.payAmount) || 0), 0); }
 function repPayKey(p) { return agentVisible() ? (p.agent || '-') : (p.bankType || '-'); }
@@ -2972,14 +2983,14 @@ function repPayKey(p) { return agentVisible() ? (p.agent || '-') : (p.bankType |
 function repPeriodData(r) {
   const banks = repBanks(), pays = repPays(r);
   const by = {}, sum = { pUsed: 0, pStart: 0, pStop: 0, debt: 0, nDebt: 0, paid: 0, nPaid: pays.length, owed: 0, nOwed: 0 };
-  const g = k => (by[k] = by[k] || { pUsed: 0, pStart: 0, pStop: 0, debt: 0, paid: 0 });
+  const g = k => (by[k] = by[k] || { pUsed: 0, pStart: 0, pStop: 0, owed: 0, paid: 0 });
   banks.forEach(b => {
     const k = repGroupKey(b), stop = REP_P.pStop(b, r);
     if (REP_P.pUsed(b, r)) { g(k).pUsed++; sum.pUsed++; }
     if (REP_P.pStart(b, r)) { g(k).pStart++; sum.pStart++; }
     if (stop) { g(k).pStop++; sum.pStop++; }
-    if (stop && (b.shortFloat || 0) > 0) { g(k).debt += b.shortFloat || 0; sum.debt += b.shortFloat || 0; sum.nDebt++; }
-    if (REP_P.pOwed(b, r)) { sum.owed += Math.max(0, (b.shortFloat || 0) - (b.amtPay || 0)); sum.nOwed++; }
+    if (REP_P.pDebt(b, r)) { sum.debt += debtOf(b); sum.nDebt++; }
+    if (REP_P.pOwed(b, r)) { g(k).owed += owedOf(b); sum.owed += owedOf(b); sum.nOwed++; }
   });
   pays.forEach(p => { const a = Number(p.payAmount) || 0; g(repPayKey(p)).paid += a; sum.paid += a; });
   return { by, sum, pays, keys: Object.keys(by).sort() };
@@ -3008,7 +3019,7 @@ function repNowBody() {
   const debtRows = banks.filter(b => (b.shortFloat || 0) > 0 || (b.amtPay || 0) > 0).sort((a, b) => (b.shortFloat || 0) - (a.shortFloat || 0));
   const money = canCol('shortFloat');
   const sumDebt = money ? banks.reduce((x, b) => x + (b.shortFloat || 0), 0) : 0;
-  const sumOwe = money && canCol('amtPay') ? banks.reduce((x, b) => x + Math.max(0, (b.shortFloat || 0) - (b.amtPay || 0)), 0) : null;
+  const sumPaid = money && canCol('amtPay') ? banks.reduce((x, b) => x + (b.amtPay || 0), 0) : null;
   const tile = (k, tone, ic, v, sub) => html`<button type="button" class="kpi tone-${tone}" data-act="repList" data-s="${k}" data-g=""><div class="k"><span class="ic">${ic}</span>${L(REP_LABEL[k][0], REP_LABEL[k][1])}</div><div class="v"${typeof v === 'string' ? raw(' style="font-size:20px"') : ''}>${v}</div><div class="s">${sub} <span class="rep-go">›</span></div></button>`;
   const cnt = (k, f, n) => n ? html`<button type="button" class="rep-n" data-act="repList" data-s="${f}" data-g="${k}">${n}</button>` : html`<span class="muted">0</span>`;
   return html`${can('viewBanksReport') ? html`<div class="kpis rep-kpis">
@@ -3016,13 +3027,13 @@ function repNowBody() {
       ${tile('inUse', 'ok', '▶️', banks.filter(REP_STATUS.inUse).length, L('ធនាគារកំពុងប្រើ', 'banks in use'))}
       ${tile('waiting', 'warn', '⏳', banks.filter(REP_STATUS.waiting).length, L('រង់ចាំ Approve / Start', 'awaiting approval / start'))}
       ${tile('stopped', 'violet', '🛑', banks.filter(REP_STATUS.stopped).length, L('បានឈប់', 'stopped'))}
-      ${money ? tile('debt', 'bad', '💸', vnd(sumDebt), banks.filter(REP_STATUS.debt).length + L(' ធនាគារ', ' banks')) : ''}
-      ${sumOwe !== null ? tile('owed', 'gold', '⚠️', vnd(sumOwe), banks.filter(REP_STATUS.owed).length + L(' ធនាគារនៅជំពាក់', ' banks still owe')) : ''}</div>
+      ${sumPaid !== null ? tile('debt', 'bad', '💸', vnd(sumDebt + sumPaid), L('បានសង ', 'paid ') + vnd(sumPaid)) : ''}
+      ${money ? tile('owed', 'gold', '⚠️', vnd(sumDebt), banks.filter(REP_STATUS.owed).length + L(' ធនាគារនៅជំពាក់', ' banks still owe')) : ''}</div>
     <div class="card"><div class="card-h"><h3>🏦 ${showAg ? L('សង្ខេបតាម Agent', 'Summary by agent') : L('សង្ខេបតាមប្រភេទធនាគារ', 'Summary by bank type')}</h3><span class="xs muted">${L('ចុចលេខ = បញ្ជីធនាគារ', 'tap a number = list of banks')}</span></div>
-      <div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl rep-tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th><th class="r">${t('all')}</th><th class="r">${stLabel('In Use')}</th><th class="r">${stLabel('Stopped')}</th><th class="r">${t('pending')}</th>${money ? html`<th class="r">${t('shortFloat')}</th>` : ''}${canCol('amtPay') ? html`<th class="r">${t('amtPay')}</th>` : ''}</tr></thead>
-      <tbody>${keys.map(k => html`<tr class="rep-row" data-act="repList" data-s="all" data-g="${k}" tabindex="0"><td class="b">${k} <span class="rep-go">›</span></td><td class="r mono">${cnt(k, 'all', by[k].total)}</td><td class="r mono">${cnt(k, 'inUse', by[k].inUse)}</td><td class="r mono">${cnt(k, 'stopped', by[k].stopped)}</td><td class="r mono">${cnt(k, 'waiting', by[k].waiting)}</td>${money ? html`<td class="r mono">${by[k].debt ? html`<button type="button" class="rep-n" data-act="repList" data-s="debt" data-g="${k}">${vnd(by[k].debt)}</button>` : vnd(0)}</td>` : ''}${canCol('amtPay') ? html`<td class="r mono">${vnd(by[k].paid)}</td>` : ''}</tr>`)}</tbody></table></div></div>` : ''}
+      <div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl rep-tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th><th class="r">${t('all')}</th><th class="r">${stLabel('In Use')}</th><th class="r">${stLabel('Stopped')}</th><th class="r">${t('pending')}</th>${money ? html`<th class="r">${L('នៅជំពាក់ (Short Float)', 'Short float (still owed)')}</th>` : ''}${canCol('amtPay') ? html`<th class="r">${t('amtPay')}</th>` : ''}</tr></thead>
+      <tbody>${keys.map(k => html`<tr class="rep-row" data-act="repList" data-s="all" data-g="${k}" tabindex="0"><td class="b">${k} <span class="rep-go">›</span></td><td class="r mono">${cnt(k, 'all', by[k].total)}</td><td class="r mono">${cnt(k, 'inUse', by[k].inUse)}</td><td class="r mono">${cnt(k, 'stopped', by[k].stopped)}</td><td class="r mono">${cnt(k, 'waiting', by[k].waiting)}</td>${money ? html`<td class="r mono">${by[k].debt ? html`<button type="button" class="rep-n" data-act="repList" data-s="owed" data-g="${k}">${vnd(by[k].debt)}</button>` : vnd(0)}</td>` : ''}${canCol('amtPay') ? html`<td class="r mono">${vnd(by[k].paid)}</td>` : ''}</tr>`)}</tbody></table></div></div>` : ''}
     ${can('viewDetailReport') && money ? html`<div class="section-title"><h3>💸 ${L('របាយការណ៍បំណុល / ការសង', 'Debt / payback report')}</h3><span class="small muted">${debtRows.length} • ${L('ចុចជួរ = Flow', 'tap a row = flow')}</span></div>
-      ${debtRows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th><th class="r">${t('shortFloat')}</th><th class="r">${t('amtPay')}</th><th class="r">${t('payCount')}</th><th>${t('firstPay')}</th></tr></thead>
+      ${debtRows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th><th class="r">${L('នៅជំពាក់ (Short Float)', 'Short float (still owed)')}</th><th class="r">${t('amtPay')}</th><th class="r">${t('payCount')}</th><th>${t('firstPay')}</th></tr></thead>
       <tbody>${debtRows.map(b => html`<tr data-act="bankQuick" data-rec="${b.recordId}" tabindex="0"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td><td class="r mono" style="color:var(--ok)">${hv(b.amtPay, vnd)}</td><td class="r mono">${hv(b.payCount)}</td><td class="mono">${hv(b.firstPay)}</td></tr>`)}</tbody></table></div>` : emptyBox('✨')}` : ''}
     ${!can('viewBanksReport') && !can('viewDetailReport') ? emptyBox('📊', L('ប្រើប៊ូតុងខាងលើដើម្បីទាញយក', 'Use the buttons above to download')) : ''}`;
 }
@@ -3038,15 +3049,15 @@ function repPeriodBody(r) {
       ${dateOk ? html`${tile('pUsed', 'info', '🏦', s.pUsed, L('ធនាគារកំពុងប្រើនៅពេលណាមួយ', 'in use at some time in it'))}
       ${tile('pStart', 'ok', '▶️', s.pStart, L('Start Date ក្នុងរយៈពេល', 'start date in this period'))}
       ${tile('pStop', 'violet', '🛑', s.pStop, L('Stop Date ក្នុងរយៈពេល', 'stop date in this period'))}
-      ${money ? tile('pDebt', 'bad', '💸', vnd(s.debt), s.nDebt + L(' ធនាគារ Stop', s.nDebt === 1 ? ' stopped bank' : ' stopped banks')) : ''}` : ''}
+      ${money && paidOk ? tile('pDebt', 'bad', '💸', vnd(s.debt), s.nDebt + L(' ធនាគារ Stop', s.nDebt === 1 ? ' stopped bank' : ' stopped banks')) : ''}` : ''}
       ${paidOk ? tile('pPaid', 'ok', '✅', vnd(s.paid), s.nPaid + L(' ដង', s.nPaid === 1 ? ' payment' : ' payments')) : ''}
-      ${dateOk && money && paidOk ? tile('pOwed', 'gold', '⚠️', vnd(s.owed), s.nOwed + L(' ធនាគារនៅជំពាក់', s.nOwed === 1 ? ' bank still owes' : ' banks still owe')) : ''}</div>
+      ${dateOk && money ? tile('pOwed', 'gold', '⚠️', vnd(s.owed), s.nOwed + L(' ធនាគារនៅជំពាក់', s.nOwed === 1 ? ' bank still owes' : ' banks still owe')) : ''}</div>
     <div class="card"><div class="card-h"><h3>🏦 ${showAg ? L('សង្ខេបតាម Agent', 'Summary by agent') : L('សង្ខេបតាមប្រភេទធនាគារ', 'Summary by bank type')}</h3><span class="xs muted">${periodNote(repPer())}</span></div>
-      ${P.keys.length ? html`<div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl rep-tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th>${dateOk ? html`<th class="r">${L('បានប្រើ', 'Used')}</th><th class="r">Start</th><th class="r">Stop</th>${money ? html`<th class="r">${t('shortFloat')}</th>` : ''}` : ''}${paidOk ? html`<th class="r">${L('បានសង', 'Paid back')}</th>` : ''}</tr></thead>
-      <tbody>${P.keys.map(k => { const o = P.by[k]; return html`<tr class="rep-row" data-act="repList" data-s="pUsed" data-g="${k}" tabindex="0"><td class="b">${k} <span class="rep-go">›</span></td>${dateOk ? html`<td class="r mono">${cnt(k, 'pUsed', o.pUsed)}</td><td class="r mono">${cnt(k, 'pStart', o.pStart)}</td><td class="r mono">${cnt(k, 'pStop', o.pStop)}</td>${money ? html`<td class="r mono">${o.debt ? html`<button type="button" class="rep-n" data-act="repList" data-s="pDebt" data-g="${k}">${vnd(o.debt)}</button>` : vnd(0)}</td>` : ''}` : ''}${paidOk ? html`<td class="r mono">${o.paid ? html`<button type="button" class="rep-n" data-act="repList" data-s="pPaid" data-g="${k}">${vnd(o.paid)}</button>` : vnd(0)}</td>` : ''}</tr>`; })}</tbody></table></div>` : html`<div class="card-b">${emptyBox('🗓️', L('គ្មានអ្វីក្នុងរយៈពេលនេះ', 'Nothing in this period'))}</div>`}</div>` : ''}
+      ${P.keys.length ? html`<div class="tbl-wrap" style="border:0;box-shadow:none"><table class="tbl rep-tbl"><thead><tr><th>${showAg ? t('agent') : t('bankType')}</th>${dateOk ? html`<th class="r">${L('បានប្រើ', 'Used')}</th><th class="r">Start</th><th class="r">Stop</th>${money ? html`<th class="r">${L('នៅជំពាក់ (Short Float)', 'Short float (still owed)')}</th>` : ''}` : ''}${paidOk ? html`<th class="r">${L('បានសង', 'Paid back')}</th>` : ''}</tr></thead>
+      <tbody>${P.keys.map(k => { const o = P.by[k]; return html`<tr class="rep-row" data-act="repList" data-s="pUsed" data-g="${k}" tabindex="0"><td class="b">${k} <span class="rep-go">›</span></td>${dateOk ? html`<td class="r mono">${cnt(k, 'pUsed', o.pUsed)}</td><td class="r mono">${cnt(k, 'pStart', o.pStart)}</td><td class="r mono">${cnt(k, 'pStop', o.pStop)}</td>${money ? html`<td class="r mono">${o.owed ? html`<button type="button" class="rep-n" data-act="repList" data-s="pOwed" data-g="${k}">${vnd(o.owed)}</button>` : vnd(0)}</td>` : ''}` : ''}${paidOk ? html`<td class="r mono">${o.paid ? html`<button type="button" class="rep-n" data-act="repList" data-s="pPaid" data-g="${k}">${vnd(o.paid)}</button>` : vnd(0)}</td>` : ''}</tr>`; })}</tbody></table></div>` : html`<div class="card-b">${emptyBox('🗓️', L('គ្មានអ្វីក្នុងរយៈពេលនេះ', 'Nothing in this period'))}</div>`}</div>` : ''}
     ${can('viewDetailReport') && money ? html`<div class="section-title"><h3>💸 ${L('បំណុល / ការសង ក្នុងរយៈពេល', 'Debt / payback in this period')}</h3><span class="small muted">${rows.length} • ${L('ចុចជួរ = Flow', 'tap a row = flow')}</span></div>
-      ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th><th class="r">${t('shortFloat')}</th>${paidOk ? html`<th class="r">${L('សងក្នុងរយៈពេល', 'Paid in period')}</th><th class="r">${L('សងសរុប', 'Paid in total')}</th><th class="r">${L('នៅសល់', 'Remaining')}</th>` : ''}</tr></thead>
-      <tbody>${rows.map(x => { const b = x.b; return html`<tr data-act="bankQuick" data-rec="${b.recordId}" tabindex="0"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td><td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td>${paidOk ? html`<td class="r mono" style="color:var(--ok)">${vnd(x.paidIn)}</td><td class="r mono">${hv(b.amtPay, vnd)}</td><td class="r mono">${vnd(Math.max(0, (b.shortFloat || 0) - (b.amtPay || 0)))}</td>` : ''}</tr>`; })}</tbody></table></div>` : emptyBox('✨', L('គ្មានបំណុល ឬការសងក្នុងរយៈពេលនេះ', 'No debt or payback in this period'))}` : ''}
+      ${rows.length ? html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th>${t('stopDate')}</th>${paidOk ? html`<th class="r">${L('បំណុលសរុប', 'Debt in total')}</th><th class="r">${L('សងក្នុងរយៈពេល', 'Paid in period')}</th><th class="r">${L('សងសរុប', 'Paid in total')}</th>` : ''}<th class="r">${L('នៅជំពាក់', 'Still owed')}</th></tr></thead>
+      <tbody>${rows.map(x => { const b = x.b; return html`<tr data-act="bankQuick" data-rec="${b.recordId}" tabindex="0"><td class="mono">${b.recordId}</td><td>${b.bankType}</td><td class="mono">${b.bankNumber}</td>${showAg ? html`<td>${b.agent}</td>` : ''}<td class="mono">${hv(b.stopDate)}</td>${paidOk ? html`<td class="r mono">${vnd(debtOf(b))}</td><td class="r mono" style="color:var(--ok)">${vnd(x.paidIn)}</td><td class="r mono">${hv(b.amtPay, vnd)}</td>` : ''}<td class="r mono" style="color:var(--bad)">${vnd(b.shortFloat)}</td></tr>`; })}</tbody></table></div>` : emptyBox('✨', L('គ្មានបំណុល ឬការសងក្នុងរយៈពេលនេះ', 'No debt or payback in this period'))}` : ''}
     ${paidOk && P.pays.length && (can('viewDetailReport') || can('viewBanksReport')) ? html`<div class="section-title"><h3>💰 ${L('ការសងក្នុងរយៈពេល', 'Paybacks in this period')}</h3><span class="small muted">${P.pays.length} • ${vnd(s.paid)}</span></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('ថ្ងៃសង', 'Pay date')}</th><th>Record</th><th>${t('bankType')}</th><th>${t('bankNumber')}</th>${showAg ? html`<th>${t('agent')}</th>` : ''}<th class="r">${L('ទឹកប្រាក់', 'Amount')}</th><th class="r">${L('នៅសល់', 'Remaining')}</th><th>${L('Approve ដោយ', 'Approved by')}</th></tr></thead>
       <tbody>${P.pays.slice().sort((a, b) => String(b.payDate).localeCompare(String(a.payDate))).slice(0, 300).map(p => html`<tr data-act="bankQuick" data-rec="${p.recordId}" tabindex="0"><td class="mono">${p.payDate}</td><td class="mono">${p.recordId}</td><td>${p.bankType}</td><td class="mono">${p.bankNumber}</td>${showAg ? html`<td>${hv(p.agent)}</td>` : ''}<td class="r mono" style="color:var(--ok)">${vnd(p.payAmount)}</td><td class="r mono">${vnd(p.remainingDebt)}</td><td class="small">${p.approvedBy || '-'}</td></tr>`)}</tbody></table></div>
@@ -3399,11 +3410,60 @@ function viewNotifications(el) {
   mount(el, html`<div class="page-head"><div><h1>🔔 ${t('notifications')}</h1><p id="ntSub">${nNew ? html`<b class="nt-newc">${nNew}</b>${L(' ថ្មី / មិនទាន់អាន', ' new / unread')}` : L('បានអានទាំងអស់ ✓', 'All caught up ✓')}</p></div>
     <div class="actions"><button class="btn ${any ? '' : 'ghost'}" data-act="markAllRead" id="ntAllBtn" ${any ? '' : raw('disabled')}>✓ ${any ? t('markAllRead') : L('បានអានទាំងអស់', 'All read')}</button></div></div>
     ${pushCard(false)}
-    <div class="card nt-list">${items.length ? items.map(notifRow) : emptyBox('🔕')}</div>`);
+    <div class="seg nt-seg" role="group" aria-label="${L('ចម្រោះ', 'Filter')}"><button type="button" data-act="ntFilter" data-f="all">${t('all')}</button><button type="button" data-act="ntFilter" data-f="unread">${L('មិនទាន់អាន', 'Unread')}<span class="n hidden" id="ntUnN"></span></button></div>
+    <div class="card nt-list" id="ntList"></div>`);
+  ntDraw();
 }
+// v4.21: the page draws the latest 20, grouped by day; "Show older" adds 20 more (from this device first, then from the server)
+const NT_STEP = 20;
+const NT_DAYS = 90;   // the server keeps 90 days
+function ntDraw() {
+  const box = $('#ntList'); if (!box) return;
+  const items = S.notif.items || [], only = S.ui.ntFilter === 'unread', fresh = S.ui.ntFresh || {};
+  const list = only ? items.filter(n => fresh[n.id]) : items;
+  const show = S.ui.ntShow || NT_STEP, part = list.slice(0, show);
+  const more = list.length > show || (!!S.notif.more && !(only && !S.notif.unread));
+  $$('.nt-seg button').forEach(b => { const on = b.dataset.f === (only ? 'unread' : 'all'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  const nU = items.filter(n => fresh[n.id]).length, un = $('#ntUnN');
+  if (un) { un.textContent = nU > 99 ? '99+' : nU; un.classList.toggle('hidden', !nU); }
+  let day = '';
+  const rows = part.map(n => {
+    const d = pnhYmd(n.ms), head = d !== day ? html`<div class="nt-day">${dayTitle(d)}</div>` : '';
+    day = d;
+    return html`${head}${notifRow(n)}`;
+  });
+  const empty = !S.notif.loaded ? skelList(4) : only ? emptyBox('✅', L('អានអស់ហើយ', 'Nothing unread')) : emptyBox('🔕');
+  mount(box, html`${part.length ? rows : empty}
+    ${more ? html`<div class="nt-more"><button type="button" class="btn ghost" data-act="ntOlder" ${S.ui.ntBusy ? raw('disabled') : ''}>${S.ui.ntBusy ? L('កំពុងផ្ទុក…', 'Loading…') : html`⬇ ${L('បង្ហាញចាស់ៗបន្ថែម', 'Show older')}`}</button></div>`
+      : part.length && S.data && S.data.features && S.data.features.notifPages && !only ? html`<div class="nt-end xs muted">${L('អស់ហើយ • រក្សាទុក ' + NT_DAYS + ' ថ្ងៃ', 'That is all • notifications are kept for ' + NT_DAYS + ' days')}</div>` : ''}`);
+}
+ACTIONS.ntFilter = (b) => { S.ui.ntFilter = b.dataset.f; S.ui.ntShow = NT_STEP; ntDraw(); };
+ACTIONS.ntOlder = async () => {
+  if (S.ui.ntBusy) return;
+  const only = S.ui.ntFilter === 'unread';
+  const count = () => (only ? S.notif.items.filter(n => (S.ui.ntFresh || {})[n.id]) : S.notif.items).length;
+  const next = (S.ui.ntShow || NT_STEP) + NT_STEP;
+  S.ui.ntShow = next;
+  if (count() >= next || !S.notif.more) return ntDraw();
+  S.ui.ntBusy = true; ntDraw();
+  try {
+    // one page is enough for "All"; for "Unread" go on (at most 4 pages) until something unread turns up
+    for (let i = 0; i < (only ? 4 : 1) && S.notif.more && count() < next; i++) {
+      const items = S.notif.items, last = items[items.length - 1];
+      const r = await api('notifications', { beforeMs: last ? last.ms : nowMs(), limit: only ? 50 : 30 }, { bg: true });
+      const have = {}; S.notif.items.forEach(n => { have[n.id] = true; });
+      const add = (r.items || []).filter(n => !have[n.id]);
+      add.forEach(n => { S.notif.seen[n.id] = true; if (S.ui.ntFresh && isUnread(n)) S.ui.ntFresh[n.id] = true; });
+      S.notif.items = S.notif.items.concat(add);
+      S.notif.more = !!r.more && add.length > 0;
+    }
+  } catch (e) { S.ui.ntShow = next - NT_STEP; if (e.code !== 'AUTH') toast(e.message, 'bad'); }
+  finally { S.ui.ntBusy = false; ntDraw(); }
+};
 function ntLeave() {
   const fresh = S.ui.ntFresh, stayed = Date.now() - (S.ui.ntOpenAt || 0);
-  S.ui.ntFresh = null;
+  S.ui.ntFresh = null; S.ui.ntShow = 0; S.ui.ntFilter = 'all';
+  if (S.notif.items && S.notif.items.length > 120 && ((S.data || {}).features || {}).notifPages) { S.notif.items = S.notif.items.slice(0, 120); S.notif.more = true; }
   if (fresh && stayed > 1200 && S.notif.unread) markAllRead(true);
 }
 function markAllRead(quiet) {
@@ -3412,7 +3472,7 @@ function markAllRead(quiet) {
   updateBadges();
   if (route().name === 'notifications') {
     S.ui.ntFresh = {};
-    $$('.nt.unread').forEach(x => x.classList.remove('unread'));
+    ntDraw();
     const p = $('#ntSub'); if (p) p.textContent = L('បានអានទាំងអស់ ✓', 'All caught up ✓');
     const b = $('#ntAllBtn'); if (b) { b.disabled = true; b.classList.add('ghost'); b.textContent = '✓ ' + L('បានអានទាំងអស់', 'All read'); }
   }
@@ -3461,7 +3521,9 @@ const LOG_LABEL = {
   EXPORT_PAYBACK_LOG: ['ទាញយក Paybacks', 'Downloaded paybacks'], EXPORT_COUNTER_LOG: ['ទាញយក Counter', 'Downloaded counter log'], EXPORT_MY_LOGS: ['ទាញយក My Logs', 'Downloaded my logs'],
   EXPORT_AUDIT_LOGS: ['ទាញយក Audit Logs', 'Downloaded audit logs'], ACTION_PASSWORD_LOCKOUT: ['Logout ព្រោះវាយ Password ខុសច្រើនដង', 'Logged out after wrong passwords'], FORCE_CHANGE_PASSWORD_DONE: ['កំណត់ Password ថ្មី (តម្រូវ)', 'Set a new password (required)'],
   LOGIN_BLOCKED_INACTIVE: ['Login ពេលគណនីបិទ', 'Sign-in to an inactive account'], ACCOUNT_AUTO_INACTIVE: ['គណនីបិទស្វ័យប្រវត្តិ', 'Account locked automatically'], ACCOUNT_ACTIVATED: ['បើកគណនី', 'Activated an account'],
-  FORCE_LOGOUT: ['Kick out គណនី', 'Kicked out a user']
+  FORCE_LOGOUT: ['Kick out គណនី', 'Kicked out a user'],
+  BANK_DELETE: ['លុបធនាគារ', 'Deleted a bank'], BANK_RESTORE: ['Restore ធនាគារ', 'Restored a deleted bank'],
+  BANK_PURGE: ['លុបធនាគារចេញទាំងស្រុង', 'Deleted a bank forever'], BANK_EDIT: ['កែទិន្នន័យធនាគារ', 'Corrected bank data']
 };
 function logLabel(type) { const l = LOG_LABEL[type]; return l ? L(l[0], l[1]) : String(type || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()); }
 function logDevice(x) {
@@ -3680,6 +3742,7 @@ function settingsTabs() {
   if (can('roleSettings')) tabs.push({ id: 'users', ic: '👥', label: L('អ្នកប្រើ', 'Users'), sub: L('គណនី • Password', 'Accounts • passwords'), n: S.ui.users ? S.ui.users.length : null });
   if (f.kickUser) tabs.push({ id: 'online', ic: '🟢', label: L('កំពុង Online', 'Online now'), sub: L('អ្នក Login • Kick out', 'Logged in • kick out'), n: S.ui.olCount });
   if (can('roleSettings') && st.rolePermissions) tabs.push({ id: 'roles', ic: '🛡️', label: L('សិទ្ធិ Role', 'Role permissions'), sub: L('Role នីមួយៗធ្វើអ្វីបាន', 'What each role can do'), warn: !!S.ui.permDirty });
+  if (canDeleteBank()) tabs.push({ id: 'trash', ic: '🗑️', label: L('ធនាគារដែលបានលុប', 'Deleted banks'), sub: S.data && S.data.features && S.data.features.purgeTrash ? L('Restore • លុបទាំងស្រុង', 'Restore • empty') : L('មើល • Restore', 'See • restore'), n: S.ui.trash && S.ui.trash.deleted ? S.ui.trash.deleted : null });
   tabs.push({ id: 'device', ic: '📱', label: L('ឧបករណ៍នេះ', 'This device'), sub: L('ឯកសារ • កំណែ App', 'Files • app version') });
   return tabs;
 }
@@ -3690,7 +3753,7 @@ function viewSettings(el, arg) {
   const tabs = settingsTabs();
   const cur = tabs.find(x => x.id === arg) || tabs[0];
   const f = (S.data && S.data.features) || {};
-  const pages = { account: setAccount, telegram: setTelegram, banks: setBanks, users: setUsers, online: setOnline, roles: setRoles, device: setDevice };
+  const pages = { account: setAccount, telegram: setTelegram, banks: setBanks, users: setUsers, online: setOnline, roles: setRoles, trash: setTrash, device: setDevice };
   mount(el, html`<div class="page-head set-ph"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${S.data && S.data.version && verLt(S.data.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${S.data.version}">⚠️ ${S.data.version}</span>` : ''}</p></div></div>
     <div class="set-wrap">
       <nav class="set-nav" aria-label="${t('settings')}">${tabs.map(x => html`<button type="button" class="set-tab ${x.id === cur.id ? 'on' : ''}" data-go="#/settings/${x.id}" data-tab="${x.id}" ${x.id === cur.id ? raw('aria-current="page"') : ''}>
@@ -3700,6 +3763,7 @@ function viewSettings(el, arg) {
     </div>`);
   if (cur.id === 'users') loadUsers();
   if (cur.id === 'online') loadOnline();
+  if (cur.id === 'trash') loadTrash();
   if (cur.id === 'device') fillStorage();
   if (cur.id === 'telegram') { if (f.tgHealth) fillTgHealth(false); if (TGL) tgTick(); }
   // phones: keep the open tab in view in the scrolling tab row
@@ -3922,6 +3986,149 @@ function setRoles() {
       : html`<div class="banner warn perm-new">⭐ ${L('សូម Paste Server v4.12 សិន', 'Paste server v4.12 to set Online now, Add old bank, add without photos, daily summary and Charts per role. Until then they stay Admin & Manager only.')}</div>`}
     <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>`;
 }
+
+// 🗑️ v4.21: deleted banks (Admin only; the server checks it too). The row waits in the Bank_Trash tab until an
+// Admin restores it, or deletes it forever (one line, or 🧹 Empty for the whole list)
+function canPurge() { return isAdminRole() && !!(S.data && S.data.features && S.data.features.purgeTrash); }
+function canEditBank() { return isAdminRole() && !!(S.data && S.data.features && S.data.features.editBank); }
+function canDeleteBank() { return isAdminRole() && !!(S.data && S.data.features && S.data.features.deleteBank); }
+function setTrash() {
+  return html`${setHead('🗑️', L('ធនាគារដែលបានលុប', 'Deleted banks'), L('ធនាគារដែល Admin បានលុប — Restore ត្រឡប់មកវិញបាន', 'Banks an Admin deleted. Restore puts one back as it was'), html`${canPurge() ? html`<button class="btn bad-ghost ${S.ui.trash && (S.ui.trash.items || []).length ? '' : 'hidden'}" id="trEmpty" data-act="trashEmpty">🧹 ${L('លុបទាំងអស់ (Empty)', 'Empty')}</button>` : ''}<button class="btn ghost" data-act="trashRefresh">⟳ ${L('ផ្ទុកថ្មី', 'Refresh')}</button>`)}
+    <div class="card"><div class="card-b"><div id="trBox">${S.ui.trash ? trashList(S.ui.trash) : skelList(3)}</div></div></div>
+    <div class="card"><div class="card-b ol-rules">
+      <div>🏦 ${L('លុបនៅទំព័រធនាគារ', 'To delete: open the bank → 🗑️ Delete.')}</div>
+      <div>♻️ ${L('ទិន្នន័យទាំងមូលនៅក្នុង tab Bank_Trash', 'Deleted by mistake? Restore brings it back: the whole row waits in the "Bank_Trash" tab of the Google Sheet.')}</div>
+      ${canPurge() ? html`<div>🧹 ${L('លុបចេញទាំងស្រុង៖ មិនអាច Restore វិញ', 'Delete forever / Empty: the bank, its payback, counter lines and notes are erased and cannot come back. The audit log keeps who deleted what. Photos stay in Google Drive.')}</div>` : ''}
+      <div>🔒 ${L('មានតែ Admin', 'Only the Admin role sees this page and the Delete button.')}</div></div></div>`;
+}
+function trashList(d) {
+  const items = d.items || [];
+  if (!items.length) return emptyBox('🗑️', L('មិនទាន់មានធនាគារដែលបានលុប', 'No deleted banks'));
+  return html`<div class="tr-list">${items.map(x => {
+    const gone = x.status === 'Deleted';
+    return html`<div class="tr-row ${gone ? '' : 'back'}" data-tr="${x.id}">${bankIcon(x.bankType, 'logo')}
+      <div class="grow tr-info"><div class="tr-name"><b>${x.bankName || '-'}</b> ${gone ? '' : html`<span class="badge st-InUse">♻️ ${L('បាន Restore', 'Restored')}</span>`}</div>
+        <div class="small muted">${x.bankType} • <span class="mono">${x.bankNumber || '-'}</span> • <span class="mono">${x.recordId}</span></div>
+        <div class="tr-meta"><span>📌 ${stLabel(x.bankStatus)}</span>${x.agent && x.agent !== '-' ? html`<span>🕵️ ${x.agent}</span>` : ''}${x.phoneId && x.phoneId !== '-' ? html`<span>📱 ${x.phoneId}${x.phoneGone && gone ? L(' (លុបពីស្តុកដែរ)', ' (removed from stock too)') : ''}</span>` : ''}${x.shortFloat ? html`<span class="tr-debt">💸 ${vnd(x.shortFloat)}</span>` : ''}</div>
+        <div class="tr-why">📝 ${x.reason}</div>
+        <div class="xs muted">🗑️ ${x.by} • ${x.at}${gone ? '' : ` • ♻️ ${x.restoredBy} • ${x.restoredAt}`}</div></div>
+      ${gone || canPurge() ? html`<div class="tr-btns">${gone ? html`<button type="button" class="btn sm" data-act="restoreBank" data-id="${x.id}">♻️ Restore</button>` : ''}
+        ${canPurge() ? html`<button type="button" class="btn sm ${gone ? 'bad-ghost' : 'ghost'}" data-act="purgeBank" data-id="${x.id}">${gone ? html`🗑️ ${L('លុបចេញទាំងស្រុង', 'Delete forever')}` : html`✕ ${L('យកចេញពីបញ្ជី', 'Clear')}`}</button>` : ''}</div>` : ''}</div>`;
+  })}</div>${d.total > items.length ? html`<div class="xs muted" style="text-align:center;margin-top:10px">${L('បង្ហាញ ' + items.length + ' ចុងក្រោយ ក្នុង ' + d.total, 'The latest ' + items.length + ' of ' + d.total + ' (all of them are in the Bank_Trash tab)')}</div>` : ''}`;
+}
+async function loadTrash(btn) {
+  if (btn) busy(btn, true);
+  try {
+    const r = await api('bankTrash', {}, { bg: !btn });
+    S.ui.trash = r;
+    const box = $('#trBox'); if (box) mount(box, trashList(r));
+    const em = $('#trEmpty'); if (em) em.classList.toggle('hidden', !(r.items || []).length);
+    const n = $('[data-set-n="trash"]'); if (n) { n.textContent = r.deleted || ''; n.classList.toggle('hidden', !r.deleted); }
+  } catch (e) {
+    const box = $('#trBox');
+    if (box && !S.ui.trash) mount(box, html`<div class="banner bad">${e.message}</div>`); else if (btn) toast(e.message, 'bad');
+  } finally { if (btn) busy(btn, false); }
+}
+ACTIONS.trashRefresh = (b) => loadTrash(b);
+ACTIONS.restoreBank = (el) => {
+  const x = ((S.ui.trash || {}).items || []).find(i => i.id === el.dataset.id); if (!x) return;
+  confirmPwd('♻️ ' + L('Restore ធនាគារ', 'Restore bank'), async (pwd) => {
+    const r = await api('restoreBank', { trashId: x.id, actionPassword: pwd });
+    loadTrash();
+    return r;
+  }, {
+    label: '♻️ Restore', kind: 'ok',
+    summary: html`<div class="bank-pill">${bankIcon(x.bankType, 'logo')}<div class="grow"><div class="b">${x.bankName}</div><div class="small muted mono">${x.bankNumber} • ${x.recordId}</div></div>${stBadge(x.bankStatus)}</div>`,
+    note: L('ធនាគារត្រឡប់ទៅបញ្ជីវិញដូចមុន', 'The bank goes back to the list as it was') + (x.phoneId && x.phoneId !== '-' && ACTIVE_ST.indexOf(x.bankStatus) >= 0 ? L(' ហើយយកទូរស័ព្ទ ' + x.phoneId + ' វិញ', ', and takes phone ' + x.phoneId + ' again (if no other bank uses it now)') : '') + '.'
+  });
+};
+// Delete forever: one line, or everything in the list. It cannot be undone, so it says exactly what goes and wants a tick
+function purgeNotes(list) {
+  const gone = list.filter(x => x.status === 'Deleted'), back = list.length - gone.length, sum = k => gone.reduce((a, x) => a + (Number(x[k]) || 0), 0);
+  const n = (v, one, many) => v + ' ' + (v === 1 ? one : many), logs = [sum('pays') ? n(sum('pays'), 'payback line', 'payback lines') : '', sum('counters') ? n(sum('counters'), 'counter line', 'counter lines') : ''].filter(Boolean);
+  const out = [];
+  if (gone.length) out.push(['🗑️', L(`លុបចេញទាំងស្រុង ${gone.length} ធនាគារ`, n(gone.length, 'bank is', 'banks are') + ' erased' + (logs.length ? ', with ' + logs.join(' and ') : '') + '. This cannot be undone.'), 'w']);
+  if (sum('shortFloat')) out.push(['💸', html`${L('បំណុលនៅសល់ ', 'Still owed on ' + (gone.length === 1 ? 'it' : 'them') + ': ')}<b>${vnd(sum('shortFloat'))}</b>`, 'w']);
+  const ph = gone.filter(x => x.phoneGone).map(x => x.phoneId);
+  if (ph.length) out.push(['📱', L('ទូរស័ព្ទដែលបានលុបពីស្តុក៖ ', 'Removed from stock with it, also for good: ') + ph.join(', '), '']);
+  if (back) out.push(['♻️', L(`${back} ជួរ Restored ចេញពីបញ្ជី`, n(back, 'restored line leaves', 'restored lines leave') + ' this list. Those banks stay as they are.'), '']);
+  out.push(['📜', L('Audit log នៅដដែល', 'The audit log keeps what was deleted, when and by whom.'), 'ok']);
+  return html`<div class="del-notes">${out.map(x => html`<div class="${x[2]}"><span>${x[0]}</span><div>${x[1]}</div></div>`)}</div>`;
+}
+function purgeWindow(title, label, list, head, data) {
+  const gone = list.some(x => x.status === 'Deleted');
+  confirmPwd(title, async (pwd, m) => {
+    if (gone && !$('#pgOk', m.body).checked) throw new Error(L('សូមធីកថាអ្នកយល់ព្រម', 'Please tick that you understand it cannot be undone'));
+    const r = await api('purgeTrash', Object.assign({ actionPassword: pwd }, data));
+    loadTrash();
+    return r;
+  }, { label, kind: gone ? 'bad' : '', summary: html`${head || ''}${purgeNotes(list)}${gone ? html`<label class="check" style="margin-bottom:14px"><input type="checkbox" id="pgOk"> ${L('ខ្ញុំយល់ថា មិនអាចយកមកវិញបានទេ', 'I understand it cannot be undone')}</label>` : ''}` });
+}
+ACTIONS.purgeBank = (el) => {
+  const x = ((S.ui.trash || {}).items || []).find(i => i.id === el.dataset.id); if (!x || !canPurge()) return;
+  const gone = x.status === 'Deleted', tt = gone ? '🗑️ ' + L('លុបចេញទាំងស្រុង', 'Delete forever') : '✕ ' + L('យកចេញពីបញ្ជី', 'Clear from the list');
+  purgeWindow(tt, tt, [x], html`<div class="bank-pill">${bankIcon(x.bankType, 'logo')}<div class="grow"><div class="b">${x.bankName}</div><div class="small muted mono">${x.bankNumber} • ${x.recordId}</div></div>${stBadge(x.bankStatus)}</div>`, { trashId: x.id });
+};
+ACTIONS.trashEmpty = () => {
+  const d = S.ui.trash || {}, items = d.items || []; if (!items.length || !canPurge()) return;
+  const no = x => parseInt(String(x.id).split('-')[1], 10) || 0, top = items.reduce((a, x) => (no(x) > no(a) ? x : a), items[0]);
+  const more = d.total > items.length ? html`<div class="banner warn">${L('', `The list shows ${items.length} of ${d.total}; all ${d.total} are erased.`)}</div>` : '';
+  purgeWindow('🧹 ' + L('លុបទាំងអស់ (Empty)', 'Empty deleted banks'), '🧹 ' + L('លុបទាំងអស់', 'Empty'), items, more, { all: true, upTo: top.id });
+};
+// may the phone leave the stock together with the bank? '' = yes, otherwise why not
+function phoneKeepWhy(b) {
+  const list = (S.data.banks || []).filter(x => x.phoneId === b.phoneId && x.recordId !== b.recordId && !x.isRejected).map(x => x.recordId);
+  return list.length ? list.join(', ') : '';
+}
+function delPhoneChoice(b) {
+  const p = b.phoneId && b.phoneId !== '-' ? phoneById(b.phoneId) : null;
+  return p && canPurge() && !phoneKeepWhy(b) ? p : null;
+}
+// what deleting this bank changes, shown before the password
+function delNotes(b) {
+  const out = [], owe = b.shortFloat || 0, active = !b.isRejected && ACTIVE_ST.indexOf(b.status) >= 0;
+  if (b.status === 'In Use') out.push(['⚠️', L('ធនាគារនេះកំពុងប្រើ (In Use)', 'This bank is In Use now. If it was really used, Stop Use is the right button — not Delete.'), 'w']);
+  if (owe > 0) out.push(['💸', html`${L('នៅជំពាក់ ', 'It still has a short float of ')}<b>${vnd(owe)}</b>${L(' — នឹងមិនរាប់ក្នុងរបាយការណ៍ទៀត', ' — it will no longer be counted in the reports.')}`, 'w']);
+  const same = b.bankNumber ? (S.data.banks || []).filter(x => x.recordId !== b.recordId && !x.isRejected && x.bankType === b.bankType && x.bankNumber === b.bankNumber) : [];
+  if (same.length) out.push(['🔁', L('លុបតែជុំនេះ', 'Only this cycle is deleted. ' + same.map(x => x.recordId).join(', ') + (same.length === 1 ? ' (same bank) stays.' : ' (same bank) stay.')), '']);
+  if (b.phoneId && b.phoneId !== '-') {
+    const others = banksOnPhone(b.phoneId, b.recordId);
+    if (others.length) out.push(['📱', L('ទូរស័ព្ទនៅប្រើជាមួយធនាគារផ្សេង', `Phone ${b.phoneId} stays In Use with ${others.length} other bank${others.length === 1 ? '' : 's'}.`), '']);
+    else if (delPhoneChoice(b)) { /* the Admin chooses below */ }
+    else if (active) out.push(['📱', L('ទូរស័ព្ទត្រឡប់ទៅ Available', `Phone ${b.phoneId} goes back to Available (staff stock). The phone itself is not deleted.`), '']);
+    else out.push(['📱', L('ទូរស័ព្ទមិនប្តូរ', `Phone ${b.phoneId} stays in stock as it is.`), '']);
+  }
+  out.push(['♻️', L('អាច Restore វិញ', 'You can bring it back: Settings → 🗑️ Deleted banks → Restore.'), 'ok']);
+  return html`<div class="del-notes">${out.map(x => html`<div class="${x[2]}"><span>${x[0]}</span><div>${x[1]}</div></div>`)}</div>`;
+}
+function waitingWindow(b, title, text) {
+  openModal({ title, render(m) {
+    mount(m.body, html`${bankPill(b)}<div class="banner warn">⏳ ${text}</div>`);
+    mount(m.foot, html`<button class="btn ghost" data-close>${t('close')}</button>${can('inAppTgApprove') ? html`<button class="btn" data-go="#/approvals">✅ ${t('approvals')} →</button>` : ''}`);
+  } });
+}
+ACTIONS.deleteBank = (el) => {
+  const b0 = bankByRec(el.dataset.rec); if (!b0 || !canDeleteBank()) return;
+  const title = '🗑️ ' + L('លុបធនាគារ', 'Delete bank');
+  if ((b0.pending || []).length) return waitingWindow(b0, title, L('ធនាគារនេះមានសំណើរង់ចាំ', 'This bank has a request waiting for approval. Approve or reject it first, then you can delete the bank.'));   // the server refuses it too
+  const ph = delPhoneChoice(b0), act0 = !b0.isRejected && ACTIVE_ST.indexOf(b0.status) >= 0;
+  let phPick = 'keep';
+  bankModal(b0.recordId, title, (b) => html`${delNotes(b)}
+    ${ph ? html`<div class="field"><label class="lbl">📱 ${L('ទូរស័ព្ទ', 'Its phone')} ${ph.phoneId} • ${ph.model} (${ph.color})</label>${choiceList('dbPhone', [
+      { v: 'keep', t: '📦 ' + L('ទុកក្នុងស្តុក', 'Keep it in Phone stock'), s: act0 ? L('ត្រឡប់ទៅ Available', 'It goes back to Available (staff stock).') : L('នៅដដែល', 'It stays as it is: ' + stLabel(ph.stockStatus) + '.') },
+      { v: 'remove', t: '🗑️ ' + L('លុបពីស្តុកជាមួយគ្នា', 'Delete it from Phone stock too'), s: L('សម្រាប់ទូរស័ព្ទដែលបញ្ចូលខុស', 'For a phone that was typed by mistake. Restore brings both back.') }], 'keep')}</div>` : ''}
+    <div class="field"><label for="dbWhy" class="req">📝 ${L('មូលហេតុ', 'Reason')}</label><input class="input" id="dbWhy" maxlength="200" autocomplete="off" placeholder="${L('ឧ. បញ្ចូលខុសលេខ', 'e.g. wrong number, added twice')}"></div>`,
+  title, 'bad', async (b, m) => {
+    const why = val('dbWhy', m.body).trim();
+    if (why.length < 3) throw new Error(L('សូមវាយមូលហេតុ', 'Please type why you delete this bank'));
+    const r = await api('deleteBank', Object.assign({ recordId: b.recordId, reason: why, actionPassword: pwdOf(m) }, ph && phPick === 'remove' ? { removePhone: true } : {}));
+    S.ui.trash = null;
+    m.after = () => { if (route().name === 'bank') go('#/banks'); };   // its page is gone
+    return r;
+  });
+  const m = modalStack[modalStack.length - 1];
+  if (m && ph) bindChoices(m.body, 'dbPhone', v => { phPick = v; });
+};
 
 // 📱 This device
 function devName() {
@@ -5172,6 +5379,123 @@ ACTIONS.editStaffBill = (el) => {
     resetBillTimeline: !!($('#ebReset', m.body) && $('#ebReset', m.body).checked), reasonNote: val('ebReason', m.body), actionPassword: pwdOf(m) }));
 };
 
+// 🛠️ v4.21: correct any data of a bank (Admin only). Only what was changed is sent, with the value that was seen before.
+const ED_LABEL = () => ({ bankType: '🏦 ' + t('bankType'), bankName: t('bankName'), bankNumber: t('bankNumber'), agent: '🕵️ ' + t('agent'), staffInUse: '👤 ' + t('staffInUse'), billType: '💵 ' + t('billType'),
+  startDate: '📅 ' + t('startDate'), stopDate: '🛑 ' + t('stopDate'), dateReturn: '📆 ' + t('dateReturn'), shortFloat: '⚠️ ' + L('នៅជំពាក់ (Short Float)', 'Still owed (Short Float)'), amtPay: '✅ ' + L('បានសងសរុប', 'Paid back in total'),
+  payCount: '🔢 ' + t('payCount'), firstPay: '📆 ' + t('firstPay'), phoneModel: '📱 ' + t('model'), phoneColor: t('color'), phoneImei: t('imei'), remark: '📝 ' + t('remark') });
+function edPlain(v) { const s = String(v === null || v === undefined ? '' : v).trim(); return s === '-' ? '' : s; }
+function edRemark(v) { return edPlain(String(v || '').replace(/\r\n/g, '\n').replace(/\s*\|\s*\[📌 Handover Status:[^\]]*\]/gi, '').replace(/\[📌 Handover Status:[^\]]*\]\s*\|?\s*/gi, '')); }
+ACTIONS.editBank = (el) => {
+  const b0 = bankByRec(el.dataset.rec); if (!b0 || !canEditBank()) return;
+  const title = '🛠️ ' + L('កែទិន្នន័យធនាគារ', 'Edit bank data');
+  if ((b0.pending || []).length || b0.status === 'Pending') return waitingWindow(b0, title, L('ធនាគារនេះមានសំណើរង់ចាំ', 'This bank has a request waiting for approval. Approve or reject it first, then you can change its data.'));
+  const stopped = b0.status === 'Stopped', used = stopped || b0.status === 'In Use', money = stopped || b0.shortFloat > 0 || b0.amtPay > 0;
+  const logs = (b0.payLogs || []).filter(x => x.logId && String(x.logId).indexOf('INIT-') !== 0).map(x => ({ id: x.logId, amount: Number(x.payAmount) || 0, date: edPlain(x.payDate), by: x.approvedBy, note: edPlain(x.payRemark) }));
+  const logSum = logs.reduce((a, x) => a + x.amount, 0);
+  const old = { bankType: edPlain(b0.bankType), bankName: edPlain(b0.bankName), bankNumber: edPlain(b0.bankNumber), agent: b0.agent || '', staffInUse: edPlain(b0.staffInUse), billType: b0.billType || 'Big Bill',
+    startDate: edPlain(b0.startDate), stopDate: edPlain(b0.stopDate), dateReturn: edPlain(b0.dateReturn), shortFloat: Number(b0.shortFloat) || 0, amtPay: Number(b0.amtPay) || 0, payCount: Number(b0.payCount) || 0, firstPay: edPlain(b0.firstPay),
+    phoneModel: edPlain(b0.phoneModel), phoneColor: edPlain(b0.phoneColor), phoneImei: edPlain(b0.imei), remark: edRemark(b0.remark) };
+  const same = old.bankNumber ? (S.data.banks || []).filter(x => x.recordId !== b0.recordId && !x.isRejected && sameBankKey(x, old.bankType, old.bankNumber)).map(x => x.recordId) : [];
+  const onPhone = b0.phoneId && b0.phoneId !== '-' ? (S.data.banks || []).filter(x => x.phoneId === b0.phoneId && x.recordId !== b0.recordId && !x.isRejected).map(x => x.recordId) : [];
+  const agents = (S.data.settings.agents || []).slice(); if (old.agent && agents.indexOf(old.agent) < 0) agents.unshift(old.agent);
+  const today = todayYmd(), LB = ED_LABEL(), id = k => 'ed_' + k;
+  const f = (k, o) => inp(id(k), LB[k], Object.assign({ value: old[k] }, o || {}));
+  bankModal(b0.recordId, title, () => html`<div class="xs muted" style="margin:-4px 0 12px">${L('កែតែអ្វីដែលខុស', 'Change only what is wrong. For the status, the counter and a phone swap use the normal buttons (Start, Stop, Counter, Reuse).')}</div>
+    <div class="ob-sec"><div class="ob-h">🏦 ${L('ធនាគារ', 'Bank')}</div>
+      <div class="grid3">${f('bankType', { req: true, upper: true, list: 'edTypesDl' })}${f('bankName', { req: true, upper: true })}${f('bankNumber', { req: true, mono: true, mode: 'numeric' })}</div>
+      <datalist id="edTypesDl">${Array.from(new Set(S.data.banks.map(b => b.bankType))).sort().map(x => html`<option value="${x}"></option>`)}</datalist>
+      ${same.length ? html`<div class="hint ed-same">🔁 ${L('ប្តូរលើ ' + same.join(', ') + ' ដែរ', 'The same bank is also ' + same.join(', ') + ': type, name and number change there too.')}</div>` : ''}</div>
+    <div class="ob-sec"><div class="ob-h">🕵️ ${L('Agent, Staff និងថ្ងៃ', 'Agent, staff & dates')}</div>
+      <div class="grid3">${sel(id('agent'), LB.agent, agents.map(a => [a, a]), old.agent)}${f('staffInUse', { upper: true, list: 'staffNamesDl', ph: 'OP...' })}${sel(id('billType'), LB.billType, [['Big Bill', '💎 Big Bill'], ['Small Bill', '🪙 Small Bill']], old.billType, { hint: L('សម្រាប់រយៈពេលទាំងមូល', 'For the whole time. For a switch on a certain day use “' + t('editStaffBill') + '”.') })}</div>${staffDatalist()}
+      ${used ? html`<div class="grid3">${f('startDate', { type: 'date', max: today })}${stopped ? html`${f('stopDate', { type: 'date', max: today })}${f('dateReturn', { type: 'date', max: today })}` : ''}</div>` : ''}</div>
+    ${money ? html`<div class="ob-sec"><div class="ob-h">💸 ${L('បំណុល និងការសង', 'Debt & payback')}</div>
+      <div class="grid2">${moneyIn(id('shortFloat'), LB.shortFloat, { value: old.shortFloat || 0 })}${moneyIn(id('amtPay'), LB.amtPay, { value: old.amtPay || 0 })}</div>
+      ${logs.length ? html`${logSum !== old.amtPay ? html`<div class="ed-warn small" style="margin-bottom:10px">⚠️ ${L('ផលបូកជួរ Payback ', 'The payback lines together are ')}${vndFull(logSum)}${L(' ខុសពីលេខខាងលើ', ', but “Paid back in total” says ')}${L('', vndFull(old.amtPay) + '. They should be the same.')}</div>` : ''}<div class="lbl" style="margin-bottom:6px">💵 ${L('ជួរ Payback', 'Payback lines')} (${logs.length})</div><div class="ed-lines">${logs.map((x, i) => html`<div class="ed-line" data-i="${i}">
+          <input class="input" type="date" id="edLd${i}" value="${x.date}" max="${today}" aria-label="${L('ថ្ងៃសង', 'Pay date')}">
+          <div class="money-in" data-unit="${vndMode()}"><input class="input mono" id="edLa${i}" type="text" inputmode="${vndMode() === 'k' ? 'decimal' : 'numeric'}" autocomplete="off" value="${moneyTxt(x.amount, vndMode())}" aria-label="${L('ទឹកប្រាក់', 'Amount')}"><span class="cur">${moneyCur(vndMode())}</span></div>
+          <button type="button" class="btn sm bad-ghost" data-edrm="${i}">🗑️ <span>${L('ខុស លុបចេញ', 'Remove')}</span></button>
+          <div class="xs muted ed-by">✍️ ${x.by || '-'}${x.note ? ' • ' + x.note : ''}</div></div>`)}</div>`
+        : html`<div class="grid2">${f('payCount', { type: 'number', mode: 'numeric' })}${f('firstPay', { type: 'date', max: today })}</div>`}
+      <div class="ed-back hidden" id="edBack"></div>
+      <div class="ed-total" id="edTotal"></div></div>` : ''}
+    <div class="ob-sec"><div class="ob-h">📱 ${L('ទូរស័ព្ទ', 'Phone')}${b0.phoneId && b0.phoneId !== '-' ? html` <span class="mono">${b0.phoneId}</span>` : ''}</div>
+      <div class="grid3">${f('phoneModel', { upper: true })}${f('phoneColor', { upper: true })}${f('phoneImei', { mono: true })}</div>
+      ${onPhone.length ? html`<div class="hint ed-same">📱 ${L('ទូរស័ព្ទតែមួយជាមួយ ' + onPhone.join(', '), 'The same phone is also on ' + onPhone.join(', ') + ': it is corrected there too.')}</div>` : ''}</div>
+    <div class="ob-sec"><div class="ob-h">📝 ${t('remark')}</div><div class="field"><textarea class="input" id="${id('remark')}" rows="3" maxlength="4000" aria-label="${t('remark')}">${old.remark}</textarea></div></div>
+    <div class="ed-diff" id="edDiff"></div>
+    <div class="field"><label for="edWhy" class="req">❓ ${L('មូលហេតុ', 'Reason')}</label><input class="input" id="edWhy" maxlength="200" autocomplete="off" placeholder="${L('ឧ. បញ្ចូលខុសលេខ', 'e.g. typed the wrong number')}"></div>`,
+  '💾 ' + L('រក្សាទុកការកែ', 'Save changes'), 'ok', (b, m) => {
+    const c = read(m);
+    if (!Object.keys(c.changes).length && !c.lines.length) throw new Error(L('មិនមានអ្វីប្តូរទេ', 'Nothing was changed'));
+    ['bankType', 'bankName', 'bankNumber'].forEach(k => { if (k in c.changes && !c.changes[k]) throw new Error(L('សូមបំពេញ ', 'Please fill in ') + LB[k]); });
+    if ('bankNumber' in c.changes && !/^[0-9]+$/.test(c.changes.bankNumber)) throw new Error(L('លេខធនាគារត្រូវតែជាលេខ', 'Bank number must be digits (0-9)'));
+    const s1 = c.now.startDate, s2 = c.now.stopDate; if (s1 && s2 && s1 > s2) throw new Error(L('Start Date ត្រូវមុន Stop Date', 'Start date must be before the stop date'));
+    const why = val('edWhy', m.body).trim(); if (why.length < 3) throw new Error(L('សូមវាយមូលហេតុ', 'Please type why you change this data'));
+    const base = {}; Object.keys(c.changes).forEach(k => { base[k] = old[k]; });
+    return api('editBank', { recordId: b.recordId, changes: c.changes, base, payLogs: c.lines, reason: why, actionPassword: pwdOf(m) });
+  }, 'wide');
+  // what is typed now, compared with what it was
+  // (a box that nobody touched never counts as a change, also when the sheet has small letters or an odd date in it)
+  const gone = {}, seen = {};
+  const touched = i => !!i && i.value !== seen[i.id];
+  function read(m) {
+    const now = Object.assign({}, old), changes = {}, lines = [];
+    Object.keys(old).forEach(k => {
+      const e = $('#' + id(k), m.body); if (!touched(e)) return;
+      let v = k === 'shortFloat' || k === 'amtPay' ? moneyVal(id(k), m.body) : k === 'payCount' ? Number(e.value || 0) : k === 'remark' ? edRemark(e.value) : edPlain(e.value);
+      if (/^(bankType|bankName|staffInUse|phoneModel|phoneColor)$/.test(k)) v = v.toUpperCase();
+      now[k] = v;
+    });
+    let sum = 0;
+    logs.forEach((x, i) => {
+      if (gone[i]) { lines.push({ id: x.id, remove: true, was: x.amount }); return; }
+      const ea = $('#edLa' + i, m.body), ed = $('#edLd' + i, m.body);
+      const a = touched(ea) ? moneyVal('edLa' + i, m.body) : x.amount, d = touched(ed) ? ed.value : x.date; sum += a;
+      if (a !== x.amount || d !== x.date) lines.push({ id: x.id, amount: a, date: d, was: x.amount });
+    });
+    Object.keys(old).forEach(k => { if (now[k] !== old[k]) changes[k] = now[k]; });
+    return { now, changes, lines, sum };
+  }
+  const m = modalStack[modalStack.length - 1]; if (!m) return;
+  digitsOnly($('#' + id('bankNumber'), m.body));
+  const paidBox = $('#' + id('amtPay'), m.body);
+  if (paidBox && logs.length && logSum === old.amtPay) paidBox.readOnly = true;   // the lines decide
+  bindMoney(m.body);
+  $$('input, select, textarea', m.body).forEach(i => { if (i.id) seen[i.id] = i.value; });
+  const upd = () => {
+    if (paidBox && logs.length) {   // the total follows the lines; it is never changed by itself when the lines are as they were
+      const c0 = read(m), v = c0.lines.length ? c0.sum : paidBox.readOnly ? old.amtPay : moneyVal(id('amtPay'), m.body);
+      if (moneyVal(id('amtPay'), m.body) !== v) { paidBox.value = moneyTxt(v, moneyUnit(paidBox)); const h = $(`[data-money-of="${id('amtPay')}"]`, m.body); if (h) h.textContent = '= ' + vndFull(v) + ' • ' + usd(v); }
+    }
+    const c = read(m), show = (k, v) => (k === 'shortFloat' || k === 'amtPay' ? vndFull(v) : (v === '' || v === undefined ? '—' : String(v).length > 90 ? String(v).slice(0, 90) + '…' : v));
+    const tot = $('#edTotal', m.body);
+    const was = old.shortFloat + old.amtPay, is = c.now.shortFloat + c.now.amtPay;
+    if (tot) mount(tot, html`${L('បំណុលសរុប', 'Debt in total')} ${was !== is ? html`<s class="muted">${vndFull(was)}</s> → ` : ''}<b>${vndFull(is)}</b> = ${L('នៅជំពាក់', 'still owed')} ${vndFull(c.now.shortFloat)} + ${L('បានសង', 'paid')} ${vndFull(c.now.amtPay)}`);
+    // an approved payback had lowered "Still owed": when a line goes, say so and offer to put the money back
+    const back = $('#edBack', m.body), less = old.amtPay - c.now.amtPay;
+    if (back) {
+      const ask = logs.length > 0 && c.lines.length > 0 && less > 0 && c.now.shortFloat === old.shortFloat;
+      back.classList.toggle('hidden', !ask);
+      if (ask && back.dataset.v !== String(less)) mount(back, html`<div>❓ ${L('ប្រាក់នេះធ្លាប់កាត់បំណុល', 'This payback had also lowered what is still owed. Was the money never paid?')} <span class="muted">${L('', 'If it was only counted twice, leave “Still owed” as it is.')}</span></div><button type="button" class="btn sm" id="edPutBack">＋ ${L('ដាក់ត្រឡប់', 'Put back')} ${vndFull(less)}</button>`);
+      back.dataset.v = ask ? String(less) : '';
+      const pb = $('#edPutBack', back);
+      if (pb) pb.onclick = () => { const i = $('#' + id('shortFloat'), m.body); i.value = moneyTxt(old.shortFloat + less, moneyUnit(i)); i.dispatchEvent(new Event('input', { bubbles: true })); };
+    }
+    Object.keys(old).forEach(k => { const e = $('#' + id(k), m.body); if (e) e.classList.toggle('ed-chg', k in c.changes); });
+    const rows = Object.keys(c.changes).map(k => [LB[k], show(k, old[k]), show(k, c.changes[k])]).concat(c.lines.map(l => { const x = logs.find(q => q.id === l.id); return ['💵 ' + L('ជួរ Payback', 'Payback line'), (x.date || '—') + ' • ' + vndFull(x.amount), l.remove ? L('លុបចេញ', 'removed') : (l.date || '—') + ' • ' + vndFull(l.amount)]; }));
+    mount($('#edDiff', m.body), rows.length ? html`<div class="ob-h">🔎 ${L('អ្វីដែលប្តូរ', 'What changes')} <span class="badge">${rows.length}</span></div>${rows.map(x => html`<div class="ed-row"><span class="k">${x[0]}</span><span class="o">${x[1]}</span><span class="ar" aria-hidden="true">→</span><span class="n">${x[2]}</span></div>`)}` : html`<div class="muted small">${L('មិនទាន់មានអ្វីប្តូរ', 'Nothing changed yet')}</div>`);
+  };
+  $$('[data-edrm]', m.body).forEach(x => x.addEventListener('click', () => {
+    const i = x.dataset.edrm, on = !gone[i]; gone[i] = on;
+    const row = x.closest('.ed-line'); row.classList.toggle('gone', on); x.classList.toggle('bad-ghost', !on); x.classList.toggle('ghost', on);
+    $$('input', row).forEach(q => { q.disabled = on; });
+    mount(x, on ? html`↩️ <span>${L('យកមកវិញ', 'Undo')}</span>` : html`🗑️ <span>${L('ខុស លុបចេញ', 'Remove')}</span>`);
+    upd();
+  }));
+  m.body.addEventListener('input', upd); m.body.addEventListener('change', upd);
+  upd();
+};
+
 // ---- Phone stock ----
 ACTIONS.addPhone = () => {
   const store = {};
@@ -5285,7 +5609,8 @@ ACTIONS.addOldBank = () => {
         <div id="obRoster" class="hint hidden"></div></div>
       <div class="ob-sec"><div class="ob-h">💸 Agent's debt</div>
         <div class="grid2">${moneyIn('obDebt', 'Debt still owed (Short Float)', { req: true, hint: 'What the agent still has to pay back' })}${moneyIn('obPaid', 'Already paid back (optional)', { hint: 'Money the agent paid before the system' })}</div>
-        <div class="grid2">${inp('obPayCnt', 'Number of paybacks (optional)', { type: 'number', mode: 'numeric', ph: '0' })}${inp('obFirstPay', t('firstPay') + ' (optional)', { type: 'date', max: today })}</div></div>
+        <div class="grid2">${inp('obPayCnt', 'Number of paybacks (optional)', { type: 'number', mode: 'numeric', ph: '0' })}${inp('obFirstPay', t('firstPay') + ' (optional)', { type: 'date', max: today })}</div>
+        <div class="ed-total hidden" id="obTotal"></div></div>
       <div class="ob-sec"><div class="ob-h">📱 Phone</div>
         ${choiceList('obPhone', [{ v: 'RETURNED', t: '✅ Already returned to the agent', s: 'No counter step is needed' }, { v: 'COUNTER', t: '📥 Not back yet — still with staff', s: 'It will show in Counter → waiting, like a normal stopped bank' }], st.phone)}
         <div class="grid3" style="margin-top:10px">${inp('obModel', t('model'), { upper: true, ph: 'Optional' })}${inp('obColor', t('color'), { upper: true, ph: 'Optional' })}${inp('obImei', t('imei'), { mono: true, ph: 'Optional' })}</div>
@@ -5294,7 +5619,14 @@ ACTIONS.addOldBank = () => {
       <div class="ob-sec"><div class="ob-h">📝 More (optional)</div>
         <div class="grid2">${inp('obStaff', '👤 ' + t('staffInUse'), { upper: true, list: 'staffNamesDl', ph: 'OP...' })}${sel('obBill', '💵 ' + t('billType'), [['Big Bill', '💎 Big Bill (Default)'], ['Small Bill', '🪙 Small Bill']], 'Big Bill')}</div>${staffDatalist()}
         ${txt('obNote', t('remark'), '', { ph: 'e.g. from the old notebook, page 12' })}</div>`);
-    upperOnInput(m.body); digitsOnly($('#obNum', m.body)); digitsOnly($('#obPayCnt', m.body)); bindMoney(m.body);
+    upperOnInput(m.body); digitsOnly($('#obNum', m.body)); digitsOnly($('#obPayCnt', m.body));
+    // v4.21: an old bank was once typed with a payback in both boxes and then paid again → counted twice
+    const obTotal = () => {
+      const a = moneyVal('obDebt', m.body), p = moneyVal('obPaid', m.body), box = $('#obTotal', m.body);
+      box.classList.toggle('hidden', !p);
+      if (p) mount(box, html`The debt was <b>${vndFull(a + p)}</b> in total: ${vndFull(p)} is already paid, <b>${vndFull(a)}</b> is still owed.${a === p && a ? html`<div class="ed-warn">⚠️ Both boxes have the same amount. If the agent paid everything, put 0 in “Debt still owed”.</div>` : ''}`);
+    };
+    bindMoney(m.body, obTotal);
     bindChoices(m.body, 'obPhone', (v) => { st.phone = v; });
     imeiWatch(m.body, 'obImei', 'obModel', 'obColor', 'obImeiBar');
     const obCheck = () => {
@@ -5337,7 +5669,7 @@ ACTIONS.addOldBank = () => {
         parent: m, label: '📜 Save old bank', kind: 'ok',
         summary: confirmSummary([['🏦 ' + t('bankType'), data.bankType], [t('bankName'), data.bankName], [t('bankNumber'), data.bankNumber, true], ['🕵️ ' + t('agent'), data.agent],
           ['📅 Start → Stop', (data.startDate || 'unknown') + ' → ' + data.stopDate], ['💸 Debt still owed', vndFull(data.shortFloat) + ' • ' + usd(data.shortFloat)],
-          ['💵 Already paid', data.amtPaid ? vndFull(data.amtPaid) + ' (' + cnt + 'x)' : '—'],
+          ['💵 Already paid', data.amtPaid ? vndFull(data.amtPaid) + ' (' + cnt + 'x)' : '—'], ['Σ Debt in total', data.amtPaid ? vndFull(data.shortFloat + data.amtPaid) : ''],
           ['📱 ' + t('phone'), (data.phoneModel || data.phoneImei) ? [data.phoneModel, data.phoneColor].filter(Boolean).join(' ') + (data.phoneImei ? ' • IMEI ' + data.phoneImei : '') : 'Details unknown'],
           ['📦 Phone status', data.phoneState === 'RETURNED' ? '✅ Already returned to the agent' : '📥 Waiting at the counter'],
           ['👤 ' + t('staffInUse'), data.staffInUse ? data.staffInUse.toUpperCase() : '—'], ['💵 ' + t('billType'), data.billType]]),
