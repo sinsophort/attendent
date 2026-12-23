@@ -13,7 +13,7 @@ if (window.top !== window.self) {
   return;
 }
 
-const APP_VERSION = '4.22.0';
+const APP_VERSION = '4.22.1';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -350,7 +350,7 @@ function canAny(list) { return list.some(can); }
 function canOpt(btn) { const b = S.data && S.data.perms && S.data.perms.btns; if (!b) return false; return btn in b ? !!b[btn] : true; }
 // drop cached pages of the previous session (another person may sign in next)
 function resetUiCaches() {
-  Object.assign(S.ui, { trash: null, ntShow: 0, ntFilter: 'all', rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '', cycOpen: {} });
+  Object.assign(S.ui, { trash: null, ntShow: 0, ntFilter: 'all', rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, rosterQ: '', rosterAgent: '', rosterDraft: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '', cycOpen: {} });
   S.mine = [];
 }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
@@ -2852,17 +2852,44 @@ function viewRoster(el) {
   const years = months.map(m => m.slice(0, 4)).filter((y, i, a) => a.indexOf(y) === i);
   const year = S.ui.rosterMonth.slice(0, 4);
   const inYear = months.filter(m => m.slice(0, 4) === year);
+  // v4.22.1: an Agent picker, like the Banks page (only for a role that may see the agent). Nothing changes until 🔍 Search
+  const agents = agentVisible() ? bankAgentList(S.data.banks) : [];
+  const known = a => agents.find(x => x.toLowerCase() === String(a || '').toLowerCase()) || '';
+  S.ui.rosterAgent = known(S.ui.rosterAgent);
+  const dr = S.ui.rosterDraft || {};   // picked or typed, not searched yet: stays after a background refresh
+  const dAgent = typeof dr.agent === 'string' ? known(dr.agent) : S.ui.rosterAgent;
+  const dQ = typeof dr.q === 'string' ? dr.q : (S.ui.rosterQ || '');
+  const notYet = dAgent !== S.ui.rosterAgent || dQ.trim() !== (S.ui.rosterQ || '');
   mount(el, html`<div class="page-head"><div><h1>📅 ${t('roster')}</h1><p>${L('គណនាផ្ទាល់ពីទិន្នន័យ • ចុចលើធនាគារ ដើម្បីមើលព័ត៌មាន', 'Calculated live • tap a bank to see its details')}</p></div>
     <div class="actions rs-pick"><select class="input rs-year" id="rsYear" aria-label="${L('ឆ្នាំ', 'Year')}">${years.map(y => html`<option value="${y}" ${y === year ? raw('selected') : ''}>${y}</option>`)}</select>
     <select class="input rs-month" id="rsMonth" aria-label="${L('ខែ', 'Month')}">${inYear.map(m => html`<option value="${m}" ${m === S.ui.rosterMonth ? raw('selected') : ''}>${rosterMonthLabel(m)}</option>`)}</select>
     ${can('exportRoster') ? html`<button class="btn ghost" data-act="exportRoster">⬇️ ${t('export')}</button>` : ''}
     ${rosterRefreshOn() ? html`<button class="btn ghost" data-act="rosterRefresh" title="${L('សរសេរ tab Roster ទាំងអស់ក្នុង Sheet ឡើងវិញ', 'Write every Roster tab in the Sheet again')}">🔄 ${L('Update Roster sheet', 'Update Roster sheet')}</button>` : ''}</div></div>
-    <div class="rs-tools"><div class="search grow"><span class="ic">🔍</span><input class="input" id="rsQ" type="search" placeholder="${L('ស្វែងរក ធនាគារ លេខ ឈ្មោះ Agent…', 'Search bank, number, name, agent…')}" value="${S.ui.rosterQ || ''}"></div>
+    <div class="rs-tools ${agents.length ? 'with-ag' : ''}">
+      ${agents.length ? html`<label class="bt-sel ag-sel ${S.ui.rosterAgent ? 'on' : ''}" for="rsAgent"><span class="bt-sel-ic" aria-hidden="true">👥</span>
+        <select class="input" id="rsAgent" aria-label="${t('agent')}"><option value="">${L('Agent ទាំងអស់', 'All agents')}</option>${agents.map(a => html`<option value="${a}" ${a === dAgent ? raw('selected') : ''}>${a}</option>`)}</select><span class="bt-sel-car" aria-hidden="true">▾</span></label>` : ''}
+      <div class="search grow"><span class="ic">🔍</span><input class="input" id="rsQ" type="search" enterkeyhint="search" placeholder="${L('ស្វែងរក ធនាគារ លេខ ឈ្មោះ Agent…', 'Search bank, number, name, agent…')}" value="${dQ}"></div>
+      <button class="btn bank-go ${notYet ? 'pulse' : ''}" id="rsGo" type="button">🔍 ${L('ស្វែងរក', 'Search')}</button>
       <div class="seg"><button type="button" class="${rosterView() === 'cards' ? 'on' : ''}" data-act="rosterView" data-v="cards">🗂️ ${L('កាត', 'Cards')}</button><button type="button" class="${rosterView() === 'table' ? 'on' : ''}" data-act="rosterView" data-v="table">🗓️ ${L('តារាង', 'Table')}</button></div></div>
     <div class="legend" style="margin-bottom:10px"><span><i style="background:var(--roster-b)"></i>B = Big Bill</span><span><i style="background:var(--roster-s)"></i>S = Small Bill</span><span><i style="background:var(--roster-x)"></i>X / XS = ${L('ថ្ងៃ Stop', 'Stop day')}</span></div>
+    <div id="rsFound" class="bank-found hidden" aria-live="polite"></div>
     <div id="rsBody"></div>`);
-  let rsT;
-  $('#rsQ', el).addEventListener('input', (e) => { clearTimeout(rsT); rsT = setTimeout(() => { S.ui.rosterQ = e.target.value.trim(); if (S.ui.rosterData) drawRoster($('#rsBody', el), S.ui.rosterData, false); }, 150); });
+  const pickedAgent = () => { const x = $('#rsAgent', el); return x ? x.value : ''; };
+  const search = () => {
+    S.ui.rosterAgent = pickedAgent(); S.ui.rosterQ = $('#rsQ', el).value.trim(); S.ui.rosterDraft = null;
+    try { $('#rsQ', el).blur(); } catch (e) {}
+    render();
+  };
+  // a picked or typed value that is not searched yet is marked: Search still has to be pressed
+  const dirty = () => {
+    const changed = pickedAgent() !== S.ui.rosterAgent || $('#rsQ', el).value.trim() !== (S.ui.rosterQ || '');
+    S.ui.rosterDraft = changed ? { agent: pickedAgent(), q: $('#rsQ', el).value } : null;
+    $('#rsGo', el).classList.toggle('pulse', changed);
+  };
+  $('#rsGo', el).addEventListener('click', search);
+  $('#rsQ', el).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+  $('#rsQ', el).addEventListener('input', dirty);
+  if (agents.length) $('#rsAgent', el).addEventListener('change', dirty);
   $('#rsMonth', el).addEventListener('change', (e) => { S.ui.rosterMonth = e.target.value; S.ui.rosterScroll = undefined; render(); });
   // another year → the same month there if it is in the list, else that year's newest month
   $('#rsYear', el).addEventListener('change', (e) => {
@@ -2893,15 +2920,25 @@ ACTIONS.rosterRefresh = async (b) => {
   finally { busy(b, false); }
 };
 function rosterCount(days) { const c = { B: 0, S: 0, X: 0 }; days.forEach(v => { if (v === 'B') c.B++; else if (v === 'S') c.S++; else if (v === 'X' || v === 'XS') c.X++; }); return c; }
+// v4.22.1: what the list shows now, with one tap to see everything again
+function rosterFound(n) {
+  const box = $('#rsFound'); if (!box) return;
+  const ag = S.ui.rosterAgent, q = S.ui.rosterQ;
+  box.className = 'bank-found' + (ag || q ? '' : ' hidden');
+  if (!ag && !q) return;
+  mount(box, html`<span class="bf-t">🔎 <b>${n}</b> ${L('ធនាគារ', n === 1 ? 'bank' : 'banks')}${ag ? html` • <b>${ag}</b>` : ''}${q ? html` • “${q}”` : ''}</span><button type="button" class="chip" id="rsClr">✕ ${L('សម្អាត', 'Clear')}</button>`);
+  $('#rsClr', box).addEventListener('click', () => { S.ui.rosterAgent = ''; S.ui.rosterQ = ''; S.ui.rosterDraft = null; render(); });
+}
 function drawRoster(box, r, updating) {
     S.ui.rosterData = r;
-    if (!r.rows.length) return mount(box, emptyBox('📅'));
+    if (!r.rows.length) { rosterFound(0); return mount(box, emptyBox('📅')); }
     const q = S.ui.rosterQ || '';
-    const rows = r.rows.filter(x => matchQ(q, [x.recordId, x.bankType, x.bankNumber, x.bankName, x.agent || '', x.staff || '']));
+    const rows = banksOfAgent(r.rows, S.ui.rosterAgent).filter(x => matchQ(q, [x.recordId, x.bankType, x.bankNumber, x.bankName, x.agent || '', x.staff || '']));
     const days = Array.from({ length: r.daysInMonth }, (_, i) => i + 1);
     const now = pnhNow(); const isCur = now.y === r.year && now.m === r.month;
     const tot = rosterCount([].concat.apply([], rows.map(x => x.days)));
     const sum = html`<div class="rs-sum"><span><b>${rows.length}</b> ${L('ធនាគារ', 'banks')}</span><span><i class="sw B"></i><b>${tot.B}</b> ${L('ថ្ងៃ Big', 'Big days')}</span><span><i class="sw S"></i><b>${tot.S}</b> ${L('ថ្ងៃ Small', 'Small days')}</span>${tot.X ? html`<span><i class="sw X"></i><b>${tot.X}</b> Stop</span>` : ''}</div>`;
+    rosterFound(rows.length);
     if (!rows.length) { mount(box, html`${sum}${emptyBox('🔍', L('រកមិនឃើញ', 'No match'))}`); return; }
     if (rosterView() === 'cards') {
       // v4.20.1: Nº = position in the list shown (1, 2, 3 … after a search too)
@@ -2963,8 +3000,9 @@ ACTIONS.rosterOpenBank = (el) => { closeAllModals(); go('#/bank/' + encodeURICom
 ACTIONS.exportRoster = () => {
   const r = S.ui.rosterData; if (!r) return;
   const days = Array.from({ length: r.daysInMonth }, (_, i) => String(i + 1));
-  downloadSheet(`GO7_Roster_${r.year}_${String(r.month).padStart(2, '0')}`, 'Roster ' + r.year + '-' + String(r.month).padStart(2, '0'), ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Start Date', 'Stop Date'].concat(days, ['1 Month Use', 'Total Use', 'Staff In Use', 'Bill Type']),
-    r.rows.map(x => [x.recordId, x.bankType, x.bankName, x.bankNumber, x.agent, x.prevAgent, x.startDate, x.stopDate].concat(x.days, [x.monthDays, x.totalDays, x.staff, x.bill]).map(numOrBlank)), 'EXPORT_ROSTER', { freezeCols: 4 });
+  const ag = S.ui.rosterAgent;   // v4.22.1: with an agent searched, the file holds that agent only, and its name says so
+  downloadSheet(`GO7_Roster_${r.year}_${String(r.month).padStart(2, '0')}${ag ? '_' + ag.replace(/[^\p{L}\p{N}]+/gu, '_') : ''}`, 'Roster ' + r.year + '-' + String(r.month).padStart(2, '0'), ['Record ID', 'Bank Type', 'Bank Name', 'Bank Number', 'Agent', 'Prev Agent', 'Start Date', 'Stop Date'].concat(days, ['1 Month Use', 'Total Use', 'Staff In Use', 'Bill Type']),
+    banksOfAgent(r.rows, ag).map(x => [x.recordId, x.bankType, x.bankName, x.bankNumber, x.agent, x.prevAgent, x.startDate, x.stopDate].concat(x.days, [x.monthDays, x.totalDays, x.staff, x.bill]).map(numOrBlank)), 'EXPORT_ROSTER', { freezeCols: 4, sub: ag || '' });
 };
 
 // ---------------------------------------------------------------------------
