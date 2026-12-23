@@ -1490,6 +1490,148 @@ html:has(#lockScr),html:has(#lockScr) body{background:#0A1330}
 .zoom-note{margin:0 0 14px}
 .zoom-note ol{margin:6px 0 0;padding-left:20px}
 .zoom-note li{margin:2px 0}
+.net-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(34,197,94,.16);color:#86EFAC;white-space:nowrap;flex:none}
+.net-pill i{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px rgba(34,197,94,.25)}
+.net-pill.off{background:#DC2626;color:#fff}
+.net-pill.off i{background:#fff;box-shadow:none;animation:netBlink 1.2s ease-in-out infinite}
+@keyframes netBlink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.net-pill.off i{animation:none}}
+@media (max-width:400px){.net-pill:not(.off){padding:7px}.net-pill:not(.off) span{display:none}}
+.net-note{text-align:left}
+.top .logo{flex:none}
+@media (max-width:400px){html.net-off .top .demo-badge{display:none}}
+@media (max-width:639px){.subnav-row>.subnav-box{display:none}.subnav-row{margin-bottom:12px}}
+@media (min-width:980px){#page .subnav-row{display:none}}
+.side-net{margin:-12px 8px 16px}
+.fb-first{margin-top:12px}
+.wrs-tbl th[scope="col"]{white-space:nowrap}
+.net-note .i{width:22px;height:22px;flex:none}
+.ck-net{margin:10px 0}
+/* v4.7: Admin menu page, notes, anonymous feedback, work reports */
+.subnav-row{display:flex;align-items:flex-start;margin:-4px -16px 16px}
+.subnav-row>.subnav-box{flex:1;min-width:0;margin:0}
+.subnav-row>.subnav-box>.subnav{padding-left:8px}
+.subnav-row>.subnav-box>.sn-arr.l{background:linear-gradient(90deg,var(--paper) 30%,rgba(0,0,0,0));padding-left:2px}
+.sn-all{flex:none;display:inline-flex;align-items:center;gap:6px;margin:2px 0 6px 16px;padding:9px 14px;border-radius:999px;background:var(--amber);color:#0F1B3D;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap;box-shadow:0 6px 14px -8px rgba(245,158,11,.8)}
+.sn-all .i{width:18px;height:18px}
+.sn-all:active{transform:scale(.96)}
+body.fs-on #page>.subnav-row{display:none}
+.am-sec{margin:0 0 20px}
+.am-h{font-size:15px;font-weight:600;color:var(--muted);margin:0 2px 10px}
+.am-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:720px){.am-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1180px){.am-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.am-tile{position:relative;display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;min-height:118px;-webkit-tap-highlight-color:transparent}
+.am-tile:hover{border-color:var(--line-2)}
+.am-tile:active{transform:scale(.98)}
+.am-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.am-ic .i{width:22px;height:22px}
+.am-tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.am-tx b{font-size:15.5px;font-weight:600;line-height:1.25}
+.am-tx small{font-size:13px;color:var(--muted);line-height:1.35}
+.am-tile .badge{position:absolute;top:10px;right:10px;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--bad);color:#fff;font-size:12.5px;font-weight:700;display:grid;place-items:center}
+.tools-panel .tool-list{display:flex;flex-direction:column;gap:2px;margin:-4px -6px -6px}
+.tool{display:flex;align-items:center;gap:12px;padding:10px 6px;border-radius:12px;color:var(--ink);text-decoration:none}
+.tool:hover{background:var(--surface-2)}
+.tool-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--surface-2);color:var(--accent);flex:none}
+.tool .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.tool b{font-weight:600;font-size:15px}
+.tool small{font-size:13px;color:var(--muted)}
+.todo-banner.wr-due{background:var(--accent-soft);color:var(--accent)}
+.todo-banner.wr-due .n{background:var(--accent);color:#fff}
+.todo-banner.inbox-b .n{background:var(--info-soft);color:var(--info)}
+.sec-h{font-size:16px;font-weight:600;margin:18px 2px 10px}
+.btn.danger-t{color:var(--bad)}
+.linkish{border:0;background:none;padding:0;color:var(--info);font:inherit;text-decoration:underline;cursor:pointer}
+.sb-badge{display:inline-flex;align-items:center;gap:5px;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:var(--info-soft);color:var(--info);font-size:13px;font-weight:600}
+.sb-seg{flex:1 1 300px;display:flex}
+.sb-seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;font-size:13.5px;white-space:nowrap}
+.sb-seg button.on{color:var(--ink);font-weight:600}
+.ci-shift{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%}
+.ci-shift>span{font-size:13px;color:var(--muted);flex:none}
+@media (max-width:420px){.sb-seg button .i{display:none}}
+/* notes */
+.mn-priv{display:inline-flex;align-items:center;gap:5px}
+.mn-search{position:relative;margin:0 0 12px}
+.mn-search .uc-find-ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;display:flex}
+.mn-search .input{padding-left:40px;min-height:46px}
+.mn-grid{columns:2 160px;column-gap:10px}
+@media (min-width:900px){.mn-grid{columns:3 220px}}
+.mn-card{break-inside:avoid;display:flex;flex-direction:column;gap:6px;width:100%;margin:0 0 10px;padding:12px 14px;text-align:left;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);position:relative;font:inherit;cursor:pointer}
+.mn-card:active{transform:scale(.985)}
+.mn-t{font-weight:600;font-size:15.5px;line-height:1.3;padding-right:18px;overflow-wrap:anywhere}
+.mn-x{font-size:14.5px;line-height:1.45;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.mn-f{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:2px}
+.mn-pin{position:absolute;top:10px;right:10px;color:var(--accent)}
+.mc-amber{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.5)}
+.mc-blue{background:rgba(59,130,246,.13);border-color:rgba(59,130,246,.45)}
+.mc-green{background:rgba(34,197,94,.13);border-color:rgba(34,197,94,.45)}
+.mc-rose{background:rgba(244,63,94,.12);border-color:rgba(244,63,94,.42)}
+.mc-violet{background:rgba(139,92,246,.13);border-color:rgba(139,92,246,.45)}
+.mn-colors{display:flex;gap:10px;flex-wrap:wrap}
+.mn-dot{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--line-2);display:grid;place-items:center;color:transparent;padding:0;cursor:pointer;background:var(--surface)}
+.mn-dot.mc-amber{background:#FCD34D}.mn-dot.mc-blue{background:#93C5FD}.mn-dot.mc-green{background:#86EFAC}.mn-dot.mc-rose{background:#FDA4AF}.mn-dot.mc-violet{background:#C4B5FD}
+.mn-dot.on{border:2.5px solid var(--ink);color:var(--ink)}
+.mn-ta{min-height:150px;line-height:1.5}
+/* feedback + reports */
+.fb-anon{margin:0 0 14px}
+.fb-anon .i{width:22px;height:22px;flex:none}
+.fb-topics .rchip .i,.rp-st .rchip .i{opacity:1;margin-left:0}
+.fb-topics .rchip,.rp-st .rchip{cursor:pointer;font:inherit;font-size:14px}
+.fb-send{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.fb-card{margin:0 0 10px}
+.fb-card.click{cursor:pointer}
+.fb-card.click:hover{border-color:var(--line-2)}
+.fb-card.flash{animation:fbFlash 1.6s ease-out 1}
+@keyframes fbFlash{0%{box-shadow:0 0 0 3px var(--amber)}100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}}
+.fb-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fb-from{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:14px;color:var(--ink-2)}
+.fb-text{margin:10px 0 4px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.fb-card.click .fb-text{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fb-last{margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-from-box{margin:0 0 12px}
+.thread{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.msg{border-radius:14px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);max-width:92%}
+.msg.me{align-self:flex-start;background:var(--surface)}
+.msg:not(.me){align-self:flex-end;background:var(--info-soft);border-color:transparent}
+.msg-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13.5px}
+.msg-b{margin-top:4px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.msg-st{display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:13px;font-weight:600;color:var(--vio)}
+.reply-box{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.rp-st{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.wr-news{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:720px){.wr-news{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.wr-new{display:flex;align-items:center;gap:12px;padding:14px;border-radius:var(--r);border:1.5px dashed var(--accent);background:var(--accent-soft);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.wr-new .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wr-new b{font-size:15.5px;font-weight:600}
+.wr-new small{font-size:13px;color:var(--ink-2)}
+.wr-new.done{border-style:solid;border-color:var(--line);background:var(--surface)}
+.wr-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent);color:#fff;flex:none}
+.wr-new.done .wr-ic{background:var(--ok-soft);color:var(--ok)}
+.wr-ic.sm{width:36px;height:36px;background:var(--surface-2);color:var(--accent)}
+.wr-prev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.wr-row .grow{min-width:0}
+.wr-who{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.wr-sec{margin:0 0 12px}
+.wr-sec h4,.th-h{font-size:13.5px;font-weight:600;color:var(--muted);margin:0 0 4px;display:flex;align-items:center;gap:5px}
+.wr-sec p{margin:0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.wr-sec.help{background:var(--bad-soft);border-radius:12px;padding:10px 12px}
+.wr-sec.help h4{color:var(--bad)}
+.wr-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.wc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.wc b{font-size:24px;font-weight:700;line-height:1.1}
+.wc span{font-size:13px;color:var(--muted)}
+.wc.bad b{color:var(--bad)}
+.wc.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.wr-miss{margin:0 0 12px}
+.wr-miss-row{border-top:1px solid var(--line)}
+.wr-miss-row:first-of-type{border-top:0}
+.wr-miss-row summary{display:flex;align-items:center;gap:10px;padding:10px 0;cursor:pointer;list-style:none}
+.wr-miss-row summary::-webkit-details-marker{display:none}
+.wr-miss-list{margin:0 0 10px;padding:0 0 0 18px;font-size:14.5px;line-height:1.7}
+.wr-filters .seg{flex:none}
+.wrs-tbl td,.wrs-tbl th{text-align:center}
+.wrs-tbl th[scope="row"]{text-align:left}
 </style>
 </head>
 <body>
@@ -1544,7 +1686,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.6.0';
+var VERSION = '4.7.0';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1786,12 +1928,14 @@ function rawCall(action, data, opt) {
         fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, data: data || {}, token: S.token || '' }), signal: ctl ? ctl.signal : undefined })
           .then(function (r) { return r.json(); }).then(function (x) { clearTimeout(to); resolve(x); }, function (e) { clearTimeout(to); fail(e); });
       } else {
+        if (navigator.onLine === false) { fail(new Error('offline')); return; } // v4.7: Demo ក៏ធ្វើដូចពេលគ្មានអ៊ីនធឺណិត
         Mock.call(action, data || {}, S.token || '').then(resolve, fail);
       }
     } catch (e) { fail(e); }
   }).then(function (res) {
     if (!opt.quiet) busy(-1);
     if (!res || typeof res !== 'object') res = { ok: false, code: 'NETWORK' };
+    if (typeof Net === 'object') Net.saw(res.code !== 'NETWORK'); // v4.7 Online / Offline
     if (!res.ok) { var e = new Error(res.msg || res.code); e.code = res.code; e.msg = res.msg; e.extra = res.extra || {}; throw e; }
     return res.data;
   });
@@ -2418,7 +2562,7 @@ function staffNav() {
   var sa = S.profile && S.profile.noCheckin;
   return NAV_STAFF.filter(function (n) { return !sa || ['/roster', '/leave', '/history'].indexOf(n[0]) === -1; }).map(function (n) {
     return n[0] === '/roster' && can('admin') ? [n[0], n[1], 'nav_my_roster'] : n;
-  });
+  }).concat([['/notes', 'note', 'nav_notes']], can('wrSend') ? [['/wreports', 'report', 'nav_my_reports']] : [], can('fbSend') ? [['/feedback', 'chat', 'nav_feedback_send']] : []); // v4.7
 }
 var NAV_ADMIN = [
   ['/admin/overview', 'grid', 'nav_overview', 'admin'], ['/admin/requests', 'list', 'nav_requests', 'admin'],
@@ -2499,6 +2643,10 @@ function currentRoute() {
     S.repTab = 'shift'; S.sr = { date: m[1], open: m[2] || '' };
     history.replaceState(null, '', '#/admin/reports'); h = '/admin/reports';
   }
+  // v4.7: ដំណឹង → បើករបាយការណ៍ / មតិ / កំណត់ចំណាំនោះ
+  else if ((m = /^(\/notes|\/feedback|\/wreports|\/admin\/wreports|\/admin\/feedback)\?(id|new)=([^&]*)$/.exec(h))) {
+    S.deep = { r: m[1], k: m[2], v: decodeURIComponent(m[3]) }; history.replaceState(null, '', '#' + m[1]); h = m[1];
+  }
   return h || '/home';
 }
 window.addEventListener('hashchange', function () { if (S.screen === 'app') { closeSheet(true); render(); } });
@@ -2506,29 +2654,32 @@ window.addEventListener('hashchange', function () { if (S.screen === 'app') { cl
 function mountShell() {
   if ($('#shell')) return;
   var p = S.profile;
-  var side = '<aside class="side">' + logo(true) + '<nav aria-label="menu">' +
+  var side = '<aside class="side">' + logo(true) + '<div class="side-net">' + Net.pill() + '</div><nav aria-label="menu">' +
     staffNav().map(function (n) { return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + esc(t(n[2])) + '</a>'; }).join('') +
     '<button type="button" class="navbtn" data-act="notifs">' + icon('bell') + esc(t('notifs')) + '<span class="badge" data-unread hidden></span></button>' +
     (can('admin') ? '<h6>' + esc(t('nav_manage')) + '</h6>' + NAV_ADMIN.filter(function (n) { return can(n[3]); }).map(function (n) {
-      return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + esc(t(n[2])) + (n[0] === '/admin/requests' ? '<span class="badge" data-badge hidden></span>' : '') + '</a>';
+      return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + esc(t(n[2])) + (n[0] === '/admin/requests' ? '<span class="badge" data-badge hidden></span>' : n[0] === '/admin/wreports' ? '<span class="badge" data-badge-wr hidden></span>' : n[0] === '/admin/feedback' ? '<span class="badge" data-badge-fb hidden></span>' : '') + '</a>';
     }).join('') : '') +
     '</nav><a class="me" href="#/me" style="text-decoration:none"><span class="avatar' + (p.avatar ? ' has-img' : '') + '">' + avatarInner(p) + '</span><div><b>' + esc(p.name) + '</b><span>' + (p.staffId ? esc(p.staffId) + ' · ' : '') + esc(p.position) + '</span></div></a></aside>';
   // v4.4: ប៊ូតុងខាងក្រោមធំជាងមុន · Admin នៅចុងក្រោយ
-  var tabs = p.noCheckin ? [NAV_STAFF[0], ['/admin/roster', 'cal', 'nav_roster'], ['/admin/requests', 'list', 'nav_requests'], NAV_STAFF[4], ['/admin/overview', 'grid', 'nav_admin']]
-    : NAV_STAFF.slice(0, 3).concat([NAV_STAFF[3]]).concat(can('admin') ? [['/admin/overview', 'grid', 'nav_admin']] : []);
-  var top = '<header class="top">' + logo(true) + (MODE === 'demo' ? '<span class="demo-badge">DEMO</span>' : '') + '<span class="spacer"></span>' +
+  var tabs = p.noCheckin ? [NAV_STAFF[0], ['/admin/roster', 'cal', 'nav_roster'], ['/admin/requests', 'list', 'nav_requests'], NAV_STAFF[4], ['/admin', 'grid', 'nav_admin']]
+    : NAV_STAFF.slice(0, 3).concat([NAV_STAFF[3]]).concat(can('admin') ? [['/admin', 'grid', 'nav_admin']] : []);
+  var top = '<header class="top">' + logo(true) + (MODE === 'demo' ? '<span class="demo-badge">DEMO</span>' : '') + Net.pill() + '<span class="spacer"></span>' +
     '<button type="button" class="bell" data-act="notifs" aria-label="' + esc(t('notifs')) + '">' + icon('bell') + '<span class="badge" data-unread hidden></span></button>' +
     '<a class="avatar' + (p.avatar ? ' has-img' : '') + '" href="#/me" aria-label="' + esc(t('nav_me')) + '">' + avatarInner(p) + '</a></header>';
   var nav = '<nav class="tabs" aria-label="tabs">' + tabs.map(function (n) {
-    return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + '<span>' + esc(t(n[2])) + '</span>' + (n[0] === '/admin/overview' ? '<span class="badge" data-badge hidden></span>' : '') + '</a>';
+    return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + '<span>' + esc(t(n[2])) + '</span>' + (n[0] === '/admin' ? '<span class="badge" data-badge-all hidden></span>' : n[0] === '/admin/requests' ? '<span class="badge" data-badge hidden></span>' : '') + '</a>';
   }).join('') + '</nav>';
   $('#app').innerHTML = '<div class="shell" id="shell">' + side + '<div>' + top + '<main class="main" id="main"><div id="page"></div></main></div>' + nav + '</div>';
   Subnav.obs = null; Subnav.watch();
+  Net.paint();
 }
 function updateNav() {
   var r = S.route;
   $$('#shell [data-r]').forEach(function (a) {
-    var on = a.dataset.r === r || r.indexOf(a.dataset.r + '/') === 0 || (a.dataset.r === '/admin/overview' && a.closest('.tabs') && r.indexOf('/admin/') === 0 &&
+    var on = a.dataset.r === r || r.indexOf(a.dataset.r + '/') === 0;
+    // v4.7: ប៊ូតុង Admin (ទំព័រម៉ឺនុយ) ភ្លឺសម្រាប់ទំព័រ Admin ណាដែលគ្មានប៊ូតុងផ្ទាល់ខ្លួន
+    if (a.dataset.r === '/admin' && a.closest('.tabs')) on = r === '/admin' || ((r.indexOf('/admin/') === 0 || r === '/activity') &&
       !$$('.tabs [data-r]').some(function (x) { return x !== a && (x.dataset.r === r || r.indexOf(x.dataset.r + '/') === 0); }));
     a.classList.toggle('on', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -2536,19 +2687,21 @@ function updateNav() {
   updateBadge();
 }
 function updateBadge() {
-  var n = (S.home && S.home.pendingForMe) || 0;
-  $$('[data-badge]').forEach(function (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; });
+  var n = (S.home && S.home.pendingForMe) || 0, ib = (S.home && S.home.inbox) || {};
+  var setB = function (sel, v) { $$(sel).forEach(function (b) { b.textContent = v > 99 ? '99+' : v; b.hidden = !v; }); };
+  setB('[data-badge]', n); setB('[data-badge-wr]', ib.wr || 0); setB('[data-badge-fb]', ib.fb || 0);
+  setB('[data-badge-all]', n + (ib.wr || 0) + (ib.fb || 0)); // v4.7
   var u = S.unread || 0;
   $$('[data-unread]').forEach(function (b) { b.textContent = u > 99 ? '99+' : u; b.hidden = !u; });
 }
 function subnav() {
   if (!can('admin')) return '';
-  return '<div class="subnav-box"><button type="button" class="sn-arr l" data-act="snScroll" data-d="-1" tabindex="-1" aria-label="' + esc(t('subnav_l')) + '"><span class="k">' + icon('left') + '</span></button>' +
+  return '<div class="subnav-row"><a class="sn-all" href="#/admin">' + icon('grid', 'i-sm') + esc(t('sn_all')) + '</a><div class="subnav-box"><button type="button" class="sn-arr l" data-act="snScroll" data-d="-1" tabindex="-1" aria-label="' + esc(t('subnav_l')) + '"><span class="k">' + icon('left') + '</span></button>' +
     '<nav class="subnav" aria-label="admin">' + NAV_ADMIN.filter(function (n) { return can(n[3]); }).map(function (n) {
     var on = S.route === n[0] || S.route.indexOf(n[0] + '/') === 0;
     return '<a href="#' + n[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(t(n[2])) + '</a>';
   }).join('') + '</nav>' +
-    '<button type="button" class="sn-arr r" data-act="snScroll" data-d="1" tabindex="-1" aria-label="' + esc(t('subnav_r')) + '"><span class="k">' + icon('right') + '</span></button></div>';
+    '<button type="button" class="sn-arr r" data-act="snScroll" data-d="1" tabindex="-1" aria-label="' + esc(t('subnav_r')) + '"><span class="k">' + icon('right') + '</span></button></div></div>';
 }
 /** v4.4: ព្រួញឆ្វេង/ស្តាំលើម៉ឺនុយ Admin (ទូរស័ព្ទ) — បង្ហាញពេលនៅមានប៊ូតុងលាក់ខាងនោះ, លោតបន្តិចដើម្បីអោយដឹងថាអូសបាន */
 var Subnav = {
@@ -2804,15 +2957,16 @@ function shiftIcon(k) { return icon(k === 'Night' ? 'moon' : 'sun'); }
 /** ប៊ូតុងធំ ២ ពណ៌៖ វេនព្រឹក / វេនយប់ (v4.0) */
 function shiftButtons(h) {
   var keys = h.allowedShifts.filter(function (k) { return h.shifts[k]; });
-  var lock = h.shiftLocked, rs = h.rosterShift || '';
-  var html = '<div class="shift-btns" role="radiogroup" aria-label="' + esc(t('pick_shift')) + '">' + keys.map(function (k) {
+  var lock = h.shiftLocked, rs = h.rosterShift || '', byTime = h.shiftBy === 'TIME';
+  var html = (byTime ? '<div class="sb-badge">' + icon('clock', 'i-sm') + esc(t('sb_by_time')) + '</div>' : '') + '<div class="shift-btns" role="radiogroup" aria-label="' + esc(t('pick_shift')) + '">' + keys.map(function (k) {
     var on = k === S.sel.shift, dis = lock && !on;
     return '<button type="button" class="shbtn' + (on ? ' on' : '') + (lock ? ' fixed' : '') + '" style="' + shiftStyle(k) + '" role="radio" aria-checked="' + on + '"' + (dis ? ' aria-disabled="true"' : '') + ' data-act="pickShift" data-k="' + k + '">' +
-      (rs === k ? '<span class="shr">' + esc(t('by_roster')) + '</span>' : '') +
+      (byTime && on ? '<span class="shr">' + esc(t('sb_m_TIME')) + '</span>' : rs === k ? '<span class="shr">' + esc(t('by_roster')) + '</span>' : '') +
       '<span class="shi">' + shiftIcon(k) + '</span><span class="sht"><b>' + esc(shiftName(k)) + '</b><small>' + esc(h.shifts[k].start + '–' + h.shifts[k].end) + '</small></span>' +
       '<span class="shk">' + icon('check') + '</span></button>';
   }).join('') + '</div>';
-  if (rs && S.sel.shift !== rs) html += '<div class="note warn shift-warn">' + icon('info') + '<div>' + esc(t('shift_changed_note', { r: shiftName(rs) })) + '</div></div>';
+  if (byTime) html += '<p class="shift-sub" style="margin-top:8px">' + esc(h.planShift && h.planShift !== S.sel.shift ? t('sb_hint_plan', { r: shiftName(h.planShift) }) : t('sb_hint', { s: shiftName(S.sel.shift) })) + '</p>';
+  else if (rs && S.sel.shift !== rs) html += '<div class="note warn shift-warn">' + icon('info') + '<div>' + esc(t('shift_changed_note', { r: shiftName(rs) })) + '</div></div>';
   else if (!rs && !lock) html += '<p class="shift-sub" style="margin-top:8px">' + esc(t('shift_pick_hint')) + '</p>';
   return html;
 }
@@ -2825,11 +2979,13 @@ function drawHome(el) {
   var sh = h.shifts[S.sel.shift] || SHIFTS_C.Day;
   var ro = !!f.rosterOnly && !active; // v4.6: Role «តាម Roster» (ឧ. Manager) មិន Check-in
   var onPc = !ro && !active && f.phoneOnly && deviceKind() === 'desktop';
-  var blocked = ro ? '' : onPc ? t('pc_staff_block') : !f.checkinEnabled ? t('checkin_off') : (!active && h.roster.offToday ? (h.roster.today === 'CS' ? t('off_today_cs') : t('off_today', { c: codeName(h.roster.today) })) : '');
+  var netOff = !ro && !onPc && !Net.ok; // v4.7: គ្មានអ៊ីនធឺណិត → មិនអាច Check-in / Check-out
+  var blocked = ro ? '' : onPc ? t('pc_staff_block') : netOff ? t(active ? 'net_block_out' : 'net_block_in') : !f.checkinEnabled ? t('checkin_off') : (!active && h.roster.offToday ? (h.roster.today === 'CS' ? t('off_today_cs') : t('off_today', { c: codeName(h.roster.today) })) : '');
   S.homeBlocked = ro ? t('rb_note') : blocked;
   var hour = pp(now()).H;
   var greet = hour < 11 ? t('greet_morning') : hour < 17 ? t('greet_afternoon') : t('greet_evening');
   var pending = (h.pendingForMe > 0 && can('admin')) ? '<a class="todo-banner" href="#/admin/requests" data-act="goPending"><span class="n">' + h.pendingForMe + '</span><span class="grow">' + esc(t('pending_for_you')) + '</span>' + icon('right') + '</a>' : '';
+  pending += homeInbox(h); // v4.7
   if (h.swapAsk > 0) pending += '<a class="todo-banner" href="#/leave" data-act="goSwaps"><span class="n">' + h.swapAsk + '</span><span class="grow">' + esc(t('sw_ask_banner')) + '</span>' + icon('right') + '</a>';
   var ann = h.announcement ? '<div class="ann">' + icon('bell') + '<div>' + esc(h.announcement) + '</div></div>' : '';
   var closed = !f.systemOpen ? '<div class="note bad" style="margin-bottom:12px">' + icon('power') + '<div>' + esc(t('sys_closed_admin')) + '</div></div>' : '';
@@ -2853,16 +3009,17 @@ function drawHome(el) {
       '<section class="clock-zone">' +
         (ro ? '<button class="dial is-roster" data-act="rbInfo" aria-label="' + esc(t('rb_title')) + '">' + dialSVG() + '<span class="dial-pill">' + icon('cal') + esc(t('rb_pill')) + '</span></button>'
           : '<button class="dial ' + (active ? 'is-on' : '') + (blocked ? ' is-blocked' : '') + '" data-act="openCheck" ' + (blocked ? 'aria-disabled="true"' : '') + ' aria-label="' + esc(active ? t('check_out') : t('check_in')) + '">' + dialSVG() +
-          '<span class="dial-pill">' + icon(onPc ? 'phone' : blocked ? 'lock' : active ? 'logout' : f.noPhoto ? 'login' : 'camera') + esc(onPc ? t('pc_use_phone') : blocked ? t('unavailable') : active ? t('check_out') : t('check_in')) + '</span></button>') +
+          '<span class="dial-pill">' + icon(onPc ? 'phone' : netOff ? 'wifioff' : blocked ? 'lock' : active ? 'logout' : f.noPhoto ? 'login' : 'camera') + esc(onPc ? t('pc_use_phone') : netOff ? t('net_off') : blocked ? t('unavailable') : active ? t('check_out') : t('check_in')) + '</span></button>') +
         '<div class="digits" id="digits">--:--</div>' +
         '<div class="shift-line" id="shiftLine"></div><div class="shift-sub" id="shiftSub"></div>' +
         (ro ? '<div class="note info rb-note" style="margin-top:12px;text-align:left">' + icon('cal') + '<div><b>' + esc(t('rb_title')) + '</b><br>' + esc(t('rb_note')) + '</div></div>'
-          : onPc ? pcNote() : blocked ? '<div class="note warn" style="margin-top:12px">' + icon('info') + '<div>' + esc(blocked) + '</div></div>' : picker) +
+          : onPc ? pcNote() : netOff ? Net.note(blocked) : blocked ? '<div class="note warn" style="margin-top:12px">' + icon('info') + '<div>' + esc(blocked) + '</div></div>' : picker) +
       '</section></div>' +
       '<div class="home-grid">' +
         (ro && !logs.length ? '' : '<section class="panel"><div class="panel-h"><h2>' + esc(t('today_records')) + '</h2></div>' + tl + '</section>') +
         '<section class="panel"><div class="panel-h"><h2>' + esc(t('my_roster')) + '</h2><a href="#/history" class="small">' + esc(t('see_month')) + '</a></div>' + rm + '</section>' +
         (f.leaveEnabled ? '<section class="panel" style="display:flex;align-items:center;gap:12px"><div class="grow" style="flex:1"><b>' + esc(t('need_leave')) + '</b><div class="small muted">' + esc(t('need_leave_sub')) + '</div></div><a class="btn ghost sm" href="#/leave">' + esc(t('request_leave')) + '</a></section>' : '') +
+        toolsPanel() +
       '</div>' +
     '</div></div>';
   homeTick();
@@ -2925,21 +3082,22 @@ function drawAdminHome(el) {
   var greet = hour < 11 ? t('greet_morning') : hour < 17 ? t('greet_afternoon') : t('greet_evening');
   var tiles = [['/admin/overview', 'grid', 'nav_overview', 'admin'], ['/admin/requests', 'list', 'nav_requests', 'admin'], ['/admin/staff', 'users', 'nav_staff', 'admin'],
     ['/admin/roster', 'cal', 'nav_roster', 'admin'], ['/admin/reports', 'chart', 'nav_reports', 'reports'], ['/admin/payroll', 'cash', 'nav_payroll', 'payroll'],
-    ['/admin/settings', 'gear', 'nav_settings', 'settings'], ['/admin/audit', 'shield', 'nav_audit', 'audit']].filter(function (x) { return can(x[3]); });
+    ['/admin/wreports', 'report', 'nav_wreports', 'wrReview'], ['/admin/feedback', 'chat', 'nav_feedback', 'fbRead'],
+    ['/admin/settings', 'gear', 'nav_settings', 'settings'], ['/admin/audit', 'shield', 'nav_audit', 'audit'], ['/notes', 'note', 'nav_notes', ''], ['/admin', 'grid', 'sn_all', 'admin']].filter(function (x) { return !x[3] || can(x[3]); });
   var ann = h.announcement ? '<div class="ann">' + icon('bell') + '<div>' + esc(h.announcement) + '</div></div>' : '';
   var closed = !h.flags.systemOpen ? '<div class="note bad" style="margin-bottom:12px">' + icon('power') + '<div>' + esc(t('sys_closed_admin')) + '</div></div>' : '';
   el.innerHTML = '<div id="homeRoot">' + Inst.html() + closed + ann +
     '<section class="hello"><h1>' + esc(greet) + ', ' + esc(firstName(prof.name)) + '</h1><p>' + esc(longDate(h.today)) + '</p></section>' +
     '<div class="note info" style="margin:4px 0 16px">' + icon('shield') + '<div>' + esc(t('sa_home_note')) + '</div></div>' +
     '<div class="qtiles">' + tiles.map(function (x) {
-      var n = x[0] === '/admin/requests' ? (h.pendingForMe || 0) : 0;
+      var n = x[0] === '/admin/requests' ? (h.pendingForMe || 0) : x[0] === '/admin/wreports' ? ((h.inbox || {}).wr || 0) : x[0] === '/admin/feedback' ? ((h.inbox || {}).fb || 0) : 0;
       return '<a class="qtile" href="#' + x[0] + '"><span class="qi">' + icon(x[1]) + '</span><b>' + esc(t(x[2])) + '</b>' + (n ? '<span class="badge">' + n + '</span>' : '') + '</a>';
     }).join('') + '</div></div>';
   clearInterval(S.timers.tick);
 }
 ACT.pickShift = function (el) { S.sel.shift = el.dataset.k; drawHome($('#page')); if (navigator.vibrate) navigator.vibrate(10); };
-ACT.pickShiftBlocked = function () { toast(t('shift_locked'), 'warn'); };
-ACT.openCheckBlocked = function () { if (S.homeBlocked) toast(S.homeBlocked, 'warn'); };
+ACT.pickShiftBlocked = function () { toast(t(S.home && S.home.shiftBy === 'TIME' ? 'sb_locked_time' : 'shift_locked'), 'warn'); };
+ACT.openCheckBlocked = function () { if (!Net.ok) { ACT.netRetry(); return; } if (S.homeBlocked) toast(S.homeBlocked, 'warn'); };
 ACT.rbInfo = function () { toast(t('rb_note')); if (navigator.vibrate) navigator.vibrate(10); };
 
 /* ---------------- Check sheet (camera + GPS) ---------------- */
@@ -2953,6 +3111,7 @@ ACT.openCheck = function () {
   S.ck = { action: action, photo: null, lat: null, lng: null, acc: null, stream: null, gpsDone: false, early: earlyMin, noPhoto: noPhoto };
   openSheet(
     '<h3>' + esc(action === 'IN' ? t('check_in') : t('check_out')) + '</h3>' +
+    '<div class="note bad ck-net" id="ckNet"' + (Net.ok ? ' hidden' : '') + '>' + icon('wifioff') + '<div><b>' + esc(t('net_off')) + '</b><br>' + esc(t(action === 'IN' ? 'net_block_in' : 'net_block_out')) + '</div></div>' +
     '<p class="sub"><span class="ck-shift" style="' + shiftStyle(S.sel.shift) + '"><i>' + shiftIcon(S.sel.shift) + '</i>' + esc(shiftName(S.sel.shift)) + ' <span class="muted num" style="font-weight:500">' + sh.start + '–' + sh.end + '</span></span>' + (noPhoto ? ' · ' + esc(t('np_short')) : f.requirePhoto ? ' · ' + esc(t('photo_required')) : '') + '</p>' +
     (noPhoto ? '<div class="note info ck-np">' + icon('check') + '<div>' + esc(t(f.requireGps ? 'np_note_gps' : 'np_note')) + '</div></div>' :
     '<div class="cam" id="cam"><video id="camVideo" playsinline muted autoplay></video><img id="camShot" alt="" hidden><div class="cam-guide" id="camGuide"></div><div class="cam-msg" id="camMsg">' + esc(t('cam_starting')) + '</div></div>' +
@@ -3017,7 +3176,8 @@ function updateSubmit() {
   var ck = S.ck, b = $('#btnSubmit');
   if (!ck || !b) return;
   var f = S.home.flags;
-  b.disabled = (f.requirePhoto && !ck.noPhoto && !ck.photo) || (f.requireGps && ck.lat === null);
+  b.disabled = !Net.ok || (f.requirePhoto && !ck.noPhoto && !ck.photo) || (f.requireGps && ck.lat === null);
+  var nb = $('#ckNet'); if (nb) nb.hidden = Net.ok;
 }
 function stampPhoto(g, w, h) {
   var band = Math.round(h * 0.2);
@@ -3092,6 +3252,7 @@ ACT.submitCheck = function (btn) {
   var ck = S.ck;
   var reason = $('#ckReason') ? $('#ckReason').value.trim() : '';
   if (ck.action === 'OUT' && !$('#reasonBox').hidden && reason.length < 3) { toast(t('e_REASON_REQUIRED_short'), 'warn'); $('#ckReason').focus(); return; }
+  if (!Net.ok || navigator.onLine === false) { Net.set(false); toast(t(ck.action === 'IN' ? 'net_block_in' : 'net_block_out'), 'bad'); return; } // v4.7
   withBtn(btn, async function () {
     Wait.show(t(ck.action === 'IN' ? 'wait_in' : 'wait_out'), t(ck.noPhoto ? (S.home.flags.requireGps ? 'np_wait_gps' : 'np_wait') : 'wait_photo'));
     try {
@@ -6588,6 +6749,7 @@ function drawSettings() {
   if (id === 'approvals') html += approvalPanel(d.approval);
   if (id === 'roles') html += (d.roles && d.roles.ci ? '<div id="ciBox">' + ciPanel(d.roles.ci) + '</div>' : '') + '<div id="rpBox">' + rolesPanel(d.roles) + '</div>' + (d.roles && d.roles.uc ? '<div id="ucBox">' + ucPanel(d.roles.uc) + '</div>' : '');
   if (id === 'features' && d.roles && d.roles.ci) html += '<div class="note info" style="margin-top:14px">' + icon('login') + '<div>' + esc(t('ft_ci_note')) + ' <a href="#/admin/settings/roles">' + esc(t('ft_ci_go')) + '</a></div></div>';
+  if (id === 'wrfb') html += wrfbPanels(d); // v4.7
   if (id === 'storage') html += '<div id="stoBox">' + skel(6) + '</div>';
   if (id === 'photos') html += pmPanels();
   if (id === 'backup') html += backupPanels(d);
@@ -7634,7 +7796,7 @@ var Mock = (function () {
     if (add.length && base.indexOf('admin') === -1) base = base.concat(['admin', 'viewTeam']);
     var out = base.concat(add);
     if (ucFor(role, out).length) out.push('userCenter'); // v4.5
-    return out;
+    return out.concat(v47Perms(role)); // v4.7
   }
   /** v4.5 User Center (Demo ដូច Server) */
   var UC_SEC = ['account', 'signin', 'attend', 'leave', 'dayoff', 'notes', 'activity'], UC_ROLES = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD'];
@@ -7656,7 +7818,7 @@ var Mock = (function () {
     return { id: e.id, name: e.name, position: e.position, team: e.team, role: r, roleLabel: ROLE_LABEL[r], perms: permsOf(r), site: e.site || '', telegramLinked: !!e.tg, initials: initials(e.name), home: homeStatus(e), staffId: e.staffId || '',
       avatar: e.avatar || '', deviceLock: devLocked(e), deviceBound: !!e.dev, idleMin: Math.max(0, +st().ADMIN_IDLE_MIN || 0), lastLogin: e.lastLogin || '',
       quickAllowed: on('QUICK_UNLOCK'), quick: on('QUICK_UNLOCK') && e.quick && e.quick.tv === (e.tv || 0) ? e.quick.type : '', lockMin: Math.max(1, +st().QUICK_LOCK_MIN || 5),
-      noCheckin: r === 'SUPER_ADMIN', rosterOnly: rosterOnlyD(e), ciMode: ciModeD(e) };
+      noCheckin: r === 'SUPER_ADMIN', rosterOnly: rosterOnlyD(e), ciMode: ciModeD(e), shiftBy: sbModeD(e) };
   }
   /** v4.3 ចំណាំ HR (Demo) */
   function noteSum(c) {
@@ -7980,19 +8142,21 @@ var Mock = (function () {
     home: function (c) {
       var me = c.emp, d = new Date(), t0 = ymd(d), s = db.state[me.id] || { active: false };
       if (s.active && (d - new Date(s.inAt)) / 3600000 > +st().AUTO_CLOSE_HOURS) closeStale(me, s, d);
-      var rt = liveCode(me.id, t0), lockedShift = CODE_SHIFT[shiftCode(me.id, t0, d)] || '';
+      var rt = liveCode(me.id, t0), lockedShift = CODE_SHIFT[shiftCode(me.id, t0, d)] || '', planShift = lockedShift, byTime = sbModeD(me) === 'TIME';
+      if (byTime) lockedShift = '';
       var shift = s.active ? s.shiftKey : (lockedShift || suggest(d)), sd = s.active ? s.shiftDate : t0;
       var logs = db.logs.filter(function (l) { return live(l) && l.empId === me.id && (l.shiftDate === sd || l.date === sd); }).map(function (l) { return { time: l.time, date: l.date, shiftDate: l.shiftDate, action: l.action, status: l.status, shift: l.shift, lateMin: l.lateMin, earlyMin: l.earlyMin }; });
       return { profile: profile(me), now: d.toISOString(), today: t0, state: { active: !!s.active, shiftKey: s.active ? s.shiftKey : '', shiftDate: s.active ? s.shiftDate : '', inAt: s.active ? s.inAt : '' },
-        shift: shift, shiftDate: sd, shiftStart: at(sd, SH[shift].start).toISOString(), shiftEnd: shiftEnd(sd, shift).toISOString(), shiftLocked: !!s.active || (!!lockedShift && !on('SHIFT_PICK')), rosterShift: lockedShift,
+        shift: shift, shiftDate: sd, shiftStart: at(sd, SH[shift].start).toISOString(), shiftEnd: shiftEnd(sd, shift).toISOString(), shiftLocked: !!s.active || byTime || (!!lockedShift && !on('SHIFT_PICK')), rosterShift: lockedShift,
         allowedShifts: Object.keys(SH), shifts: SH,
-        roster: { today: rt, tomorrow: liveCode(me.id, addDays(t0, 1)), offToday: !lockedShift && !!rt && offCodes().indexOf(rt) !== -1, week: [0, 1, 2, 3, 4, 5, 6].map(function (i) { var ds = addDays(t0, i); return { date: ds, code: liveCode(me.id, ds) }; }) },
+        roster: { today: rt, tomorrow: liveCode(me.id, addDays(t0, 1)), offToday: !planShift && !!rt && offCodes().indexOf(rt) !== -1, week: [0, 1, 2, 3, 4, 5, 6].map(function (i) { var ds = addDays(t0, i); return { date: ds, code: liveCode(me.id, ds) }; }) },
         flags: { checkinEnabled: on('CHECKIN_ENABLED'), leaveEnabled: on('LEAVE_ENABLED'), requirePhoto: on('REQUIRE_PHOTO') && ciModeD(me) === 'PHOTO', noPhoto: ciModeD(me) === 'NOPHOTO', rosterOnly: rosterOnlyD(me), requireGps: on('REQUIRE_GPS'), systemOpen: on('SYSTEM_OPEN'), telegramBot: st().TG_BOT_USERNAME, l2Days: +st().L2_THRESHOLD_DAYS, appUrl: st().APP_URL, swapEnabled: on('SWAP_ENABLED'), homeAuto: on('HOME_AUTO'),
           phoneOnly: on('CHECKIN_PHONE_ONLY') && PROTECTED.indexOf(roleOf(me)) === -1, noCheckin: roleOf(me) === 'SUPER_ADMIN', confirmMin: Math.min(60, Math.max(0, +st().CONFIRM_GRACE_MIN || 0)) },
         announcement: st().ANNOUNCEMENT, graceMin: +st().GRACE_MIN, todayLogs: logs, leaveTypes: lt(), pendingForMe: c.perms.indexOf('admin') !== -1 ? pendingFor(c) : 0,
         pendingBy: c.perms.indexOf('admin') !== -1 ? pendingBy(c) : { leave: 0, swap: 0, home: 0 },
         swapAsk: db.swaps.filter(function (r) { return !r.deleted && r.status === 'WAIT_PEER' && r.partnerId === me.id; }).length,
-        unread: db.notifs.filter(function (n) { return n.empId === me.id && !n.read; }).length, codeColors: colors() };
+        unread: db.notifs.filter(function (n) { return n.empId === me.id && !n.read; }).length, codeColors: colors(),
+        shiftBy: byTime ? 'TIME' : 'ROSTER', planShift: planShift, wrDue: wrDueD(c), inbox: { wr: wrNewD(c), fb: fbNewD(c) } };
     },
     ping: function (c) {
       var mine = db.notifs.filter(function (n) { return n.empId === c.emp.id && !n.read; });
@@ -8036,6 +8200,7 @@ var Mock = (function () {
         if (cd && offCodes().indexOf(cd) !== -1) throw E('OFF_DAY', 'Today is your day off / leave (' + cd + '), so you cannot check in', { code: cd });
         k = CODE_SHIFT[cd] || '';
         var picked = SH[d.shift] ? d.shift : '';
+        if (sbModeD(me) === 'TIME') { var bt = suggest(now2); if (k && bt !== k) flags.push('SHIFT_CHANGED'); k = bt; picked = ''; } // v4.7
         if (k && picked && picked !== k && on('SHIFT_PICK')) { k = picked; flags.push('SHIFT_CHANGED'); }
         if (!k) k = picked || suggest(now2);
         sd = t0; if (pp(now2).H < 4 && +SH[k].start.slice(0, 2) >= 17) sd = addDays(t0, -1);
@@ -8198,8 +8363,9 @@ var Mock = (function () {
     ciSave: function (c, d) {
       var src = d.ci || {}, cur = ciMapD(), out = {}, diff = [];
       CI_ROLES_D.forEach(function (r) { var v = src.hasOwnProperty(r) ? src[r] : cur[r]; if (CI_MODES_D.indexOf(v) === -1) throw E('BAD_RULE', 'Unknown check-in mode: ' + v); out[r] = v; if (v !== cur[r]) diff.push(ROLE_LABEL[r] + ': ' + cur[r] + ' → ' + v); });
+      if (d.shift) { var sb = sbMapD(); SB_ROLES_D.forEach(function (r) { if (d.shift.hasOwnProperty(r)) { if (['ROSTER', 'TIME'].indexOf(d.shift[r]) === -1) throw E('BAD_RULE', 'Unknown shift mode'); if (d.shift[r] !== sb[r]) diff.push(ROLE_LABEL[r] + ': shift ' + (d.shift[r] === 'TIME' ? 'by check-in time' : 'by roster')); sb[r] = d.shift[r]; } }); st().SHIFT_BY_ROLE = JSON.stringify(sb); }
       st().CHECKIN_ROLES = JSON.stringify(out); audit(c, 'CHECKIN_RULES', 'roles', diff.join(' · ') || 'No change');
-      return { ci: ciMapD() };
+      return { ci: ciMapD(), shift: sbMapD() };
     },
     alertSave: function (c, d) {
       var src = d.alerts || {}, cur = caRulesD(), kinds = {}, to = cur.to;
@@ -8744,8 +8910,9 @@ var Mock = (function () {
           perms: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = rolePerms(r); }); return o; })(),
           defaults: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = (PERMS[r] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; }); }); return o; })(),
           uc: { map: ucMap(), sections: UC_SEC, roles: UC_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: JSON.parse(JSON.stringify(Object.assign({ MANAGER: [], HR: [], EXECUTIVE: [], TEAM_LEAD: [], SHIFT_LEAD: [] }, UC_DEF))) },
-          ci: { map: ciMapD(), modes: CI_MODES_D, roles: CI_ROLES_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: (function () { var o = {}; CI_ROLES_D.forEach(function (r) { o[r] = CI_DEF_D[r] || 'PHOTO'; }); return o; })() } } : null,
+          ci: { map: ciMapD(), shift: sbMapD(), shiftModes: ['ROSTER', 'TIME'], modes: CI_MODES_D, roles: CI_ROLES_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: (function () { var o = {}; CI_ROLES_D.forEach(function (r) { o[r] = CI_DEF_D[r] || 'PHOTO'; }); return o; })() } } : null,
         alerts: c.perms.indexOf('secrets') !== -1 ? caInfoD() : null,
+        wr: c.role === 'SUPER_ADMIN' ? wrInfoD() : null, fb: c.role === 'SUPER_ADMIN' ? fbInfoD() : null,
         backup: c.perms.indexOf('secrets') !== -1 ? bkInfo() : null,
         reset: c.perms.indexOf('secrets') !== -1 ? { at: db.resetAt || '', by: db.resetBy || '', word: 'RESET', backupHours: 24 } : null,
         push: { ready: false } };
@@ -8983,6 +9150,260 @@ var Mock = (function () {
     dataReqDelete: function (c, d) { var r = db.reqs.filter(function (x) { return x.reqId === d.reqId; })[0]; if (!r) throw E('NOT_FOUND', 'Request not found'); r.deleted = !d.restore; audit(c, d.restore ? 'DATA_RESTORE' : 'DATA_DELETE', r.reqId, d.why || ''); notify(r.empId, d.restore ? '✏️ Admin restored your leave request' : '✏️ Admin deleted your leave request', d.why || '', '/leave'); return { done: true }; }
   };
 
+  // v4.7 Demo: វេនតាមម៉ោង · របាយការណ៍ការងារ · មតិអនាមិក · កំណត់ចំណាំផ្ទាល់ខ្លួន (ដូច Server)
+  var SB_ROLES_D = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD', 'STAFF'];
+  function sbMapD() { var o = {}, out = {}; try { o = JSON.parse(st().SHIFT_BY_ROLE || '{}') || {}; } catch (e) {} SB_ROLES_D.forEach(function (r) { out[r] = o[r] === 'TIME' ? 'TIME' : 'ROSTER'; }); return out; }
+  function sbModeD(e) { var r = roleOf(e); return r === 'SUPER_ADMIN' ? 'ROSTER' : sbMapD()[r]; }
+  var WR_T_D = ['DAILY', 'WEEKLY', 'MONTHLY'], WR_SEND_D = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD', 'STAFF'], WR_REV_D = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD'];
+  var WR_DEF_D = { send: { EXECUTIVE: ['WEEKLY', 'MONTHLY'], TEAM_LEAD: ['DAILY', 'WEEKLY', 'MONTHLY'], SHIFT_LEAD: ['DAILY'] }, review: ['MANAGER', 'EXECUTIVE'] };
+  var WR_LBL_D = { DAILY: 'Daily report', WEEKLY: 'Weekly report', MONTHLY: 'Monthly report' }, WST_LBL_D = { NEW: 'New', SEEN: 'Seen', FOLLOW: 'Following up', DONE: 'Done' };
+  var FB_T_D = ['WORK', 'TEAM', 'SCHEDULE', 'SYSTEM', 'IDEA', 'OTHER'], FB_READ_D = ['MANAGER', 'HR', 'EXECUTIVE'];
+  function wrRulesD() {
+    var o = {}; try { o = JSON.parse(st().WORK_REPORTS || 'null'); } catch (e) {}
+    if (!o) o = WR_DEF_D;
+    var send = {}; WR_SEND_D.forEach(function (r) { send[r] = WR_T_D.filter(function (t) { return o.send && Array.isArray(o.send[r]) && o.send[r].indexOf(t) !== -1; }); });
+    return { send: send, review: WR_REV_D.filter(function (r) { return Array.isArray(o.review) && o.review.indexOf(r) !== -1; }) };
+  }
+  function fbRulesD() { var o = {}; try { o = JSON.parse(st().FEEDBACK || 'null'); } catch (e) {} if (!o) o = { on: true, read: ['MANAGER'] }; return { on: o.on !== false, read: FB_READ_D.filter(function (r) { return Array.isArray(o.read) && o.read.indexOf(r) !== -1; }) }; }
+  function v47Perms(role) {
+    var wr = wrRulesD(), fb = fbRulesD(), out = [];
+    if (role !== 'SUPER_ADMIN' && (wr.send[role] || []).length) out.push('wrSend');
+    if (role === 'SUPER_ADMIN' || wr.review.indexOf(role) !== -1) out.push('wrReview');
+    if (fb.on && role !== 'SUPER_ADMIN') out.push('fbSend');
+    if (role === 'SUPER_ADMIN' || (fb.on && fb.read.indexOf(role) !== -1)) out.push('fbRead');
+    return out;
+  }
+  function wrDb() {
+    if (db.wr) return db.wr;
+    var t0 = today(), y = addDays(t0, -1), wk = wrWeekD(addDays(t0, -7)), ago = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+    db.wr = [
+      { id: 'WR' + tok(8), empId: 'SS01', type: 'DAILY', period: y, done: 'Checked all Banking shift handovers.\nTrained 2 new operators on the deposit check.', issues: 'Two operators had no internet for 40 minutes at night.', plan: 'Ask IT for a backup line.', status: 'NEW', at: ago(14), editedAt: '', seenBy: '', thread: [], lastAt: ago(14) },
+      { id: 'WR' + tok(8), empId: 'CT02', type: 'DAILY', period: y, done: 'Chat queue under 2 minutes all shift.', issues: '', plan: 'Same plan tomorrow.', status: 'SEEN', at: ago(16), editedAt: '', seenBy: 'Pich Sothea', thread: [], lastAt: ago(16) },
+      { id: 'WR' + tok(8), empId: 'EX01', type: 'WEEKLY', period: wk, done: 'All teams met their targets.\nRoster for next month is 80% done.', issues: '', plan: 'Finish the roster by Friday.', status: 'FOLLOW', at: ago(80), editedAt: '', seenBy: 'Pich Sothea',
+        thread: [{ a: 0, by: 'Pich Sothea', role: 'Manager', at: ago(70), text: 'Good. Please share the roster draft with HR first.', st: 'FOLLOW', k: 'MG01' }], lastAt: ago(70) }
+    ];
+    return db.wr;
+  }
+  function fbDb() {
+    if (db.fb) return db.fb;
+    var ago = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+    db.fb = [
+      { id: 'FB' + tok(12), empId: 'OB02', topic: 'SCHEDULE', text: 'Night shift swaps are often approved very late. Could leads answer within one day?', at: ago(30), day: ymd(new Date(Date.now() - 30 * 3600000)), status: 'NEW', thread: [], lastAt: ago(30), told: 'TRUE' },
+      { id: 'FB' + tok(12), empId: 'OC03', topic: 'IDEA', text: 'A short weekly tips message for chat operators would help new staff.', at: ago(60), day: ymd(new Date(Date.now() - 60 * 3600000)), status: 'DONE',
+        thread: [{ by: 'Pich Sothea', role: 'Manager', at: ago(50), text: 'Thank you. We start this Monday.', st: 'DONE' }], lastAt: ago(50), told: 'TRUE' }
+    ];
+    return db.fb;
+  }
+  function mnDb() { return db.mn || (db.mn = []); }
+  function wrWeekD(ds) { var wd = at(ds, '12:00').getUTCDay(); return addDays(ds, -((wd + 6) % 7)); }
+  function wrNowD(t, d0) { return t === 'DAILY' ? d0 : t === 'MONTHLY' ? d0.slice(0, 7) : wrWeekD(d0); }
+  function wrOkD(t, p, d0) {
+    p = String(p || '');
+    if (t === 'MONTHLY') return /^\d{4}-\d{2}$/.test(p) && p <= d0.slice(0, 7) && p >= shiftMonth(d0.slice(0, 7), -2);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p)) return false;
+    if (t === 'DAILY') return p <= d0 && p >= addDays(d0, -7);
+    return p === wrWeekD(p) && p <= d0 && p >= addDays(wrWeekD(d0), -28);
+  }
+  function wrTypesD(e) { var r = roleOf(e); return r === 'SUPER_ADMIN' || e.status !== 'Active' ? [] : (wrRulesD().send[r] || []); }
+  function wrCanD(v, author) {
+    if (!v || !author || v.id === author.id || v.status !== 'Active') return false;
+    var vr = roleOf(v); if (vr === 'SUPER_ADMIN') return true;
+    return wrRulesD().review.indexOf(vr) !== -1 && (RANK[vr] || 0) > (RANK[roleOf(author)] || 0);
+  }
+  function wrOutD(r, full) {
+    var e = empById(r.empId) || {}, o = { id: r.id, type: r.type, period: r.period, status: r.status, at: r.at, editedAt: r.editedAt, lastAt: r.lastAt, name: e.name || '—', role: ROLE_LABEL[roleOf(e)] || '', seenBy: r.seenBy, n: r.thread.length,
+      issues: !!r.issues, preview: String(r.done).split('\n')[0].slice(0, 160), position: e.position, site: e.site || '', team: e.team || '', staffId: e.staffId || '', avatar: e.avatar || '', initials: initials(e.name || '?') };
+    if (full) { o.done = r.done; o.issues = r.issues; o.plan = r.plan; o.thread = r.thread.map(function (x) { return { a: x.a, by: x.by, role: x.role, at: x.at, text: x.text, st: x.st || '' }; }); }
+    return o;
+  }
+  function wrDueD(c, rows) {
+    var e = c.emp, types = wrTypesD(e), d0 = today(), wd = at(d0, '12:00').getUTCDay(), out = [];
+    if (c.perms.indexOf('wrSend') === -1) return out;
+    rows = rows || wrDb().filter(function (r) { return r.empId === e.id && !r.deleted; });
+    types.forEach(function (t) {
+      if (t === 'DAILY') { var cd = liveCode(e.id, d0); if (cd && offCodes().indexOf(cd) !== -1) return; }
+      if (t === 'WEEKLY' && [5, 6, 0].indexOf(wd) === -1) return;
+      if (t === 'MONTHLY' && +d0.slice(8, 10) < 25) return;
+      var p = wrNowD(t, d0);
+      if (!rows.some(function (r) { return r.type === t && r.period === p; })) out.push({ type: t, period: p });
+    });
+    return out;
+  }
+  function wrMineD(c) {
+    var d0 = today(), rows = wrDb().filter(function (r) { return r.empId === c.emp.id && !r.deleted; }).sort(function (a, b) { return String(b.lastAt).localeCompare(a.lastAt); });
+    var now0 = {}; WR_T_D.forEach(function (t) { now0[t] = wrNowD(t, d0); });
+    return { types: wrTypesD(c.emp), due: wrDueD(c, rows), now: now0, today: d0, list: rows.map(function (r) { return wrOutD(r, false); }) };
+  }
+  function wrFindD(id) { var r = wrDb().filter(function (x) { return x.id === id && !x.deleted; })[0]; if (!r) throw E('NOT_FOUND', 'Report not found'); return r; }
+  function wrNewD(c) { if (c.perms.indexOf('wrReview') === -1) return 0; return wrDb().filter(function (r) { return !r.deleted && r.status === 'NEW' && wrCanD(c.emp, empById(r.empId)); }).length; }
+  function wrInfoD() {
+    var R = wrRulesD(), def = {}; WR_SEND_D.forEach(function (r) { def[r] = (WR_DEF_D.send[r] || []).slice(); });
+    return { send: R.send, review: R.review, types: WR_T_D, sendRoles: WR_SEND_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), reviewRoles: WR_REV_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: { send: def, review: WR_DEF_D.review.slice() } };
+  }
+  function fbOutD(r, sa, mine) {
+    var o = { id: r.id, topic: r.topic, text: r.text, day: r.day, status: r.status, n: r.thread.length,
+      thread: r.thread.map(function (x) { return x.s ? { s: 1, day: x.day, at: sa || mine ? x.at : '', text: x.text } : { by: x.by, role: x.role, at: x.at, text: x.text, st: x.st || '' }; }) };
+    if (sa || mine) o.at = r.at;
+    if (sa) { var e = empById(r.empId) || {}; o.from = { name: e.name || '—', position: e.position || '', staffId: e.staffId || '' }; }
+    return o;
+  }
+  function fbMineD(c) {
+    var rows = fbDb().filter(function (r) { return r.empId === c.emp.id && !r.deleted; }).sort(function (a, b) { return String(b.lastAt).localeCompare(a.lastAt); });
+    return { on: fbRulesD().on, topics: FB_T_D, max: 5, list: rows.map(function (r) { return fbOutD(r, false, true); }) };
+  }
+  function fbFindD(id) { var r = fbDb().filter(function (x) { return x.id === id && !x.deleted; })[0]; if (!r) throw E('NOT_FOUND', 'Feedback not found'); return r; }
+  function fbNewD(c) { if (c.perms.indexOf('fbRead') === -1) return 0; return fbDb().filter(function (r) { return !r.deleted && r.status === 'NEW' && r.told; }).length; }
+  function fbReadersD() { var R = fbRulesD(); return db.emps.filter(function (e) { return e.status === 'Active' && R.read.indexOf(roleOf(e)) !== -1; }).map(function (e) { return e.id; }); }
+  function fbInfoD() { var R = fbRulesD(); return { on: R.on, read: R.read, roles: FB_READ_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: { on: true, read: ['MANAGER'] } }; }
+  function fbListD(c, d) {
+    var sa = c.role === 'SUPER_ADMIN', status = d.status || 'OPEN', topic = FB_T_D.indexOf(d.topic) !== -1 ? d.topic : '';
+    var all = fbDb().filter(function (r) { return !r.deleted && (sa || r.told); }), counts = { NEW: 0, FOLLOW: 0 };
+    all.forEach(function (r) { if (counts.hasOwnProperty(r.status)) counts[r.status]++; });
+    var rows = all.filter(function (r) { return (!topic || r.topic === topic) && (status === 'ALL' || (status === 'OPEN' ? r.status !== 'DONE' : r.status === status)); }).sort(function (a, b) { return String(b.lastAt).localeCompare(a.lastAt); });
+    return { list: rows.map(function (r) { return fbOutD(r, sa, false); }), total: rows.length, counts: counts, sa: sa, topics: FB_T_D, pending: 0 };
+  }
+  function mnOutD(r) { return { id: r.id, title: r.title, text: r.text, color: r.color, pinned: !!r.pinned, remind: r.remind || '', reminded: !!r.reminded, at: r.at, editedAt: r.editedAt || r.at }; }
+  function mnListD(c) {
+    var rows = mnDb().filter(function (r) { return r.empId === c.emp.id; }).sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.editedAt || b.at).localeCompare(a.editedAt || a.at); });
+    return { notes: rows.map(mnOutD), max: 300, colors: ['', 'amber', 'blue', 'green', 'rose', 'violet'] };
+  }
+  function longD(v, max) { return String(v === undefined || v === null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').trim().slice(0, max); }
+  Object.assign(ACTS, { wrMine: 'wrSend', wrSave: 'wrSend', wrDelete: 'wrSend', wrGet: '', wrReply: '', wrList: 'wrReview', wrRulesSave: 'secrets',
+    fbMine: 'fbSend', fbPost: 'fbSend', fbAdd: 'fbSend', fbList: 'fbRead', fbGet: 'fbRead', fbReply: 'fbRead', fbHide: 'secrets', fbRulesSave: 'secrets',
+    myNotes: '', myNoteSave: '', myNotePin: '', myNoteDelete: '' });
+  CONFIRM.wrRulesSave = 1; CONFIRM.fbRulesSave = 1; CONFIRM.fbHide = 1;
+  Object.assign(H, {
+    wrMine: function (c) { return wrMineD(c); },
+    wrSave: function (c, d) {
+      var me = c.emp, d0 = today(), now0 = new Date().toISOString(), type = WR_T_D.indexOf(d.type) !== -1 ? d.type : '';
+      var done = longD(d.done, 2000), issues = longD(d.issues, 2000), plan = longD(d.plan, 2000);
+      if (done.length < 3) throw E('MISSING', 'Please write what you did');
+      if (d.id) {
+        var r = wrFindD(d.id);
+        if (r.empId !== me.id) throw E('NOT_FOUND', 'Report not found');
+        if (r.status !== 'NEW') throw E('REPORT_READ', 'Your manager already opened this report. Add a comment instead');
+        Object.assign(r, { done: done, issues: issues, plan: plan, editedAt: now0, lastAt: now0 }); audit(c, 'WREPORT_EDIT', r.id, WR_LBL_D[r.type] + ' · ' + r.period);
+        return wrMineD(c);
+      }
+      if (wrTypesD(me).indexOf(type) === -1) throw E('NO_PERMISSION', 'Your role does not send this report');
+      if (!wrOkD(type, d.period, d0)) throw E('BAD_PERIOD', 'Please pick a period from the list');
+      var same = wrDb().filter(function (x) { return !x.deleted && x.empId === me.id && x.type === type && x.period === d.period; })[0];
+      if (same) throw E('ALREADY_SENT', 'You already sent this report. Open it to add a comment', { id: same.id });
+      var nr = { id: 'WR' + tok(8), empId: me.id, type: type, period: d.period, done: done, issues: issues, plan: plan, status: 'NEW', at: now0, editedAt: '', seenBy: '', thread: [], lastAt: now0 };
+      wrDb().push(nr); audit(c, 'WREPORT_SEND', nr.id, WR_LBL_D[type] + ' · ' + d.period);
+      var to = db.emps.filter(function (x) { return wrCanD(x, me); }), ids = to.filter(function (x) { return roleOf(x) !== 'SUPER_ADMIN'; });
+      (ids.length ? ids : to).forEach(function (x) { notify(x.id, WR_LBL_D[type] + ' · ' + me.name, (issues ? 'Needs help · ' : '') + done.split('\n')[0].slice(0, 140), '/admin/wreports?id=' + nr.id, 'WREPORT'); });
+      return wrMineD(c);
+    },
+    wrDelete: function (c, d) {
+      var r = wrFindD(d.id);
+      if (r.empId !== c.emp.id) throw E('NOT_FOUND', 'Report not found');
+      if (r.status !== 'NEW') throw E('REPORT_READ', 'Your manager already opened this report, so it cannot be deleted');
+      r.deleted = true; audit(c, 'WREPORT_DELETE', r.id, WR_LBL_D[r.type] + ' · ' + r.period);
+      return wrMineD(c);
+    },
+    wrGet: function (c, d) {
+      var r = wrFindD(d.id), a = empById(r.empId), acc = r.empId === c.emp.id ? 'author' : wrCanD(c.emp, a) ? 'reviewer' : '';
+      if (!acc) throw E('NOT_FOUND', 'Report not found');
+      if (acc === 'reviewer' && r.status === 'NEW') { r.status = 'SEEN'; r.seenBy = c.emp.name; }
+      return { report: wrOutD(r, true), me: acc };
+    },
+    wrReply: function (c, d) {
+      var r = wrFindD(d.id), a = empById(r.empId), acc = r.empId === c.emp.id ? 'author' : wrCanD(c.emp, a) ? 'reviewer' : '';
+      if (!acc) throw E('NOT_FOUND', 'Report not found');
+      var text = longD(d.text, 1000), stt = acc === 'reviewer' && (d.status === 'FOLLOW' || d.status === 'DONE') ? d.status : '';
+      if (!text && !stt) throw E('MISSING', 'Please write a comment');
+      var now0 = new Date().toISOString(), entry = { a: acc === 'author' ? 1 : 0, by: c.emp.name, role: ROLE_LABEL[c.role], at: now0, text: text, st: stt, k: c.emp.id };
+      r.thread.push(entry); r.lastAt = now0; if (stt) r.status = stt; else if (acc === 'reviewer' && r.status === 'NEW') r.status = 'SEEN';
+      audit(c, stt ? 'WREPORT_STATUS' : 'WREPORT_COMMENT', r.id, WR_LBL_D[r.type] + (stt ? ' · ' + WST_LBL_D[stt] : ''));
+      if (acc === 'reviewer') notify(r.empId, WR_LBL_D[r.type] + ' · ' + (stt ? WST_LBL_D[stt] : 'New comment'), (c.emp.name + ': ' + (text || WST_LBL_D[stt])).slice(0, 160), '/wreports?id=' + r.id, 'WREPORT');
+      else r.thread.filter(function (x) { return !x.a && x.k; }).map(function (x) { return x.k; }).filter(function (k, i, s) { return s.indexOf(k) === i; }).forEach(function (k) { notify(k, WR_LBL_D[r.type] + ' · ' + c.emp.name, 'New comment: ' + text.slice(0, 160), '/admin/wreports?id=' + r.id, 'WREPORT'); });
+      return { report: wrOutD(r, true), me: acc };
+    },
+    wrList: function (c, d) {
+      var type = WR_T_D.indexOf(d.type) !== -1 ? d.type : '', status = d.status || '', q = String(d.q || '').trim().toLowerCase(), from = addDays(today(), -30);
+      var all = wrDb().filter(function (r) { return !r.deleted && wrCanD(c.emp, empById(r.empId)); }), counts = { NEW: 0, FOLLOW: 0, help: 0 };
+      all.forEach(function (r) { if (counts.hasOwnProperty(r.status)) counts[r.status]++; if (r.issues && r.status !== 'DONE') counts.help++; });
+      var rows = all.filter(function (r) {
+        if (type && r.type !== type) return false;
+        if (status === 'OPEN' ? r.status === 'DONE' : (status && r.status !== status)) return false;
+        if (d.help && !(r.issues && r.status !== 'DONE')) return false;
+        if (!status && !d.help && ymd(new Date(r.at)) < from) return false;
+        var e = empById(r.empId) || {};
+        return !q || (e.name + ' ' + e.position + ' ' + r.done + ' ' + r.issues + ' ' + r.plan).toLowerCase().indexOf(q) !== -1;
+      }).sort(function (a, b) { return String(b.lastAt).localeCompare(a.lastAt); });
+      var d0 = today(), missing = [];
+      WR_T_D.forEach(function (t) {
+        var p = wrNowD(t, d0), people = [], n = 0;
+        db.emps.forEach(function (e) {
+          if (wrTypesD(e).indexOf(t) === -1 || !wrCanD(c.emp, e)) return;
+          if (t === 'DAILY') { var cd = liveCode(e.id, d0); if (cd && offCodes().indexOf(cd) !== -1) return; }
+          n++;
+          if (!all.some(function (r) { return r.empId === e.id && r.type === t && r.period === p; })) people.push({ name: e.name, position: e.position, site: e.site || '' });
+        });
+        if (n) missing.push({ type: t, period: p, expected: n, people: people });
+      });
+      return { list: rows.map(function (r) { return wrOutD(r, false); }), total: rows.length, counts: counts, missing: missing };
+    },
+    wrRulesSave: function (c, d) {
+      var src = d.wr || {}, cur = wrRulesD(), send = {};
+      WR_SEND_D.forEach(function (r) { var v = src.send && src.send.hasOwnProperty(r) ? src.send[r] : cur.send[r]; if (!Array.isArray(v) || v.some(function (x) { return WR_T_D.indexOf(x) === -1; })) throw E('BAD_RULE', 'Unknown report type'); send[r] = WR_T_D.filter(function (x) { return v.indexOf(x) !== -1; }); });
+      var review = Array.isArray(src.review) ? src.review : cur.review;
+      if (review.some(function (r) { return WR_REV_D.indexOf(r) === -1; })) throw E('BAD_RULE', 'This role cannot read reports');
+      st().WORK_REPORTS = JSON.stringify({ send: send, review: WR_REV_D.filter(function (r) { return review.indexOf(r) !== -1; }) }); audit(c, 'WORK_REPORT_RULES', 'roles', 'Saved');
+      return { wr: wrInfoD() };
+    },
+    fbMine: function (c) { return fbMineD(c); },
+    fbPost: function (c, d) {
+      if (!fbRulesD().on) throw E('FEATURE_OFF', 'Feedback is turned off');
+      var text = longD(d.text, 1500), topic = FB_T_D.indexOf(d.topic) !== -1 ? d.topic : 'OTHER', d0 = today();
+      if (text.length < 5) throw E('MISSING', 'Please write your feedback');
+      if (fbDb().filter(function (r) { return r.empId === c.emp.id && r.day === d0; }).length >= 5) throw E('LIMIT', 'You can send up to 5 feedback messages a day');
+      var now0 = new Date().toISOString();
+      fbDb().push({ id: 'FB' + tok(12), empId: c.emp.id, topic: topic, text: text, at: now0, day: d0, status: 'NEW', thread: [], lastAt: now0, told: 'TRUE' });
+      fbReadersD().forEach(function (id) { notify(id, 'New anonymous feedback', '1 new message', '/admin/feedback', 'FEEDBACK'); });
+      return fbMineD(c);
+    },
+    fbAdd: function (c, d) {
+      var r = fbFindD(d.id), text = longD(d.text, 1500);
+      if (r.empId !== c.emp.id) throw E('NOT_FOUND', 'Feedback not found');
+      if (text.length < 2) throw E('MISSING', 'Please write your message');
+      var now0 = new Date().toISOString();
+      r.thread.push({ s: 1, at: now0, day: today(), text: text }); r.lastAt = now0; r.status = 'NEW';
+      return fbMineD(c);
+    },
+    fbList: function (c, d) { return fbListD(c, d); },
+    fbGet: function (c, d) { var r = fbFindD(d.id); if (r.status === 'NEW') r.status = 'SEEN'; return { item: fbOutD(r, c.role === 'SUPER_ADMIN', false), sa: c.role === 'SUPER_ADMIN' }; },
+    fbReply: function (c, d) {
+      var r = fbFindD(d.id), text = longD(d.text, 1000), stt = d.status === 'FOLLOW' || d.status === 'DONE' ? d.status : '';
+      if (!text && !stt) throw E('MISSING', 'Please write a reply');
+      var now0 = new Date().toISOString();
+      r.thread.push({ by: c.emp.name, role: ROLE_LABEL[c.role], at: now0, text: text, st: stt }); r.lastAt = now0; if (stt) r.status = stt; else if (r.status === 'NEW') r.status = 'SEEN';
+      audit(c, stt ? 'FEEDBACK_STATUS' : 'FEEDBACK_REPLY', r.id, stt ? WST_LBL_D[stt] : 'Reply');
+      notify(r.empId, stt ? 'Your feedback: ' + WST_LBL_D[stt] : 'Reply to your feedback', (text || WST_LBL_D[stt]).slice(0, 160), '/feedback?id=' + r.id, 'FEEDBACK');
+      return { item: fbOutD(r, c.role === 'SUPER_ADMIN', false), sa: c.role === 'SUPER_ADMIN' };
+    },
+    fbHide: function (c, d) { var r = fbFindD(d.id); r.deleted = true; audit(c, 'FEEDBACK_HIDE', r.id, 'Hidden'); return fbListD(c, d); },
+    fbRulesSave: function (c, d) {
+      var src = d.fb || {}, cur = fbRulesD(), read = Array.isArray(src.read) ? src.read : cur.read;
+      if (read.some(function (r) { return FB_READ_D.indexOf(r) === -1; })) throw E('BAD_RULE', 'This role cannot read feedback');
+      st().FEEDBACK = JSON.stringify({ on: typeof src.on === 'boolean' ? src.on : cur.on, read: FB_READ_D.filter(function (r) { return read.indexOf(r) !== -1; }) }); audit(c, 'FEEDBACK_RULES', 'roles', 'Saved');
+      return { fb: fbInfoD() };
+    },
+    myNotes: function (c) { return mnListD(c); },
+    myNoteSave: function (c, d) {
+      var title = longD(d.title, 120).replace(/\n/g, ' '), text = longD(d.text, 3000), color = ['', 'amber', 'blue', 'green', 'rose', 'violet'].indexOf(d.color) !== -1 ? d.color : '';
+      var remind = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(d.remind || '') ? d.remind : '';
+      if (!title && !text) throw E('MISSING', 'Please write something');
+      var now0 = new Date().toISOString(), r;
+      if (d.id) { r = mnDb().filter(function (x) { return x.id === d.id && x.empId === c.emp.id; })[0]; if (!r) throw E('NOT_FOUND', 'Note not found'); if (r.remind !== remind) r.reminded = false; }
+      else { if (mnDb().filter(function (x) { return x.empId === c.emp.id; }).length >= 300) throw E('LIMIT', 'You can keep up to 300 notes'); r = { id: 'MN' + tok(10), empId: c.emp.id, at: now0 }; mnDb().push(r); }
+      Object.assign(r, { title: title, text: text, color: color, pinned: !!d.pinned, remind: remind, editedAt: now0 });
+      return mnListD(c);
+    },
+    myNotePin: function (c, d) { var r = mnDb().filter(function (x) { return x.id === d.id && x.empId === c.emp.id; })[0]; if (!r) throw E('NOT_FOUND', 'Note not found'); r.pinned = !!d.pinned; return mnListD(c); },
+    myNoteDelete: function (c, d) { var i = mnDb().map(function (x) { return x.id === d.id && x.empId === c.emp.id; }).indexOf(true); if (i < 0) throw E('NOT_FOUND', 'Note not found'); mnDb().splice(i, 1); return mnListD(c); }
+  });
   function handle(action, data, token) {
     load();
     var a = ACTS[action];
@@ -13350,29 +13771,30 @@ var CI_MODES_C = ['PHOTO', 'NOPHOTO', 'NONE'];
 /** Settings → Roles & permissions · Check-in by role (System Admin) */
 function ciPanel(c) {
   if (!S.cim) S.cim = JSON.parse(JSON.stringify(c.map));
-  var dirty = JSON.stringify(S.cim) !== JSON.stringify(c.map);
+  if (!S.sbm) S.sbm = JSON.parse(JSON.stringify(c.shift || {})); // v4.7
+  var dirty = JSON.stringify(S.cim) !== JSON.stringify(c.map) || JSON.stringify(S.sbm) !== JSON.stringify(c.shift || {});
   var rows = c.roles.map(function (r) {
     var v = S.cim[r.key] || 'PHOTO';
     return '<li class="row ci-row"><div class="grow"><div class="t1">' + esc(r.label) + '</div><div class="t2">' + esc(t('ci_d_' + v)) + '</div></div>' +
       '<div class="seg ci-seg" role="radiogroup" aria-label="' + esc(r.label) + '">' + CI_MODES_C.map(function (m) {
         return '<button type="button" role="radio" aria-checked="' + (v === m) + '" class="' + (v === m ? 'on' : '') + '" data-act="ciPick" data-r="' + r.key + '" data-v="' + m + '">' + icon(m === 'PHOTO' ? 'camera' : m === 'NOPHOTO' ? 'login' : 'cal', 'i-sm') + esc(t('ci_m_' + m)) + '</button>';
-      }).join('') + '</div></li>';
+      }).join('') + '</div>' + (v === 'NONE' || !c.shift ? '' : sbSeg(r, S.sbm[r.key] || 'ROSTER')) + '</li>';
   }).join('');
   return '<section class="panel ci-panel"><div class="panel-h"><h2>' + icon('login', 'i-sm') + ' ' + esc(t('ci_title')) + '</h2></div>' +
     '<p class="small muted" style="margin:0 0 10px">' + esc(t('ci_sub')) + '</p>' +
     '<ul class="list ci-list">' + rows + '<li class="row ci-row"><div class="grow"><div class="t1">System Admin</div><div class="t2">' + esc(t('ci_d_admin')) + '</div></div><span class="pill">' + esc(t('ci_none')) + '</span></li></ul>' +
-    '<p class="small muted" style="margin:10px 0 0">' + esc(t('ci_foot')) + '</p>' +
+    '<p class="small muted" style="margin:10px 0 0">' + esc(t('ci_foot')) + '</p>' + (c.shift ? '<p class="small muted" style="margin:6px 0 0">' + esc(t('ci_shift_d')) + '</p>' : '') +
     '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="ciDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
     '<button class="btn dark" data-act="ciSaveSet" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('ci_save')) + '</button></div></section>';
 }
 function ciRedraw() { var c = S.settings && S.settings.roles && S.settings.roles.ci, b = $('#ciBox'); if (c && b) { var y = window.scrollY; b.innerHTML = ciPanel(c); window.scrollTo(0, y); } }
 ACT.ciPick = function (el) { S.cim[el.dataset.r] = el.dataset.v; ciRedraw(); };
-ACT.ciDefault = function () { S.cim = JSON.parse(JSON.stringify(S.settings.roles.ci.defaults)); ciRedraw(); };
+ACT.ciDefault = function () { var c = S.settings.roles.ci; S.cim = JSON.parse(JSON.stringify(c.defaults)); S.sbm = {}; Object.keys(c.shift || {}).forEach(function (k) { S.sbm[k] = 'ROSTER'; }); ciRedraw(); };
 ACT.ciSaveSet = function (btn) {
   withBtn(btn, async function () {
     try {
-      await call('ciSave', { ci: S.cim });
-      S.cim = null; toast(t('ci_saved'));
+      await call('ciSave', { ci: S.cim, shift: S.sbm || undefined });
+      S.cim = null; S.sbm = null; toast(t('ci_saved'));
       S.settings = await call('getSettings'); drawSettings();
       if (S.home) refreshHome(true);
     } catch (e) { handleErr(e); }
@@ -13678,6 +14100,993 @@ Object.assign(L.vi, {
   uc_ro_note: "Vai trò của người này không Check-in. Ngày làm, lương và ngày nghỉ tính theo lịch ca."
 });
 
+
+/* =====================================================================
+ *  v4.7 វេនតាមម៉ោង Check-in · ម៉ឺនុយ Admin (ឃើញទាំងអស់) · មតិអនាមិក · របាយការណ៍ការងារ · កំណត់ចំណាំផ្ទាល់ខ្លួន
+ * ===================================================================== */
+Object.assign(IC, {
+  chat: '<path d="M4 6a2.5 2.5 0 0 1 2.5-2.5h11A2.5 2.5 0 0 1 20 6v8a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4h.5A2.5 2.5 0 0 1 4 14z"/><path d="M8.5 8.5h7M8.5 12h4.5"/>',
+  report: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
+  pinned: '<path d="M9.5 3.5h5l-.8 5.2 3.3 3.3H7l3.3-3.3z"/><path d="M12 12v8.5"/>',
+  anon: '<path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 7.6A17 17 0 0 0 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/><path d="M9.9 10a3 3 0 0 0 4.2 4.2"/>'
+});
+Object.assign(NTYPE, { WREPORT: ['report', 'info'], FEEDBACK: ['chat', 'vio'], MYNOTE: ['note', 'warn'] });
+CONFIRM_ACTS.wrRulesSave = 1; CONFIRM_ACTS.fbRulesSave = 1; CONFIRM_ACTS.fbHide = 1;
+NAV_ADMIN.splice(5, 0, ['/admin/wreports', 'report', 'nav_wreports', 'wrReview'], ['/admin/feedback', 'chat', 'nav_feedback', 'fbRead']);
+SET_TABS.splice(SET_TABS.map(function (x) { return x.id; }).indexOf('roles') + 1, 0, { id: 'wrfb', ic: 'report' });
+PAGES['/admin/settings/wrfb'] = { title: 'nav_settings', perm: 'settings', render: settingsPage, swap: settingsSwap };
+var WR_TYPES_C = ['DAILY', 'WEEKLY', 'MONTHLY'], FB_TOPICS_C = ['WORK', 'TEAM', 'SCHEDULE', 'SYSTEM', 'IDEA', 'OTHER'];
+var FB_TOPIC_IC = { WORK: 'list', TEAM: 'users', SCHEDULE: 'cal', SYSTEM: 'phone', IDEA: 'sun', OTHER: 'chat' };
+var ST_PILL = { NEW: 'warn', SEEN: 'info', FOLLOW: 'vio', DONE: 'ok' };
+
+/** តំណភ្ជាប់ពីដំណឹង (…?id= / …?new=) → បើកបន្ទាប់ពីទំព័រឡើង */
+function deepTake(route) { var d = S.deep; if (d && d.r === route) { S.deep = null; return d; } return null; }
+function stPill(s) { return '<span class="pill ' + (ST_PILL[s] || '') + '">' + esc(t('wst_' + s)) + '</span>'; }
+function multiText(s) { return esc(String(s || '')).replace(/\n/g, '<br>'); }
+function whenText(iso) { return iso ? relTime(iso) : ''; }
+
+/* ---------- ម៉ឺនុយ Admin (បង្ហាញគ្រប់ផ្នែកក្នុងម្តង) ---------- */
+var AM_GROUPS = [
+  ['am_g_daily', ['/admin/overview', '/admin/requests', '/admin/roster', '/admin/wreports', '/admin/feedback']],
+  ['am_g_people', ['/admin/staff', '/admin/users', '/admin/payroll']],
+  ['am_g_records', ['/admin/reports', '/admin/photos', '/admin/data', '/activity', '/admin/audit']],
+  ['am_g_system', ['/admin/settings']]
+];
+function amBadge(r) {
+  var h = S.home || {}, ib = h.inbox || {};
+  return r === '/admin/requests' ? h.pendingForMe || 0 : r === '/admin/wreports' ? ib.wr || 0 : r === '/admin/feedback' ? ib.fb || 0 : 0;
+}
+function amKey(r) { return 'am_d_' + r.replace(/^\/(admin\/)?/, ''); }
+PAGES['/admin'] = { title: 'nav_admin', perm: 'admin', render: function (el) {
+  var byR = {};
+  NAV_ADMIN.forEach(function (n) { byR[n[0]] = n; });
+  var html = '<div class="page-head"><div><h1>' + esc(t('am_title')) + '</h1><p class="small muted">' + esc(t('am_sub')) + '</p></div></div>';
+  AM_GROUPS.forEach(function (g) {
+    var items = g[1].map(function (r) { return byR[r]; }).filter(function (n) { return n && can(n[3]); });
+    if (!items.length) return;
+    html += '<section class="am-sec"><h2 class="am-h">' + esc(t(g[0])) + '</h2><div class="am-grid">' + items.map(function (n) {
+      var b = amBadge(n[0]);
+      return '<a class="am-tile" href="#' + n[0] + '"><span class="am-ic">' + icon(n[1]) + '</span><span class="am-tx"><b>' + esc(t(n[2])) + '</b><small>' + esc(t(amKey(n[0]))) + '</small></span>' +
+        (b ? '<span class="badge">' + (b > 99 ? '99+' : b) + '</span>' : '') + '</a>';
+    }).join('') + '</div></section>';
+  });
+  el.innerHTML = html;
+} };
+
+/* ---------- Home: ឧបករណ៍ផ្ទាល់ខ្លួន ---------- */
+function toolsPanel() {
+  var items = [['/notes', 'note', 'nav_notes', 'tl_notes_d']];
+  if (can('wrSend')) items.push(['/wreports', 'report', 'nav_my_reports', 'tl_wr_d']);
+  if (can('fbSend')) items.push(['/feedback', 'chat', 'nav_feedback_send', 'tl_fb_d']);
+  return '<section class="panel tools-panel"><div class="panel-h"><h2>' + esc(t('tl_title')) + '</h2></div><div class="tool-list">' + items.map(function (x) {
+    return '<a class="tool" href="#' + x[0] + '"><span class="tool-ic">' + icon(x[1]) + '</span><span class="grow"><b>' + esc(t(x[2])) + '</b><small>' + esc(t(x[3])) + '</small></span>' + icon('right', 'i-sm') + '</a>';
+  }).join('') + '</div></section>';
+}
+function wrDueBanner(h) {
+  if (!h.wrDue || !h.wrDue.length) return '';
+  return '<a class="todo-banner wr-due" href="#/wreports?new=' + esc(h.wrDue[0].type) + '"><span class="n">' + icon('report') + '</span><span class="grow">' +
+    esc(t('wr_due_banner', { r: h.wrDue.map(function (x) { return t('wr_t_' + x.type); }).join(', ') })) + '</span>' + icon('right') + '</a>';
+}
+
+/* ---------- Settings → Check-in by role: វេនតាម Roster / តាមម៉ោង ---------- */
+ACT.sbPick = function (el) { S.sbm[el.dataset.r] = el.dataset.v; ciRedraw(); };
+
+/* =====================================================================
+ *  កំណត់ចំណាំផ្ទាល់ខ្លួន (/notes)
+ * ===================================================================== */
+var MN_COLORS = ['', 'amber', 'blue', 'green', 'rose', 'violet'];
+PAGES['/notes'] = { title: 'nav_notes', render: async function (el, rid) {
+  el.innerHTML = '<div class="page-head"><div><h1>' + esc(t('nav_notes')) + '</h1><p class="small muted mn-priv">' + icon('lock', 'i-sm') + esc(t('mn_private')) + '</p></div>' +
+    '<div class="tools"><button class="btn primary" data-act="mnNew">' + icon('plus') + esc(t('mn_new')) + '</button></div></div>' +
+    '<div class="mn-search"><span class="uc-find-ic">' + icon('search') + '</span><input class="input" id="mnQ" type="search" placeholder="' + esc(t('mn_search')) + '" autocomplete="off" value="' + esc(S.mnQ || '') + '"></div>' +
+    '<div id="mnBody">' + skel(4) + '</div>';
+  $('#mnQ').addEventListener('input', function () { S.mnQ = this.value; mnDraw(); });
+  var d = await call('myNotes');
+  if (rid !== S.rid) return;
+  S.mn = d; mnDraw();
+  var dp = deepTake('/notes');
+  if (dp && dp.k === 'id') mnOpen(dp.v);
+} };
+function mnDraw() {
+  var box = $('#mnBody'), d = S.mn; if (!box || !d) return;
+  var q = String(S.mnQ || '').trim().toLowerCase();
+  var list = d.notes.filter(function (n) { return !q || (n.title + ' ' + n.text).toLowerCase().indexOf(q) !== -1; });
+  var hb = $('.page-head [data-act="mnNew"]'); if (hb) hb.hidden = !d.notes.length;
+  var sb = $('.mn-search'); if (sb) sb.hidden = !d.notes.length;
+  if (!d.notes.length) { box.innerHTML = '<div class="panel">' + emptyBox('note', t('mn_empty')) + '<div class="btn-row" style="justify-content:center"><button class="btn primary" data-act="mnNew">' + icon('plus') + esc(t('mn_new')) + '</button></div></div>'; return; }
+  if (!list.length) { box.innerHTML = '<div class="panel">' + emptyBox('search', t('mn_none_q')) + '</div>'; return; }
+  box.innerHTML = '<div class="mn-grid">' + list.map(function (n) {
+    var rem = n.remind ? '<span class="pill ' + (n.reminded ? '' : 'warn') + '">' + icon('bell', 'i-sm') + esc(mnWhen(n.remind)) + '</span>' : '';
+    return '<button type="button" class="mn-card' + (n.color ? ' mc-' + n.color : '') + '" data-act="mnOpen" data-id="' + esc(n.id) + '">' +
+      (n.pinned ? '<span class="mn-pin" aria-label="' + esc(t('mn_pinned')) + '">' + icon('pinned', 'i-sm') + '</span>' : '') +
+      (n.title ? '<b class="mn-t">' + esc(n.title) + '</b>' : '') + (n.text ? '<span class="mn-x">' + multiText(n.text) + '</span>' : '') +
+      '<span class="mn-f">' + rem + '<small class="muted">' + esc(whenText(n.editedAt)) + '</small></span></button>';
+  }).join('') + '</div><p class="small muted" style="margin-top:12px;text-align:center">' + esc(t('mn_count', { n: d.notes.length, m: d.max })) + '</p>';
+}
+function mnWhen(r) { return r ? shortDate(r.slice(0, 10)) + ' ' + r.slice(11, 16) : ''; }
+ACT.mnNew = function () { mnOpen(''); };
+ACT.mnOpen = function (el) { mnOpen(el.dataset.id); };
+function mnOpen(id) {
+  var n = id ? (S.mn && S.mn.notes.filter(function (x) { return x.id === id; })[0]) : null;
+  if (id && !n) { toast(t('mn_gone'), 'warn'); return; }
+  n = n || { id: '', title: '', text: '', color: '', pinned: false, remind: '' };
+  S.mnEd = { id: n.id, color: n.color, pinned: n.pinned };
+  openSheet('<h3>' + esc(t(n.id ? 'mn_edit' : 'mn_new')) + '</h3>' +
+    '<label class="field"><span>' + esc(t('mn_f_title')) + '</span><input class="input" id="mnT" maxlength="120" value="' + esc(n.title) + '" placeholder="' + esc(t('mn_f_title_p')) + '"></label>' +
+    '<label class="field"><span>' + esc(t('mn_f_text')) + '</span><textarea class="input mn-ta" id="mnX" rows="7" maxlength="3000" placeholder="' + esc(t('mn_f_text_p')) + '"' + (n.id ? '' : ' autofocus') + '>' + esc(n.text) + '</textarea></label>' +
+    '<div class="field"><span>' + esc(t('mn_f_color')) + '</span><div class="mn-colors" role="radiogroup" aria-label="' + esc(t('mn_f_color')) + '">' + MN_COLORS.map(function (c) {
+      return '<button type="button" role="radio" aria-checked="' + (c === n.color) + '" class="mn-dot' + (c ? ' mc-' + c : ' mc-none') + (c === n.color ? ' on' : '') + '" data-act="mnColor" data-c="' + c + '" aria-label="' + esc(t('mn_c_' + (c || 'none'))) + '">' + icon('check', 'i-sm') + '</button>';
+    }).join('') + '</div></div>' +
+    '<label class="field"><span>' + esc(t('mn_f_remind')) + '</span><input class="input" id="mnR" type="datetime-local" step="1800" value="' + esc(n.remind) + '"><small class="muted">' + esc(t('mn_f_remind_d')) + '</small></label>' +
+    '<label class="set-row" style="border:0;padding:4px 0 10px"><div class="grow"><div class="t1">' + icon('pinned', 'i-sm') + ' ' + esc(t('mn_f_pin')) + '</div></div><div class="ctl sm"><span class="sw"><input type="checkbox" id="mnP" ' + (n.pinned ? 'checked' : '') + '><i></i></span></div></label>' +
+    (n.id ? '<div class="btn-row" style="margin-bottom:10px"><button class="btn ghost danger-t" data-act="mnDel">' + icon('trash') + esc(t('delete')) + '</button></div>' : '') +
+    '<button class="btn primary block lg" data-act="mnSave">' + icon('check') + esc(t('save')) + '</button>');
+}
+ACT.mnColor = function (el) {
+  S.mnEd.color = el.dataset.c;
+  $$('.mn-colors .mn-dot').forEach(function (b) { var on = b.dataset.c === S.mnEd.color; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+};
+ACT.mnSave = function (btn) {
+  withBtn(btn, async function () {
+    try {
+      var r = await call('myNoteSave', { id: S.mnEd.id, title: $('#mnT').value, text: $('#mnX').value, color: S.mnEd.color, remind: $('#mnR').value, pinned: $('#mnP').checked });
+      S.mn = r; closeSheet(); mnDraw(); toast(t('mn_saved'));
+    } catch (e) { handleErr(e); }
+  });
+};
+ACT.mnDel = function () {
+  ask({ title: t('mn_del_q'), text: esc(t('mn_del_txt')), ok: t('delete'), danger: true }).then(function (ok) {
+    if (!ok) return;
+    call('myNoteDelete', { id: S.mnEd.id }).then(function (r) { S.mn = r; mnDraw(); toast(t('mn_deleted')); }, handleErr);
+  });
+};
+
+/* =====================================================================
+ *  មតិអនាមិក — អ្នកផ្ញើ (/feedback)
+ * ===================================================================== */
+PAGES['/feedback'] = { title: 'nav_feedback_send', perm: 'fbSend', render: async function (el, rid) {
+  el.innerHTML = '<div class="page-head"><div><h1>' + esc(t('fb_title')) + '</h1><p class="small muted">' + esc(t('fb_sub')) + '</p></div></div><div id="fbBody">' + skel(5) + '</div>';
+  var d = await call('fbMine');
+  if (rid !== S.rid) return;
+  S.fbm = d; S.fbTopic = S.fbTopic || 'WORK'; fbMineDraw();
+  var dp = deepTake('/feedback');
+  if (dp && dp.k === 'id') setTimeout(function () { var c = $('#fb_' + CSS.escape(dp.v)); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); } }, 50);
+} };
+function fbMineDraw() {
+  var box = $('#fbBody'), d = S.fbm; if (!box || !d) return;
+  var keep = $('#fbX') ? $('#fbX').value : '';
+  var todayN = d.list.filter(function (x) { return x.day === today(); }).length;
+  var form = '<section class="panel fb-form"><div class="note info fb-anon">' + icon('anon') + '<div><b>' + esc(t('fb_anon_t')) + '</b><br>' + esc(t('fb_anon')) + '</div></div>' +
+    '<div class="field"><span>' + esc(t('fb_topic')) + '</span><div class="role-chips fb-topics" role="radiogroup" aria-label="' + esc(t('fb_topic')) + '">' + d.topics.map(function (k) {
+      var on = S.fbTopic === k;
+      return '<button type="button" role="radio" aria-checked="' + on + '" class="rchip' + (on ? ' on' : '') + '" data-act="fbTopic" data-v="' + k + '">' + icon(FB_TOPIC_IC[k] || 'chat', 'i-sm') + esc(t('fbt_' + k)) + '</button>';
+    }).join('') + '</div></div>' +
+    '<label class="field"><span>' + esc(t('fb_msg')) + '</span><textarea class="input" id="fbX" rows="5" maxlength="1500" placeholder="' + esc(t('fb_msg_p')) + '">' + esc(keep) + '</textarea></label>' +
+    '<div class="fb-send"><small class="muted">' + esc(t('fb_left', { n: Math.max(0, d.max - todayN), m: d.max })) + '</small><button class="btn primary" data-act="fbPost"' + (todayN >= d.max ? ' disabled' : '') + '>' + icon('send') + esc(t('fb_send')) + '</button></div></section>';
+  var list = d.list.length ? d.list.map(fbCard).join('') : '<div class="panel">' + emptyBox('chat', t('fb_none_mine')) + '</div>';
+  box.innerHTML = (d.on ? form : '<div class="note warn">' + icon('info') + '<div>' + esc(t('fb_off')) + '</div></div>') +
+    '<h2 class="sec-h">' + esc(t('fb_mine')) + '</h2>' + list;
+}
+/** កាតមតិ (អ្នកផ្ញើ / អ្នកអាន) */
+function fbCard(x, reader) {
+  var who = x.from ? '<div class="fb-from">' + icon('user', 'i-sm') + '<b>' + esc(x.from.name) + '</b>' + (x.from.position ? ' · ' + esc(x.from.position) : '') + (x.from.staffId ? ' · ' + esc(t('staff_id')) + ' ' + esc(x.from.staffId) : '') + '</div>' : '';
+  var last = x.thread.filter(function (m) { return !m.s && m.text; }).slice(-1)[0];
+  return '<article class="panel fb-card' + (reader ? ' click' : '') + '" id="fb_' + esc(x.id) + '"' + (reader ? ' data-act="fbOpen" data-id="' + esc(x.id) + '" role="button" tabindex="0"' : '') + '>' +
+    '<div class="fb-top"><span class="pill">' + icon(FB_TOPIC_IC[x.topic] || 'chat', 'i-sm') + esc(t('fbt_' + x.topic)) + '</span>' + stPill(x.status) +
+    '<span class="grow"></span><small class="muted">' + esc(x.at ? relTime(x.at) : longDate(x.day)) + '</small></div>' + who +
+    '<p class="fb-text">' + multiText(x.text) + '</p>' +
+    (reader ? (x.n ? '<div class="small muted">' + icon('chat', 'i-sm') + ' ' + esc(t('n_msgs', { n: x.n })) + '</div>' : '') :
+      (x.thread.length ? '<div class="thread">' + x.thread.map(threadItem).join('') + '</div>' : '') +
+      '<div class="btn-row" style="margin-top:10px;justify-content:flex-end"><button class="btn ghost sm" data-act="fbMore" data-id="' + esc(x.id) + '">' + icon('chat', 'i-sm') + esc(t('fb_more')) + '</button></div>') +
+    (reader && last ? '<div class="small muted fb-last">' + icon('send', 'i-sm') + ' ' + esc(last.by) + ': ' + esc(String(last.text).slice(0, 90)) + '</div>' : '') +
+    '</article>';
+}
+/** សារមួយក្នុងរឿង (s = អ្នកផ្ញើមតិ អនាមិក · a = ម្ចាស់របាយការណ៍) */
+function threadItem(m) {
+  var me = m.s || m.a;
+  var who = m.s ? t('fb_sender') : esc(m.by) + (m.role ? ' · ' + esc(m.role) : '');
+  return '<div class="msg' + (me ? ' me' : '') + '"><div class="msg-h"><b>' + (m.s ? esc(who) : who) + '</b><small class="muted">' + esc(m.at ? relTime(m.at) : m.day ? longDate(m.day) : '') + '</small></div>' +
+    (m.st ? '<div class="msg-st">' + icon('check', 'i-sm') + esc(t('wst_to', { s: t('wst_' + m.st) })) + '</div>' : '') + (m.text ? '<div class="msg-b">' + multiText(m.text) + '</div>' : '') + '</div>';
+}
+ACT.fbTopic = function (el) { S.fbTopic = el.dataset.v; fbMineDraw(); };
+ACT.fbPost = function (btn) {
+  var txt = $('#fbX').value.trim();
+  if (txt.length < 5) { toast(t('fb_short'), 'warn'); $('#fbX').focus(); return; }
+  withBtn(btn, async function () {
+    try { S.fbm = await call('fbPost', { topic: S.fbTopic, text: txt }); $('#fbX').value = ''; fbMineDraw(); toast(t('fb_sent')); }
+    catch (e) { handleErr(e); }
+  });
+};
+ACT.fbMore = function (el) {
+  var id = el.dataset.id;
+  openSheet('<h3>' + esc(t('fb_more')) + '</h3><p class="sub">' + esc(t('fb_more_d')) + '</p><label class="field"><span>' + esc(t('fb_msg')) + '</span><textarea class="input" id="fbMx" rows="5" maxlength="1500" autofocus></textarea></label>' +
+    '<div class="btn-row"><button class="btn ghost" data-act="closeSheet">' + esc(t('cancel')) + '</button><button class="btn primary" data-act="fbMoreSend" data-id="' + esc(id) + '">' + icon('send') + esc(t('fb_send')) + '</button></div>');
+};
+ACT.fbMoreSend = function (btn) {
+  var txt = $('#fbMx').value.trim();
+  if (txt.length < 2) { toast(t('fb_short'), 'warn'); return; }
+  withBtn(btn, async function () {
+    try { S.fbm = await call('fbAdd', { id: btn.dataset.id, text: txt }); closeSheet(); fbMineDraw(); toast(t('fb_sent')); }
+    catch (e) { handleErr(e); }
+  });
+};
+
+/* =====================================================================
+ *  មតិអនាមិក — អ្នកអាន (/admin/feedback)
+ * ===================================================================== */
+PAGES['/admin/feedback'] = { title: 'nav_feedback', perm: 'fbRead', render: async function (el, rid) {
+  S.fbF = S.fbF || { status: 'OPEN', topic: '' };
+  el.innerHTML = subnav() + '<div class="page-head"><div><h1>' + esc(t('nav_feedback')) + '</h1><p class="small muted">' + esc(t('fbr_sub')) + '</p></div></div><div id="fbrBody">' + skel(6) + '</div>';
+  await fbrLoad(rid);
+  var dp = deepTake('/admin/feedback');
+  if (dp && dp.k === 'id') fbOpen(dp.v);
+} };
+async function fbrLoad(rid) {
+  try {
+    var d = await call('fbList', S.fbF);
+    if (rid && rid !== S.rid) return;
+    S.fbr = d; fbrDraw();
+    if (S.home && S.home.inbox) { S.home.inbox.fb = d.counts.NEW; updateBadge(); }
+  } catch (e) { handleErr(e); }
+}
+function fbrDraw() {
+  var box = $('#fbrBody'), d = S.fbr, f = S.fbF; if (!box || !d) return;
+  var note = d.sa ? '<div class="note info">' + icon('shield') + '<div>' + esc(t('fbr_sa')) + (d.pending ? ' ' + esc(t('fbr_pending', { n: d.pending })) : '') + '</div></div>'
+    : '<div class="note info">' + icon('anon') + '<div>' + esc(t('fbr_anon')) + '</div></div>';
+  box.innerHTML = note +
+    '<div class="filters wr-filters">' + segBtns([['OPEN', t('wf_open') + (d.counts.NEW ? ' · ' + d.counts.NEW + ' ' + t('wf_new_n') : '')], ['FOLLOW', t('wst_FOLLOW')], ['DONE', t('wst_DONE')], ['ALL', t('all')]], f.status, 'fbrSt') +
+    '<select class="input" id="fbrTopic" aria-label="' + esc(t('fb_topic')) + '"><option value="">' + esc(t('fb_all_topics')) + '</option>' + FB_TOPICS_C.map(function (k) { return '<option value="' + k + '"' + (f.topic === k ? ' selected' : '') + '>' + esc(t('fbt_' + k)) + '</option>'; }).join('') + '</select></div>' +
+    (d.list.length ? d.list.map(function (x) { return fbCard(x, true); }).join('') : '<div class="panel">' + emptyBox('chat', t('fbr_none')) + '</div>');
+  $('#fbrTopic').addEventListener('change', function () { S.fbF.topic = this.value; fbrLoad(S.rid); });
+}
+ACT.fbrSt = function (el) { S.fbF.status = el.dataset.v; fbrLoad(S.rid); };
+ACT.fbOpen = function (el) { fbOpen(el.dataset.id); };
+async function fbOpen(id) {
+  try {
+    var d = await call('fbGet', { id: id });
+    S.fbCur = d.item;
+    openSheet(fbSheetHtml(d.item, d.sa));
+    var c = S.fbr && S.fbr.list.filter(function (x) { return x.id === id; })[0];
+    if (c && c.status === 'NEW') { c.status = 'SEEN'; if (S.fbr.counts.NEW) S.fbr.counts.NEW--; fbrDraw(); if (S.home && S.home.inbox) { S.home.inbox.fb = S.fbr.counts.NEW; updateBadge(); } }
+  } catch (e) { handleErr(e); }
+}
+function fbSheetHtml(x, sa) {
+  return '<h3>' + icon(FB_TOPIC_IC[x.topic] || 'chat', 'i-sm') + ' ' + esc(t('fbt_' + x.topic)) + '</h3>' +
+    '<p class="sub">' + stPill(x.status) + ' · ' + esc(x.at ? relTime(x.at) : longDate(x.day)) + '</p>' +
+    (sa && x.from ? '<div class="note warn fb-from-box">' + icon('user') + '<div><b>' + esc(x.from.name) + '</b>' + (x.from.position ? ' · ' + esc(x.from.position) : '') + (x.from.staffId ? ' · ' + esc(t('staff_id')) + ' ' + esc(x.from.staffId) : '') + '<br><small>' + esc(t('fbr_sa_only')) + '</small></div></div>'
+      : '<div class="note info">' + icon('anon') + '<div>' + esc(t('fbr_hidden')) + '</div></div>') +
+    '<div class="msg me fb-first"><div class="msg-h"><b>' + esc(sa && x.from ? x.from.name : t('fb_sender')) + '</b></div><div class="msg-b">' + multiText(x.text) + '</div></div>' +
+    (x.thread.length ? '<div class="thread">' + x.thread.map(threadItem).join('') + '</div>' : '') +
+    replyBox('fb', x.status) +
+    (sa ? '<div class="btn-row" style="margin-top:6px"><button class="btn ghost sm danger-t" data-act="fbHide" data-id="' + esc(x.id) + '">' + icon('ban', 'i-sm') + esc(t('fb_hide')) + '</button></div>' : '');
+}
+/** ប្រអប់ឆ្លើយ + ប៊ូតុងស្ថានភាព (Following up / Done) */
+function replyBox(kind, status) {
+  return '<div class="reply-box"><label class="field"><span>' + esc(t('rp_reply')) + '</span><textarea class="input" id="rpX" rows="3" maxlength="1000" placeholder="' + esc(t(kind === 'fb' ? 'rp_reply_fb' : 'rp_reply_wr')) + '"></textarea></label>' +
+    '<div class="rp-st" role="group" aria-label="' + esc(t('rp_status')) + '"><span class="small muted">' + esc(t('rp_status')) + '</span>' + ['FOLLOW', 'DONE'].map(function (s) {
+      return '<button type="button" class="rchip' + (status === s ? ' on' : '') + '" data-act="rpSt" data-v="' + s + '" aria-pressed="' + (status === s) + '">' + icon(s === 'DONE' ? 'check' : 'clock', 'i-sm') + esc(t('wst_' + s)) + '</button>';
+    }).join('') + '</div>' +
+    '<div class="btn-row"><button class="btn primary" data-act="rpSend" data-k="' + kind + '">' + icon('send') + esc(t('rp_send')) + '</button></div></div>';
+}
+ACT.rpSt = function (el) {
+  var on = !el.classList.contains('on');
+  $$('.rp-st .rchip').forEach(function (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+  if (on) { el.classList.add('on'); el.setAttribute('aria-pressed', 'true'); }
+};
+ACT.rpSend = function (btn) {
+  var k = btn.dataset.k, cur = k === 'fb' ? S.fbCur : S.wrCur;
+  if (!cur) return;
+  var sel = $('.rp-st .rchip.on'), st = sel ? sel.dataset.v : '', text = $('#rpX').value.trim();
+  if (st === cur.status) st = '';
+  if (!text && !st) { toast(t('rp_need'), 'warn'); $('#rpX').focus(); return; }
+  withBtn(btn, async function () {
+    try {
+      if (k === 'fb') {
+        var d = await call('fbReply', { id: cur.id, text: text, status: st });
+        S.fbCur = d.item; openSheet(fbSheetHtml(d.item, d.sa)); fbrLoad(S.rid);
+      } else {
+        var w = await call('wrReply', { id: cur.id, text: text, status: st });
+        S.wrCur = w.report; openSheet(wrSheetHtml(w.report, w.me));
+        if (S.route === '/admin/wreports') wrrLoad(S.rid); else if (S.route === '/wreports') wrMineLoad(S.rid);
+      }
+      toast(t('rp_sent'));
+    } catch (e) { handleErr(e); }
+  });
+};
+ACT.fbHide = function (btn) {
+  ask({ title: t('fb_hide_q'), text: esc(t('fb_hide_txt')), ok: t('fb_hide'), danger: true }).then(function (ok) {
+    if (!ok) return;
+    call('fbHide', Object.assign({ id: btn.dataset.id }, S.fbF)).then(function (d) { S.fbr = d; closeSheet(); fbrDraw(); toast(t('fb_hidden')); }, handleErr);
+  });
+};
+
+/* =====================================================================
+ *  របាយការណ៍ការងារ — អ្នកផ្ញើ (/wreports)
+ * ===================================================================== */
+PAGES['/wreports'] = { title: 'nav_my_reports', perm: 'wrSend', render: async function (el, rid) {
+  el.innerHTML = '<div class="page-head"><div><h1>' + esc(t('nav_my_reports')) + '</h1><p class="small muted">' + esc(t('wr_sub')) + '</p></div></div><div id="wrBody">' + skel(5) + '</div>';
+  await wrMineLoad(rid);
+  var dp = deepTake('/wreports');
+  if (dp && dp.k === 'id') wrOpen(dp.v);
+  else if (dp && dp.k === 'new' && S.wrm && S.wrm.types.indexOf(dp.v) !== -1) wrEdit(dp.v);
+} };
+async function wrMineLoad(rid) {
+  try { var d = await call('wrMine'); if (rid && rid !== S.rid) return; S.wrm = d; wrMineDraw(); } catch (e) { handleErr(e); }
+}
+function wrPeriodLabel(type, p) {
+  if (type === 'MONTHLY') return monthLabel(p);
+  if (type === 'WEEKLY') return t('wr_week_of', { d: shortDate(p) + ' – ' + shortDate(addDays(p, 6)) });
+  return longDate(p);
+}
+function wrMineDraw() {
+  var box = $('#wrBody'), d = S.wrm; if (!box || !d) return;
+  var sent = function (type) { return d.list.some(function (x) { return x.type === type && x.period === d.now[type]; }); };
+  var cards = d.types.map(function (type) {
+    var ok = sent(type);
+    return '<button type="button" class="wr-new' + (ok ? ' done' : '') + '" data-act="wrNew" data-t="' + type + '"><span class="wr-ic">' + icon(ok ? 'check' : 'plus') + '</span><span class="grow"><b>' + esc(t('wr_t_' + type)) + '</b><small>' +
+      esc(wrPeriodLabel(type, d.now[type])) + ' · ' + esc(ok ? t('wr_sent_now') : t('wr_not_sent')) + '</small></span>' + icon('right', 'i-sm') + '</button>';
+  }).join('');
+  box.innerHTML = '<div class="wr-news">' + cards + '</div><h2 class="sec-h">' + esc(t('wr_mine')) + '</h2>' +
+    (d.list.length ? '<section class="panel"><ul class="list">' + d.list.map(function (x) { return wrRow(x, false); }).join('') + '</ul></section>' : '<div class="panel">' + emptyBox('report', t('wr_none_mine')) + '</div>');
+}
+function wrRow(x, reviewer) {
+  return '<li class="row click wr-row" data-act="wrOpen" data-id="' + esc(x.id) + '">' + (reviewer ? miniAv(x) : '<span class="wr-ic sm">' + icon('report') + '</span>') +
+    '<div class="grow"><div class="t1">' + esc(reviewer ? x.name : t('wr_t_' + x.type)) + '</div>' +
+    '<div class="t2">' + (reviewer ? esc(t('wr_t_' + x.type)) + ' · ' : '') + esc(wrPeriodLabel(x.type, x.period)) + (reviewer && x.position ? ' · ' + esc(x.position) : '') + '</div>' +
+    (x.preview ? '<div class="t2 wr-prev">' + esc(x.preview) + '</div>' : '') +
+    '<div class="tags">' + stPill(x.status) + (x.issues ? '<span class="pill bad">' + icon('alert', 'i-sm') + esc(t('wr_help')) + '</span>' : '') +
+    (x.n ? '<span class="pill">' + icon('chat', 'i-sm') + x.n + '</span>' : '') + '<small class="muted">' + esc(whenText(x.lastAt)) + '</small></div></div>' + icon('right') + '</li>';
+}
+ACT.wrNew = function (el) {
+  var d = S.wrm, type = el.dataset.t, cur = d.list.filter(function (x) { return x.type === type && x.period === d.now[type]; })[0];
+  if (cur) wrOpen(cur.id); else wrEdit(type);
+};
+/** ជម្រើស Period៖ ថ្ងៃ (៨ ថ្ងៃ) · សប្តាហ៍ (៥) · ខែ (៣) */
+function wrPeriods(type) {
+  var d = S.wrm, out = [];
+  if (type === 'DAILY') for (var i = 0; i <= 7; i++) out.push(addDays(d.today, -i));
+  else if (type === 'WEEKLY') for (var w = 0; w <= 4; w++) out.push(addDays(d.now.WEEKLY, -7 * w));
+  else { var m = d.now.MONTHLY; for (var k = 0; k <= 2; k++) { out.push(m); var y = +m.slice(0, 4), mm = +m.slice(5, 7) - 1; if (mm < 1) { mm = 12; y--; } m = y + '-' + p2(mm); } }
+  return out;
+}
+function wrEdit(type, rep) {
+  rep = rep || null;
+  S.wrEd = { id: rep ? rep.id : '', type: type };
+  var per = wrPeriods(type), cur = rep ? rep.period : per[0];
+  openSheet('<h3>' + icon('report', 'i-sm') + ' ' + esc(t('wr_t_' + type)) + '</h3><p class="sub">' + esc(t('wr_to_whom')) + '</p>' +
+    '<label class="field"><span>' + esc(t('wr_f_period')) + '</span><select class="input" id="wrP">' + per.map(function (p) { return '<option value="' + p + '"' + (p === cur ? ' selected' : '') + '>' + esc(wrPeriodLabel(type, p)) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="field"><span>' + esc(t('wr_f_done')) + ' *</span><textarea class="input" id="wrD" rows="6" maxlength="2000" placeholder="' + esc(t('wr_f_done_p')) + '"' + (rep ? '' : ' autofocus') + '>' + esc(rep ? rep.done : '') + '</textarea></label>' +
+    '<label class="field"><span>' + esc(t('wr_f_issues')) + '</span><textarea class="input" id="wrI" rows="3" maxlength="2000" placeholder="' + esc(t('wr_f_issues_p')) + '">' + esc(rep ? rep.issues : '') + '</textarea></label>' +
+    '<label class="field"><span>' + esc(t('wr_f_plan')) + '</span><textarea class="input" id="wrN" rows="3" maxlength="2000" placeholder="' + esc(t('wr_f_plan_p')) + '">' + esc(rep ? rep.plan : '') + '</textarea></label>' +
+    '<button class="btn primary block lg" data-act="wrSend">' + icon('send') + esc(t(rep ? 'wr_save_edit' : 'wr_send')) + '</button>');
+}
+ACT.wrSend = function (btn) {
+  var done = $('#wrD').value.trim();
+  if (done.length < 3) { toast(t('wr_need_done'), 'warn'); $('#wrD').focus(); return; }
+  withBtn(btn, async function () {
+    try {
+      var r = await call('wrSave', { id: S.wrEd.id, type: S.wrEd.type, period: $('#wrP').value, done: done, issues: $('#wrI').value, plan: $('#wrN').value });
+      S.wrm = r; closeSheet(); wrMineDraw(); toast(t(S.wrEd.id ? 'wr_saved' : 'wr_sent'));
+      if (S.home) { S.home.wrDue = r.due; }
+    } catch (e) {
+      if (e.code === 'ALREADY_SENT' && e.extra && e.extra.id) { closeSheet(); toast(errText(e), 'warn'); wrOpen(e.extra.id); return; }
+      handleErr(e);
+    }
+  });
+};
+ACT.wrOpen = function (el) { wrOpen(el.dataset.id); };
+async function wrOpen(id) {
+  try {
+    var d = await call('wrGet', { id: id });
+    S.wrCur = d.report;
+    openSheet(wrSheetHtml(d.report, d.me));
+    if (d.me === 'reviewer' && S.wrr) { var c = S.wrr.list.filter(function (x) { return x.id === id; })[0]; if (c && c.status === 'NEW') { c.status = 'SEEN'; if (S.wrr.counts.NEW) S.wrr.counts.NEW--; wrrDraw(); if (S.home && S.home.inbox) { S.home.inbox.wr = S.wrr.counts.NEW; updateBadge(); } } }
+  } catch (e) { handleErr(e); }
+}
+function wrSheetHtml(x, me) {
+  var sec = function (k, v) { return v ? '<div class="wr-sec"><h4>' + esc(t(k)) + '</h4><p>' + multiText(v) + '</p></div>' : ''; };
+  var head = me === 'reviewer' ? '<div class="wr-who">' + miniAv(x) + '<div><b>' + esc(x.name) + '</b><div class="small muted">' + esc([x.position, x.site && x.team ? x.site + ' · ' + x.team : x.team].filter(Boolean).join(' · ')) + '</div></div></div>' : '';
+  return '<h3>' + icon('report', 'i-sm') + ' ' + esc(t('wr_t_' + x.type)) + '</h3><p class="sub">' + esc(wrPeriodLabel(x.type, x.period)) + ' · ' + stPill(x.status) + '</p>' + head +
+    '<div class="small muted" style="margin:-4px 0 10px">' + esc(t('wr_sent_at', { d: relTime(x.at) })) + (x.editedAt ? ' · ' + esc(t('wr_edited')) : '') + (x.seenBy ? ' · ' + esc(t('wr_seen_by', { n: x.seenBy })) : '') + '</div>' +
+    sec('wr_f_done', x.done) + (x.issues ? '<div class="wr-sec help"><h4>' + icon('alert', 'i-sm') + ' ' + esc(t('wr_f_issues')) + '</h4><p>' + multiText(x.issues) + '</p></div>' : '') + sec('wr_f_plan', x.plan) +
+    (x.thread.length ? '<h4 class="th-h">' + esc(t('wr_comments')) + '</h4><div class="thread">' + x.thread.map(threadItem).join('') + '</div>' : '') +
+    (me === 'reviewer' ? replyBox('wr', x.status)
+      : '<div class="reply-box"><label class="field"><span>' + esc(t('rp_reply')) + '</span><textarea class="input" id="rpX" rows="3" maxlength="1000" placeholder="' + esc(t('wr_answer_p')) + '"></textarea></label>' +
+        '<div class="btn-row">' + (x.status === 'NEW' ? '<button class="btn ghost danger-t" data-act="wrDel">' + icon('trash') + esc(t('delete')) + '</button><button class="btn ghost" data-act="wrEditCur">' + icon('edit') + esc(t('wr_edit')) + '</button>' : '') +
+        '<button class="btn primary" data-act="rpSend" data-k="wr">' + icon('send') + esc(t('rp_send')) + '</button></div></div>');
+}
+ACT.wrEditCur = function () { var x = S.wrCur; if (x) wrEdit(x.type, x); };
+ACT.wrDel = function () {
+  var x = S.wrCur; if (!x) return;
+  ask({ title: t('wr_del_q'), text: esc(t('wr_del_txt')), ok: t('delete'), danger: true }).then(function (ok) {
+    if (!ok) return;
+    call('wrDelete', { id: x.id }).then(function (r) { S.wrm = r; wrMineDraw(); toast(t('wr_deleted')); if (S.home) S.home.wrDue = r.due; }, handleErr);
+  });
+};
+
+/* =====================================================================
+ *  របាយការណ៍ការងារ — អ្នកពិនិត្យ (/admin/wreports)
+ * ===================================================================== */
+PAGES['/admin/wreports'] = { title: 'nav_wreports', perm: 'wrReview', render: async function (el, rid) {
+  S.wrF = S.wrF || { status: 'OPEN', type: '', q: '', help: false };
+  el.innerHTML = subnav() + '<div class="page-head"><div><h1>' + esc(t('nav_wreports')) + '</h1><p class="small muted">' + esc(t('wrr_sub')) + '</p></div></div><div id="wrrBody">' + skel(6) + '</div>';
+  await wrrLoad(rid);
+  var dp = deepTake('/admin/wreports');
+  if (dp && dp.k === 'id') wrOpen(dp.v);
+} };
+async function wrrLoad(rid) {
+  try {
+    var f = S.wrF, d = await call('wrList', { status: f.status === 'ALL' ? '' : f.status, type: f.type, q: f.q, help: f.help });
+    if (rid && rid !== S.rid) return;
+    S.wrr = d; wrrDraw();
+    if (S.home && S.home.inbox) { S.home.inbox.wr = d.counts.NEW; updateBadge(); }
+  } catch (e) { handleErr(e); }
+}
+function wrrDraw() {
+  var box = $('#wrrBody'), d = S.wrr, f = S.wrF; if (!box || !d) return;
+  var focus = document.activeElement && document.activeElement.id === 'wrrQ';
+  var miss = d.missing.length ? '<section class="panel wr-miss"><div class="panel-h"><h2>' + icon('clock', 'i-sm') + ' ' + esc(t('wrr_missing')) + '</h2></div>' + d.missing.map(function (m) {
+    var n = m.people.length;
+    return '<details class="wr-miss-row"' + (S.wrMissOpen === m.type ? ' open' : '') + ' data-t="' + m.type + '"><summary><span class="grow"><b>' + esc(t('wr_t_' + m.type)) + '</b> <small class="muted">' + esc(wrPeriodLabel(m.type, m.period)) + '</small></span>' +
+      '<span class="pill ' + (n ? 'warn' : 'ok') + '">' + esc(n ? t('wrr_not_sent_n', { n: n, m: m.expected }) : t('wrr_all_sent')) + '</span></summary>' +
+      (n ? '<ul class="wr-miss-list">' + m.people.map(function (p) { return '<li><b>' + esc(p.name) + '</b> <span class="muted small">' + esc([p.position, p.site].filter(Boolean).join(' · ')) + '</span></li>'; }).join('') + '</ul>' : '') + '</details>';
+  }).join('') + '</section>' : '';
+  box.innerHTML = '<div class="wr-counts">' +
+    '<button type="button" class="wc' + (f.status === 'NEW' && !f.help ? ' on' : '') + '" data-act="wrrQuick" data-v="NEW"><b>' + d.counts.NEW + '</b><span>' + esc(t('wst_NEW')) + '</span></button>' +
+    '<button type="button" class="wc' + (f.status === 'FOLLOW' && !f.help ? ' on' : '') + '" data-act="wrrQuick" data-v="FOLLOW"><b>' + d.counts.FOLLOW + '</b><span>' + esc(t('wst_FOLLOW')) + '</span></button>' +
+    '<button type="button" class="wc bad' + (f.help ? ' on' : '') + '" data-act="wrrQuick" data-v="HELP"><b>' + d.counts.help + '</b><span>' + esc(t('wr_help')) + '</span></button></div>' + miss +
+    '<div class="filters wr-filters">' + segBtns([['OPEN', t('wf_open')], ['DONE', t('wst_DONE')], ['ALL', t('wf_30d')]], f.help ? '' : (f.status === 'NEW' || f.status === 'FOLLOW' ? '' : f.status), 'wrrSt') +
+    '<select class="input" id="wrrType" aria-label="' + esc(t('wr_type')) + '"><option value="">' + esc(t('wr_all_types')) + '</option>' + WR_TYPES_C.map(function (k) { return '<option value="' + k + '"' + (f.type === k ? ' selected' : '') + '>' + esc(t('wr_t_' + k)) + '</option>'; }).join('') + '</select>' +
+    '<input class="input" id="wrrQ" type="search" placeholder="' + esc(t('wrr_search')) + '" value="' + esc(f.q) + '" autocomplete="off"></div>' +
+    (f.help || f.status === 'NEW' || f.status === 'FOLLOW' ? '<p class="small muted" style="margin:-4px 0 10px">' + esc(t('wrr_filter_on', { f: f.help ? t('wr_help') : t('wst_' + f.status) })) + ' <button class="linkish" data-act="wrrQuick" data-v="OPEN">' + esc(t('wrr_clear')) + '</button></p>' : '') +
+    (d.list.length ? '<section class="panel"><ul class="list">' + d.list.map(function (x) { return wrRow(x, true); }).join('') + '</ul>' + (d.total > d.list.length ? '<p class="small muted">' + esc(t('wrr_more', { n: d.total - d.list.length })) + '</p>' : '') + '</section>'
+      : '<div class="panel">' + emptyBox('report', t('wrr_none')) + '</div>');
+  $('#wrrType').addEventListener('change', function () { S.wrF.type = this.value; wrrLoad(S.rid); });
+  var qi = $('#wrrQ');
+  qi.addEventListener('input', function () { var v = this.value; clearTimeout(S.timers.wrq); S.timers.wrq = setTimeout(function () { S.wrF.q = v; wrrLoad(S.rid); }, 350); });
+  if (focus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
+  $$('.wr-miss-row').forEach(function (dt) { dt.addEventListener('toggle', function () { if (dt.open) S.wrMissOpen = dt.dataset.t; else if (S.wrMissOpen === dt.dataset.t) S.wrMissOpen = ''; }); });
+}
+ACT.wrrSt = function (el) { S.wrF.status = el.dataset.v; S.wrF.help = false; wrrLoad(S.rid); };
+ACT.wrrQuick = function (el) {
+  var v = el.dataset.v;
+  if (v === 'HELP') { S.wrF.help = !S.wrF.help; S.wrF.status = 'OPEN'; }
+  else { S.wrF.help = false; S.wrF.status = S.wrF.status === v ? 'OPEN' : v; }
+  wrrLoad(S.rid);
+};
+
+/* =====================================================================
+ *  Settings → Reports & feedback (System Admin)
+ * ===================================================================== */
+function wrfbPanels(d) {
+  return (d.wr ? '<div id="wrsBox">' + wrsPanel(d.wr) + '</div>' : '') + (d.fb ? '<div id="fbsBox">' + fbsPanel(d.fb) + '</div>' : '');
+}
+function wrsPanel(w) {
+  if (!S.wrs) S.wrs = { send: JSON.parse(JSON.stringify(w.send)), review: w.review.slice() };
+  var dirty = JSON.stringify(S.wrs.send) !== JSON.stringify(w.send) || S.wrs.review.join() !== w.review.join();
+  var rows = w.sendRoles.map(function (r) {
+    var v = S.wrs.send[r.key] || [];
+    return '<tr><th scope="row">' + esc(r.label) + '</th>' + WR_TYPES_C.map(function (tp) {
+      var on = v.indexOf(tp) !== -1;
+      return '<td><label class="rp-c"><input type="checkbox" data-wrs="' + r.key + '" data-t="' + tp + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(r.label + ': ' + t('wr_t_' + tp)) + '"><i>' + icon('check', 'i-sm') + '</i></label></td>';
+    }).join('') + '</tr>';
+  }).join('');
+  var chips = w.reviewRoles.map(function (r) {
+    var on = S.wrs.review.indexOf(r.key) !== -1;
+    return '<label class="rchip' + (on ? ' on' : '') + '"><input type="checkbox" data-wrrv="' + r.key + '"' + (on ? ' checked' : '') + '>' + icon('check') + esc(r.label) + '</label>';
+  }).join('');
+  return '<section class="panel"><div class="panel-h"><h2>' + icon('report', 'i-sm') + ' ' + esc(t('wrs_title')) + '</h2></div>' +
+    '<p class="small muted" style="margin:0 0 10px">' + esc(t('wrs_sub')) + '</p>' +
+    '<div class="rp-wrap"><table class="rp wrs-tbl"><thead><tr><th scope="col">' + esc(t('wrs_role')) + '</th>' + WR_TYPES_C.map(function (tp) { return '<th scope="col">' + esc(t('wr_s_' + tp)) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="set-row full"><div class="grow"><div class="t1">' + esc(t('wrs_review')) + '</div><div class="t2">' + esc(t('wrs_review_d')) + '</div></div><div class="ctl role-chips" role="group" aria-label="' + esc(t('wrs_review')) + '">' + chips + '</div></div>' +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="wrsDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
+    '<button class="btn dark" data-act="wrsSave" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('wrs_save')) + '</button></div></section>';
+}
+function fbsPanel(f) {
+  if (!S.fbs) S.fbs = { on: f.on, read: f.read.slice() };
+  var dirty = S.fbs.on !== f.on || S.fbs.read.join() !== f.read.join();
+  var chips = f.roles.map(function (r) {
+    var on = S.fbs.read.indexOf(r.key) !== -1;
+    return '<label class="rchip' + (on ? ' on' : '') + '"><input type="checkbox" data-fbrd="' + r.key + '"' + (on ? ' checked' : '') + '>' + icon('check') + esc(r.label) + '</label>';
+  }).join('');
+  return '<section class="panel"><div class="panel-h"><h2>' + icon('anon', 'i-sm') + ' ' + esc(t('fbs_title')) + '</h2><span class="pill ' + (S.fbs.on ? 'ok' : '') + '">' + esc(t(S.fbs.on ? 'ca_on' : 'ca_off')) + '</span></div>' +
+    '<p class="small muted" style="margin:0 0 6px">' + esc(t('fbs_sub')) + '</p>' +
+    '<div class="set-row"><div class="grow"><div class="t1">' + esc(t('fbs_on')) + '</div><div class="t2">' + esc(t('fbs_on_d')) + '</div></div><div class="ctl sm"><label class="sw"><input type="checkbox" id="fbsOn"' + (S.fbs.on ? ' checked' : '') + ' aria-label="' + esc(t('fbs_on')) + '"><i></i></label></div></div>' +
+    '<div class="set-row full"><div class="grow"><div class="t1">' + esc(t('fbs_read')) + '</div><div class="t2">' + esc(t('fbs_read_d')) + '</div></div><div class="ctl role-chips" role="group" aria-label="' + esc(t('fbs_read')) + '">' + chips + '</div></div>' +
+    '<div class="note info" style="margin-top:10px">' + icon('shield') + '<div>' + esc(t('fbs_privacy')) + '</div></div>' +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="fbsDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
+    '<button class="btn dark" data-act="fbsSave" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('fbs_save')) + '</button></div></section>';
+}
+function wrsRedraw() { var b = $('#wrsBox'), w = S.settings && S.settings.wr; if (b && w) { var y = window.scrollY; b.innerHTML = wrsPanel(w); window.scrollTo(0, y); } }
+function fbsRedraw() { var b = $('#fbsBox'), f = S.settings && S.settings.fb; if (b && f) { var y = window.scrollY; b.innerHTML = fbsPanel(f); window.scrollTo(0, y); } }
+document.addEventListener('change', function (ev) {
+  var x = ev.target; if (!x || !x.matches) return;
+  if (x.matches('input[data-wrs]') && S.wrs) {
+    var r = x.dataset.wrs, list = (S.wrs.send[r] || []).filter(function (k) { return k !== x.dataset.t; });
+    if (x.checked) list.push(x.dataset.t);
+    S.wrs.send[r] = WR_TYPES_C.filter(function (k) { return list.indexOf(k) !== -1; }); wrsRedraw();
+  } else if (x.matches('input[data-wrrv]') && S.wrs) {
+    var rv = S.wrs.review.filter(function (k) { return k !== x.dataset.wrrv; });
+    if (x.checked) rv.push(x.dataset.wrrv);
+    S.wrs.review = S.settings.wr.reviewRoles.map(function (o) { return o.key; }).filter(function (k) { return rv.indexOf(k) !== -1; }); wrsRedraw();
+  } else if (x.matches('#fbsOn') && S.fbs) { S.fbs.on = x.checked; fbsRedraw(); }
+  else if (x.matches('input[data-fbrd]') && S.fbs) {
+    var rd = S.fbs.read.filter(function (k) { return k !== x.dataset.fbrd; });
+    if (x.checked) rd.push(x.dataset.fbrd);
+    S.fbs.read = S.settings.fb.roles.map(function (o) { return o.key; }).filter(function (k) { return rd.indexOf(k) !== -1; }); fbsRedraw();
+  }
+});
+ACT.wrsDefault = function () { var w = S.settings.wr; S.wrs = { send: JSON.parse(JSON.stringify(w.defaults.send)), review: w.defaults.review.slice() }; wrsRedraw(); };
+ACT.fbsDefault = function () { var f = S.settings.fb; S.fbs = { on: f.defaults.on, read: f.defaults.read.slice() }; fbsRedraw(); };
+ACT.wrsSave = function (btn) {
+  withBtn(btn, async function () {
+    try { var r = await call('wrRulesSave', { wr: S.wrs }); S.wrs = null; S.settings.wr = r.wr; wrsRedraw(); toast(t('wrs_saved')); refreshProfile(); }
+    catch (e) { handleErr(e); }
+  });
+};
+ACT.fbsSave = function (btn) {
+  withBtn(btn, async function () {
+    try { var r = await call('fbRulesSave', { fb: S.fbs }); S.fbs = null; S.settings.fb = r.fb; fbsRedraw(); toast(t('fbs_saved')); refreshProfile(); }
+    catch (e) { handleErr(e); }
+  });
+};
+/** ការកំណត់ Role ប្តូរ → សិទ្ធិខ្លួនឯងអាចប្តូរ (ម៉ឺនុយ) */
+function refreshProfile() { if (typeof refreshHome === 'function') refreshHome(true); }
+function homeInbox(h) {
+  var ib = h.inbox || {}, out = wrDueBanner(h);
+  if (ib.wr && can('wrReview')) out += '<a class="todo-banner inbox-b" href="#/admin/wreports"><span class="n">' + ib.wr + '</span><span class="grow">' + esc(t('inbox_wr_banner')) + '</span>' + icon('right') + '</a>';
+  if (ib.fb && can('fbRead')) out += '<a class="todo-banner inbox-b" href="#/admin/feedback"><span class="n">' + ib.fb + '</span><span class="grow">' + esc(t('inbox_fb_banner')) + '</span>' + icon('right') + '</a>';
+  return out;
+}
+function sbSeg(r, v) {
+  return '<div class="ci-shift"><span>' + esc(t('sb_label')) + '</span><div class="seg sb-seg" role="radiogroup" aria-label="' + esc(r.label + ': ' + t('sb_label')) + '">' + ['ROSTER', 'TIME'].map(function (m) {
+    return '<button type="button" role="radio" aria-checked="' + (v === m) + '" class="' + (v === m ? 'on' : '') + '" data-act="sbPick" data-r="' + r.key + '" data-v="' + m + '">' + icon(m === 'TIME' ? 'clock' : 'cal', 'i-sm') + esc(t('sb_m_' + m)) + '</button>';
+  }).join('') + '</div></div>';
+}
+Object.assign(READ_ACTS, { wrMine: 1, wrList: 1, fbMine: 1, fbList: 1, myNotes: 1 });
+
+Object.assign(L.en, {
+  am_title: "Admin tools",
+  am_sub: "Everything you can manage, in one place. Tap a tool to open it.",
+  am_g_daily: "Daily work",
+  am_g_people: "People",
+  am_g_records: "Records",
+  am_g_system: "System",
+  am_d_overview: "Who is in, late or missing today",
+  am_d_requests: "Leave, swaps and home locations to decide",
+  am_d_roster: "Plan and check the monthly roster",
+  am_d_wreports: "Daily, weekly and monthly reports from your team",
+  am_d_feedback: "Anonymous feedback from staff",
+  am_d_staff: "Add and edit staff",
+  am_d_users: "Find a user and check every detail",
+  am_d_payroll: "Salary, day off balance and pay day",
+  am_d_reports: "Monthly, shift and attendance reports",
+  am_d_photos: "Check-in and check-out photos",
+  am_d_data: "Edit saved records",
+  am_d_activity: "What you did in the app",
+  am_d_audit: "Every change made by anyone",
+  am_d_settings: "Rules, roles, security and backups",
+  sn_all: "All tools",
+  nav_notes: "My notes",
+  nav_my_reports: "Work reports",
+  nav_feedback_send: "Anonymous feedback",
+  nav_wreports: "Work reports",
+  nav_feedback: "Feedback",
+  tl_title: "My tools",
+  tl_notes_d: "Private notes and reminders",
+  tl_wr_d: "Send your report to your manager",
+  tl_fb_d: "Tell management about a problem. Your name stays hidden",
+  wr_due_banner: "Report to send: {r}",
+  inbox_wr_banner: "New work reports to read",
+  inbox_fb_banner: "New anonymous feedback",
+  /* shift by check-in time */
+  sb_by_time: "Shift by check-in time",
+  sb_hint: "Your shift is picked from the time you check in: {s}.",
+  sb_hint_plan: "Your roster says {r}, but your shift follows the time you check in.",
+  sb_locked_time: "Your shift follows the time you check in. You don't need to pick it.",
+  sb_label: "Shift",
+  sb_m_ROSTER: "By roster",
+  sb_m_TIME: "By check-in time",
+  ci_shift_d: "By check-in time: the shift is the one that starts closest to the check-in time (morning 7:00 or night 19:00). Leave and day off on the roster still block check-in.",
+  /* notes */
+  mn_private: "Only you can see your notes.",
+  mn_new: "New note",
+  mn_edit: "Edit note",
+  mn_search: "Search my notes",
+  mn_empty: "No notes yet. Write down anything you want to remember.",
+  mn_none_q: "No notes match your search.",
+  mn_pinned: "Pinned",
+  mn_count: "{n} of {m} notes",
+  mn_gone: "This note was deleted.",
+  mn_f_title: "Title",
+  mn_f_title_p: "Optional",
+  mn_f_text: "Note",
+  mn_f_text_p: "Write your note…",
+  mn_f_color: "Color",
+  mn_c_none: "No color",
+  mn_c_amber: "Amber",
+  mn_c_blue: "Blue",
+  mn_c_green: "Green",
+  mn_c_rose: "Rose",
+  mn_c_violet: "Violet",
+  mn_f_remind: "Remind me",
+  mn_f_remind_d: "Optional. You get a notification at this time (within 30 minutes).",
+  mn_f_pin: "Pin to the top",
+  mn_saved: "Note saved",
+  mn_del_q: "Delete this note?",
+  mn_del_txt: "The note is deleted for good.",
+  mn_deleted: "Note deleted",
+  /* feedback (sender) */
+  fb_title: "Anonymous feedback",
+  fb_sub: "Report a problem or an idea straight to management.",
+  fb_anon_t: "Your name is hidden",
+  fb_anon: "Managers see only the topic, the message and the day. They don't see who sent it or the exact time. Only the System Admin can see the sender.",
+  fb_topic: "Topic",
+  fbt_WORK: "Work",
+  fbt_TEAM: "Team",
+  fbt_SCHEDULE: "Roster & shifts",
+  fbt_SYSTEM: "App",
+  fbt_IDEA: "Idea",
+  fbt_OTHER: "Other",
+  fb_msg: "Message",
+  fb_msg_p: "What is the problem, and what would help?",
+  fb_left: "You can send {n} more today (up to {m} a day).",
+  fb_send: "Send",
+  fb_off: "Anonymous feedback is turned off for now.",
+  fb_mine: "What I sent",
+  fb_none_mine: "You haven't sent any feedback yet.",
+  fb_more: "Write more",
+  fb_more_d: "Add to this feedback. Your name stays hidden.",
+  fb_sender: "Staff (name hidden)",
+  fb_short: "Please write a bit more.",
+  fb_sent: "Sent. Your name is hidden.",
+  n_msgs: "{n} messages",
+  /* status */
+  wst_NEW: "New",
+  wst_SEEN: "Seen",
+  wst_FOLLOW: "Following up",
+  wst_DONE: "Done",
+  wst_to: "Marked {s}",
+  /* feedback (reader) */
+  fbr_sub: "Feedback from staff. Names are hidden so people can speak freely.",
+  fbr_anon: "You can't see who sent these messages. New feedback arrives in batches every 30 minutes, with the day only.",
+  fbr_sa: "As System Admin you can see who sent each message. Managers can't.",
+  fbr_pending: "{n} new message(s) will reach the readers at the next 30-minute round.",
+  fbr_none: "No feedback here.",
+  fbr_sa_only: "Only the System Admin sees this.",
+  fbr_hidden: "The sender's name is hidden.",
+  fb_all_topics: "All topics",
+  fb_hide: "Hide",
+  fb_hide_q: "Hide this feedback?",
+  fb_hide_txt: "Use this for spam or abuse. Nobody will see it any more, including the sender.",
+  fb_hidden: "Feedback hidden",
+  wf_open: "Open",
+  wf_new_n: "new",
+  wf_30d: "Last 30 days",
+  rp_reply: "Reply",
+  rp_reply_fb: "Your reply goes to the sender, who stays anonymous.",
+  rp_reply_wr: "Comment or ask a question…",
+  rp_status: "Mark as",
+  rp_send: "Send",
+  rp_need: "Write a reply or pick a status.",
+  rp_sent: "Sent",
+  /* work reports (author) */
+  wr_sub: "Send what you did, problems and next steps to your manager.",
+  wr_t_DAILY: "Daily report",
+  wr_t_WEEKLY: "Weekly report",
+  wr_t_MONTHLY: "Monthly report",
+  wr_s_DAILY: "Daily", wr_s_WEEKLY: "Weekly", wr_s_MONTHLY: "Monthly",
+  wr_week_of: "Week {d}",
+  wr_sent_now: "Sent",
+  wr_not_sent: "Not sent yet",
+  wr_mine: "My reports",
+  wr_none_mine: "You haven't sent a report yet.",
+  wr_help: "Needs help",
+  wr_to_whom: "Your manager reads this and can reply.",
+  wr_f_period: "For",
+  wr_f_done: "What I did",
+  wr_f_done_p: "Main work, results, numbers…",
+  wr_f_issues: "Problems or help needed",
+  wr_f_issues_p: "Optional. Anything blocking you or your team",
+  wr_f_plan: "Next steps",
+  wr_f_plan_p: "Optional. What you will do next",
+  wr_send: "Send report",
+  wr_save_edit: "Save changes",
+  wr_need_done: "Please write what you did.",
+  wr_sent: "Report sent",
+  wr_saved: "Report saved",
+  wr_sent_at: "Sent {d}",
+  wr_edited: "edited",
+  wr_seen_by: "seen by {n}",
+  wr_comments: "Comments",
+  wr_answer_p: "Answer your manager…",
+  wr_edit: "Edit",
+  wr_del_q: "Delete this report?",
+  wr_del_txt: "You can delete it only before your manager opens it.",
+  wr_deleted: "Report deleted",
+  wr_type: "Type",
+  wr_all_types: "All types",
+  /* work reports (reviewer) */
+  wrr_sub: "Reports from your team. Reply, follow up and mark them done.",
+  wrr_missing: "Not sent yet",
+  wrr_not_sent_n: "{n} of {m} not sent",
+  wrr_all_sent: "All sent",
+  wrr_search: "Search name or text",
+  wrr_filter_on: "Showing: {f}.",
+  wrr_clear: "Show all open",
+  wrr_more: "{n} more. Search or filter to find them.",
+  wrr_none: "No reports here.",
+  /* settings */
+  st_wrfb: "Reports & feedback",
+  st_wrfb_d: "Who sends work reports, who reads them, and anonymous feedback",
+  wrs_title: "Work reports",
+  wrs_sub: "Tick the reports each role must send. Reports go to the reader roles above the sender.",
+  wrs_role: "Role",
+  wrs_review: "Who reads reports",
+  wrs_review_d: "A reader sees reports from roles below their own. With no reader, the System Admin gets them.",
+  wrs_save: "Save report rules",
+  wrs_saved: "Report rules saved",
+  fbs_title: "Anonymous feedback",
+  fbs_sub: "Staff can send feedback without their name. Readers never see who sent it.",
+  fbs_on: "Let staff send anonymous feedback",
+  fbs_on_d: "Adds Anonymous feedback to every staff member's Home.",
+  fbs_read: "Who reads feedback",
+  fbs_read_d: "These roles read and reply to feedback. The System Admin always can.",
+  fbs_privacy: "To keep senders hidden: no Audit Log entry is made when feedback is sent, readers are told in batches every 30 minutes, and they see the day only. Only the System Admin can see the sender.",
+  fbs_save: "Save feedback rules",
+  fbs_saved: "Feedback rules saved"
+});
+Object.assign(L.vi, {
+  am_title: "Công cụ quản lý",
+  am_sub: "Mọi thứ bạn quản lý ở một nơi. Bấm vào công cụ để mở.",
+  am_g_daily: "Công việc hằng ngày",
+  am_g_people: "Nhân sự",
+  am_g_records: "Hồ sơ",
+  am_g_system: "Hệ thống",
+  am_d_overview: "Ai có mặt, đi muộn hay vắng hôm nay",
+  am_d_requests: "Nghỉ phép, đổi ca và vị trí nhà cần duyệt",
+  am_d_roster: "Lập và kiểm tra lịch ca tháng",
+  am_d_wreports: "Báo cáo ngày, tuần, tháng của nhóm",
+  am_d_feedback: "Góp ý ẩn danh của nhân viên",
+  am_d_staff: "Thêm và sửa nhân viên",
+  am_d_users: "Tìm người dùng và xem chi tiết",
+  am_d_payroll: "Lương, số ngày nghỉ còn lại và ngày trả lương",
+  am_d_reports: "Báo cáo tháng, theo ca và chấm công",
+  am_d_photos: "Ảnh chấm công vào/ra",
+  am_d_data: "Sửa dữ liệu đã lưu",
+  am_d_activity: "Những gì bạn đã làm trong ứng dụng",
+  am_d_audit: "Mọi thay đổi của mọi người",
+  am_d_settings: "Quy định, quyền, bảo mật và sao lưu",
+  sn_all: "Tất cả",
+  nav_notes: "Ghi chú của tôi",
+  nav_my_reports: "Báo cáo công việc",
+  nav_feedback_send: "Góp ý ẩn danh",
+  nav_wreports: "Báo cáo công việc",
+  nav_feedback: "Góp ý",
+  tl_title: "Công cụ của tôi",
+  tl_notes_d: "Ghi chú riêng và nhắc nhở",
+  tl_wr_d: "Gửi báo cáo cho quản lý",
+  tl_fb_d: "Báo vấn đề cho quản lý. Tên bạn được ẩn",
+  wr_due_banner: "Báo cáo cần gửi: {r}",
+  inbox_wr_banner: "Báo cáo công việc mới cần đọc",
+  inbox_fb_banner: "Góp ý ẩn danh mới",
+  sb_by_time: "Ca theo giờ chấm công",
+  sb_hint: "Ca của bạn được chọn theo giờ chấm công vào: {s}.",
+  sb_hint_plan: "Lịch ca ghi {r}, nhưng ca của bạn theo giờ chấm công vào.",
+  sb_locked_time: "Ca của bạn theo giờ chấm công vào. Bạn không cần chọn.",
+  sb_label: "Ca",
+  sb_m_ROSTER: "Theo lịch ca",
+  sb_m_TIME: "Theo giờ chấm công",
+  ci_shift_d: "Theo giờ chấm công: ca là ca bắt đầu gần giờ chấm công nhất (sáng 7:00 hoặc đêm 19:00). Ngày nghỉ phép và ngày nghỉ trên lịch ca vẫn không chấm công được.",
+  mn_private: "Chỉ bạn xem được ghi chú của mình.",
+  mn_new: "Ghi chú mới",
+  mn_edit: "Sửa ghi chú",
+  mn_search: "Tìm ghi chú",
+  mn_empty: "Chưa có ghi chú. Hãy ghi lại điều bạn muốn nhớ.",
+  mn_none_q: "Không có ghi chú phù hợp.",
+  mn_pinned: "Đã ghim",
+  mn_count: "{n} / {m} ghi chú",
+  mn_gone: "Ghi chú này đã bị xoá.",
+  mn_f_title: "Tiêu đề",
+  mn_f_title_p: "Không bắt buộc",
+  mn_f_text: "Nội dung",
+  mn_f_text_p: "Viết ghi chú…",
+  mn_f_color: "Màu",
+  mn_c_none: "Không màu",
+  mn_c_amber: "Vàng",
+  mn_c_blue: "Xanh dương",
+  mn_c_green: "Xanh lá",
+  mn_c_rose: "Hồng",
+  mn_c_violet: "Tím",
+  mn_f_remind: "Nhắc tôi",
+  mn_f_remind_d: "Không bắt buộc. Bạn nhận thông báo vào giờ này (trong vòng 30 phút).",
+  mn_f_pin: "Ghim lên đầu",
+  mn_saved: "Đã lưu ghi chú",
+  mn_del_q: "Xoá ghi chú này?",
+  mn_del_txt: "Ghi chú sẽ bị xoá vĩnh viễn.",
+  mn_deleted: "Đã xoá ghi chú",
+  fb_title: "Góp ý ẩn danh",
+  fb_sub: "Báo vấn đề hoặc ý tưởng thẳng tới quản lý.",
+  fb_anon_t: "Tên bạn được ẩn",
+  fb_anon: "Quản lý chỉ thấy chủ đề, nội dung và ngày. Họ không thấy ai gửi và giờ chính xác. Chỉ System Admin thấy người gửi.",
+  fb_topic: "Chủ đề",
+  fbt_WORK: "Công việc",
+  fbt_TEAM: "Nhóm",
+  fbt_SCHEDULE: "Lịch ca",
+  fbt_SYSTEM: "Ứng dụng",
+  fbt_IDEA: "Ý tưởng",
+  fbt_OTHER: "Khác",
+  fb_msg: "Nội dung",
+  fb_msg_p: "Vấn đề là gì, và điều gì sẽ giúp ích?",
+  fb_left: "Hôm nay bạn còn gửi được {n} lần (tối đa {m} lần/ngày).",
+  fb_send: "Gửi",
+  fb_off: "Góp ý ẩn danh đang tắt.",
+  fb_mine: "Góp ý tôi đã gửi",
+  fb_none_mine: "Bạn chưa gửi góp ý nào.",
+  fb_more: "Viết thêm",
+  fb_more_d: "Bổ sung cho góp ý này. Tên bạn vẫn được ẩn.",
+  fb_sender: "Nhân viên (ẩn tên)",
+  fb_short: "Hãy viết thêm một chút.",
+  fb_sent: "Đã gửi. Tên bạn được ẩn.",
+  n_msgs: "{n} tin nhắn",
+  wst_NEW: "Mới",
+  wst_SEEN: "Đã xem",
+  wst_FOLLOW: "Đang theo dõi",
+  wst_DONE: "Xong",
+  wst_to: "Đánh dấu: {s}",
+  fbr_sub: "Góp ý của nhân viên. Tên được ẩn để mọi người nói thẳng.",
+  fbr_anon: "Bạn không thấy ai gửi. Góp ý mới đến theo đợt mỗi 30 phút, chỉ có ngày.",
+  fbr_sa: "Là System Admin, bạn thấy người gửi từng góp ý. Quản lý thì không.",
+  fbr_pending: "{n} góp ý mới sẽ đến người đọc ở đợt 30 phút tiếp theo.",
+  fbr_none: "Không có góp ý.",
+  fbr_sa_only: "Chỉ System Admin thấy thông tin này.",
+  fbr_hidden: "Tên người gửi được ẩn.",
+  fb_all_topics: "Mọi chủ đề",
+  fb_hide: "Ẩn",
+  fb_hide_q: "Ẩn góp ý này?",
+  fb_hide_txt: "Dùng cho tin rác hoặc lăng mạ. Không ai thấy nữa, kể cả người gửi.",
+  fb_hidden: "Đã ẩn góp ý",
+  wf_open: "Chưa xong",
+  wf_new_n: "mới",
+  wf_30d: "30 ngày qua",
+  rp_reply: "Trả lời",
+  rp_reply_fb: "Câu trả lời gửi tới người góp ý (vẫn ẩn danh).",
+  rp_reply_wr: "Nhận xét hoặc đặt câu hỏi…",
+  rp_status: "Đánh dấu",
+  rp_send: "Gửi",
+  rp_need: "Hãy viết trả lời hoặc chọn trạng thái.",
+  rp_sent: "Đã gửi",
+  wr_sub: "Gửi việc đã làm, vấn đề và bước tiếp theo cho quản lý.",
+  wr_t_DAILY: "Báo cáo ngày",
+  wr_t_WEEKLY: "Báo cáo tuần",
+  wr_t_MONTHLY: "Báo cáo tháng",
+  wr_s_DAILY: "Ngày", wr_s_WEEKLY: "Tuần", wr_s_MONTHLY: "Tháng",
+  wr_week_of: "Tuần {d}",
+  wr_sent_now: "Đã gửi",
+  wr_not_sent: "Chưa gửi",
+  wr_mine: "Báo cáo của tôi",
+  wr_none_mine: "Bạn chưa gửi báo cáo nào.",
+  wr_help: "Cần hỗ trợ",
+  wr_to_whom: "Quản lý của bạn sẽ đọc và có thể trả lời.",
+  wr_f_period: "Cho",
+  wr_f_done: "Việc đã làm",
+  wr_f_done_p: "Việc chính, kết quả, số liệu…",
+  wr_f_issues: "Vấn đề hoặc cần hỗ trợ",
+  wr_f_issues_p: "Không bắt buộc. Điều gì đang cản trở bạn hoặc nhóm",
+  wr_f_plan: "Bước tiếp theo",
+  wr_f_plan_p: "Không bắt buộc. Bạn sẽ làm gì tiếp",
+  wr_send: "Gửi báo cáo",
+  wr_save_edit: "Lưu thay đổi",
+  wr_need_done: "Hãy viết việc đã làm.",
+  wr_sent: "Đã gửi báo cáo",
+  wr_saved: "Đã lưu báo cáo",
+  wr_sent_at: "Gửi {d}",
+  wr_edited: "đã sửa",
+  wr_seen_by: "{n} đã xem",
+  wr_comments: "Nhận xét",
+  wr_answer_p: "Trả lời quản lý…",
+  wr_edit: "Sửa",
+  wr_del_q: "Xoá báo cáo này?",
+  wr_del_txt: "Chỉ xoá được trước khi quản lý mở.",
+  wr_deleted: "Đã xoá báo cáo",
+  wr_type: "Loại",
+  wr_all_types: "Mọi loại",
+  wrr_sub: "Báo cáo của nhóm. Trả lời, theo dõi và đánh dấu xong.",
+  wrr_missing: "Chưa gửi",
+  wrr_not_sent_n: "{n}/{m} chưa gửi",
+  wrr_all_sent: "Đã gửi đủ",
+  wrr_search: "Tìm tên hoặc nội dung",
+  wrr_filter_on: "Đang xem: {f}.",
+  wrr_clear: "Xem tất cả chưa xong",
+  wrr_more: "Còn {n}. Hãy tìm hoặc lọc.",
+  wrr_none: "Không có báo cáo.",
+  st_wrfb: "Báo cáo & góp ý",
+  st_wrfb_d: "Ai gửi báo cáo công việc, ai đọc, và góp ý ẩn danh",
+  wrs_title: "Báo cáo công việc",
+  wrs_sub: "Đánh dấu báo cáo mỗi Role phải gửi. Báo cáo đến các Role người đọc cấp cao hơn người gửi.",
+  wrs_role: "Role",
+  wrs_review: "Ai đọc báo cáo",
+  wrs_review_d: "Người đọc thấy báo cáo của Role thấp hơn mình. Không có người đọc thì System Admin nhận.",
+  wrs_save: "Lưu quy định báo cáo",
+  wrs_saved: "Đã lưu quy định báo cáo",
+  fbs_title: "Góp ý ẩn danh",
+  fbs_sub: "Nhân viên gửi góp ý không kèm tên. Người đọc không bao giờ thấy ai gửi.",
+  fbs_on: "Cho nhân viên gửi góp ý ẩn danh",
+  fbs_on_d: "Thêm Góp ý ẩn danh vào trang chủ của mọi nhân viên.",
+  fbs_read: "Ai đọc góp ý",
+  fbs_read_d: "Các Role này đọc và trả lời góp ý. System Admin luôn được.",
+  fbs_privacy: "Để ẩn người gửi: không ghi Audit Log khi gửi, người đọc được báo theo đợt mỗi 30 phút và chỉ thấy ngày. Chỉ System Admin thấy người gửi.",
+  fbs_save: "Lưu quy định góp ý",
+  fbs_saved: "Đã lưu quy định góp ý"
+});
+
+
+/* ---------- v4.7: Online / Offline — គ្មានអ៊ីនធឺណិត មិនអាច Check-in / Check-out ---------- */
+IC.wifioff = '<path d="M2 8.8a15 15 0 0 1 4.3-2.7M10 5.1A15 15 0 0 1 22 8.8M5.1 12.3a10 10 0 0 1 3.4-2M14 10.1a10 10 0 0 1 4.9 2.2M8.6 15.8a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19.6" r="1.1"/><path d="M3 3l18 18"/>';
+var Net = {
+  ok: navigator.onLine !== false, busy: false,
+  pill: function () { return '<span class="net-pill' + (Net.ok ? '' : ' off') + '" data-net role="status" aria-live="polite" title="' + esc(t(Net.ok ? 'net_on_d' : 'net_off_d')) + '"><i></i><span>' + esc(t(Net.ok ? 'net_on' : 'net_off')) + '</span></span>'; },
+  note: function (txt) {
+    return '<div class="note bad net-note" style="margin-top:12px">' + icon('wifioff') + '<div class="grow"><b>' + esc(t('net_off')) + '</b><br>' + esc(txt) +
+      '<div style="margin-top:8px"><button class="btn ghost sm" data-act="netRetry">' + icon('refresh', 'i-sm') + esc(t('net_retry')) + '</button></div></div></div>';
+  },
+  /** ចម្លើយពី Server (ok = ទៅដល់ Server) */
+  saw: function (ok) { if (ok) Net.set(true); else if (Net.ok) Net.verify(); },
+  set: function (ok) {
+    ok = !!ok;
+    if (ok && navigator.onLine === false) ok = false;
+    var was = Net.ok; Net.ok = ok; Net.paint();
+    clearInterval(S.timers.net);
+    if (!ok) S.timers.net = setInterval(function () { if (document.visibilityState === 'visible') Net.verify(); }, 10000);
+    if (was === ok || S.screen !== 'app') return;
+    toast(t(ok ? 'net_back' : 'net_lost'), ok ? 'ok' : 'warn');
+    if (S.route === '/home' && S.home && $('#homeRoot')) drawHome($('#page'));
+    if (ok && typeof liveRefresh === 'function') setTimeout(function () { liveRefresh(false); }, 300);
+  },
+  paint: function () {
+    document.documentElement.classList.toggle('net-off', !Net.ok);
+    $$('[data-net]').forEach(function (el) {
+      el.classList.toggle('off', !Net.ok);
+      el.title = t(Net.ok ? 'net_on_d' : 'net_off_d');
+      var sp = el.querySelector('span'); if (sp) sp.textContent = t(Net.ok ? 'net_on' : 'net_off');
+    });
+    if (typeof updateSubmit === 'function') updateSubmit();
+  },
+  /** ពិនិត្យម្តងទៀតថាទៅដល់ Server ឬទេ (ping តូច) */
+  verify: function () {
+    if (navigator.onLine === false) { if (Net.ok) Net.set(false); return Promise.resolve(false); }
+    if (Net.busy) return Net.busy;
+    Net.busy = new Promise(function (res) {
+      var stop = setTimeout(function () { res(null); }, 9000);
+      rawCall('ping', {}, { quiet: true }).then(function () { clearTimeout(stop); res(true); }, function (e) { clearTimeout(stop); res(!(e && e.code === 'NETWORK')); });
+    }).then(function (ok) { Net.busy = false; if (ok === null) ok = false; Net.set(ok); return ok; });
+    return Net.busy;
+  }
+};
+window.addEventListener('offline', function () { Net.set(false); });
+window.addEventListener('online', function () { Net.verify(); });
+ACT.netRetry = function (btn) {
+  if (btn && btn.disabled) return;
+  if (btn) btn.disabled = true;
+  toast(t('net_checking'));
+  Net.verify().then(function (ok) { if (btn) btn.disabled = false; if (!ok) toast(t('net_still'), 'warn'); });
+};
+Object.assign(L.en, {
+  net_on: "Online", net_off: "Offline",
+  net_on_d: "Connected to the GO/7 server", net_off_d: "No internet: the GO/7 server can't be reached",
+  net_block_in: "No internet. Connect to Wi-Fi or mobile data to check in.",
+  net_block_out: "No internet. Connect to Wi-Fi or mobile data to check out.",
+  net_retry: "Check again", net_checking: "Checking the connection…", net_still: "Still offline. Check Wi-Fi or mobile data.",
+  net_lost: "You are offline. Check-in is paused until the internet is back.", net_back: "Back online"
+});
+Object.assign(L.vi, {
+  net_on: "Trực tuyến", net_off: "Mất mạng",
+  net_on_d: "Đã kết nối máy chủ GO/7", net_off_d: "Không có internet: không kết nối được máy chủ GO/7",
+  net_block_in: "Không có internet. Hãy bật Wi-Fi hoặc dữ liệu di động để chấm công vào.",
+  net_block_out: "Không có internet. Hãy bật Wi-Fi hoặc dữ liệu di động để chấm công ra.",
+  net_retry: "Kiểm tra lại", net_checking: "Đang kiểm tra kết nối…", net_still: "Vẫn mất mạng. Hãy kiểm tra Wi-Fi hoặc dữ liệu di động.",
+  net_lost: "Bạn đang mất mạng. Tạm dừng chấm công cho đến khi có internet.", net_back: "Đã có mạng trở lại"
+});
 /* ---------- v4.4: ការពារកុំឱ្យគេដាក់ App ក្នុង iframe គេហទំព័រផ្សេង (clickjacking) ---------- */
 if (MODE === 'http') {
   try {
