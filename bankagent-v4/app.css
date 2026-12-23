@@ -886,7 +886,7 @@ html.modal-open, html.gal-lock { overflow: hidden; }
 .tr-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); }
 .tr-row.back { opacity: .72; }
 .tr-row .logo { width: 42px; height: 42px; border-radius: 12px; flex: none; }
-.tr-row .btn { flex: none; align-self: center; }
+.tr-btns { flex: none; align-self: center; display: flex; flex-direction: column; gap: 6px; }
 .tr-info { min-width: 0; overflow-wrap: anywhere; }
 .tr-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 4px; font-size: 12px; color: var(--text-2); }
 .tr-debt { color: var(--bad); font-weight: 700; }
@@ -895,7 +895,27 @@ html.modal-open, html.gal-lock { overflow: hidden; }
 .del-notes > div { display: flex; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
 .del-notes > div.w { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn); font-weight: 600; }
 .del-notes > div.ok { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 30%, transparent); color: var(--ok); }
-@media (max-width: 480px) { .tr-row { flex-wrap: wrap; } .tr-row .btn { width: 100%; } .tr-info { flex: 1 1 60%; } }
+@media (max-width: 480px) { .tr-row { flex-wrap: wrap; } .tr-btns { width: 100%; flex-direction: row; } .tr-btns .btn { flex: 1 1 0; } .tr-info { flex: 1 1 60%; } }
+/* v4.21 — Edit bank data */
+.ed-same { margin: -4px 0 12px; }
+.input.ed-chg { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.ed-lines { display: grid; gap: 8px; margin-bottom: 12px; }
+.ed-line { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.ed-line .ed-by { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.ed-line.gone { border-style: dashed; border-color: var(--bad); }
+.ed-line.gone .input, .ed-line.gone .cur, .ed-line.gone .ed-by { opacity: .6; }
+.ed-line.gone .input { text-decoration: line-through; }
+.ed-total { padding: 8px 12px; margin-bottom: 12px; border-radius: 10px; font-size: 13px; background: var(--surface-2); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.ed-back { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 10px 12px; margin-bottom: 10px; border-radius: 10px; font-size: 13px; background: var(--warn-soft, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.ed-back > div { flex: 1 1 260px; min-width: 0; }
+.ed-warn { margin-top: 4px; color: var(--warn); font-weight: 700; }
+.ed-diff { border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); background: color-mix(in srgb, var(--primary) 5%, var(--surface)); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+.ed-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 16px minmax(0, 1fr); gap: 4px 8px; padding: 6px 0; font-size: 13px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.ed-row .k { color: var(--text-2); font-weight: 600; } .ed-row .o { color: var(--muted); text-decoration: line-through; } .ed-row .n { font-weight: 700; } .ed-row .ar { color: var(--muted); }
+@media (max-width: 640px) {
+  .ed-line { grid-template-columns: minmax(0, 1fr) auto; } .ed-line > input { grid-column: 1; } .ed-line .money-in { grid-column: 1; grid-row: 2; } .ed-line .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .ed-row { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); } .ed-row .k { grid-column: 1 / -1; }
+}
 
 /* reports: every number opens the banks behind it */
 .rep-kpis { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: var(--gap); }
