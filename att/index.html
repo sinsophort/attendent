@@ -1632,6 +1632,21 @@ body.fs-on #page>.subnav-row{display:none}
 .wr-filters .seg{flex:none}
 .wrs-tbl td,.wrs-tbl th{text-align:center}
 .wrs-tbl th[scope="row"]{text-align:left}
+/* v4.8 សិទ្ធិតាម User */
+.ua-list{display:flex;flex-direction:column;gap:2px;margin:4px 0}
+.ua-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"k res" "seg seg";gap:6px 10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.ua-row.set{border-color:var(--amber);background:var(--accent-soft)}
+.ua-k{grid-area:k;min-width:0}.ua-k b{display:block;font-size:14px}.ua-k small{display:block;color:var(--muted);font-size:12px;line-height:1.35}
+.ua-res{grid-area:res;display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.ua-seg{grid-area:seg;justify-self:start;max-width:100%;flex-wrap:wrap}
+.ua-seg button{padding:6px 12px;font-size:13px;min-height:32px}
+.ua-h{display:flex;align-items:center;gap:6px;margin:16px 0 8px;font-size:15px}
+.ua-uc{margin-top:8px}.chip.dim{opacity:.55}
+.ua-sum{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-direction:column;gap:6px}.ua-sum li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.ua-foot{position:sticky;bottom:0;z-index:2;background:var(--surface);box-shadow:0 -14px 16px -2px var(--surface);padding-top:10px;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.ua-foot .btn{flex:1 1 140px}
+.ua-own a.chip{text-decoration:none;color:var(--ink)}
+@media (min-width:640px){.ua-row{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"k seg res"}.ua-seg{justify-self:end}}
 </style>
 </head>
 <body>
@@ -1686,7 +1701,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.7.1';
+var VERSION = '4.8.0';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -2297,13 +2312,14 @@ function showLogin(errMsg, closedMsg) {
         '<button class="btn primary block lg" type="submit" id="lgBtn">' + icon('login') + esc(t('login_btn')) + '</button>' +
         (quickQ ? '<button type="button" class="btn ghost block" data-act="lockBack" style="margin-top:10px">' + icon('dots') + esc(t(quickQ.type === 'pattern' ? 'lk_back_pat' : 'lk_back_pin')) + '</button>' : '') +
         '<div id="lgInst">' + Inst.loginBtn() + '</div>' +
-        '<p class="auth-help">' + esc(t('forgot_pin')) + (S.boot && S.boot.canRecover ? '<br><button type="button" class="linkish" data-act="recoverSheet">' + esc(t('rc_link')) + '</button>' : '') + '</p>' + demo +
+        '<p class="auth-help">' + esc(t('forgot_pin')) + '</p>' + demo + // v4.8: គ្មានតំណ Reset System Admin នៅទំព័រ Login ទៀតទេ (បើកតាមអាសយដ្ឋាន …/#/recover តែប៉ុណ្ណោះ)
       '</form>' +
       '<div class="auth-foot">GO/7 Attendance v' + VERSION + (MODE === 'demo' ? ' · DEMO' : '') + '</div>' +
     '</div>';
   var f = $('#loginForm');
   upperInput($('#lgId'));
   setTimeout(function () { var a = $('#lgId').value ? $('#lgPin') : $('#lgId'); try { a.focus(); } catch (e) {} }, 50);
+  recoverByHash();
   f.addEventListener('submit', function (ev) {
     ev.preventDefault();
     var id = $('#lgId').value.trim().toUpperCase(), pin = $('#lgPin').value.trim(), rem = $('#lgRem').checked;
@@ -2376,6 +2392,13 @@ function showFirstSetup() {
     });
   });
 }
+/** v4.8: ប្រអប់ Reset System Admin បើកតែតាមអាសយដ្ឋាន …/att/#/recover (មិនបង្ហាញនៅទំព័រ Login) · ត្រូវការ Setup Key */
+function recoverByHash() {
+  if (!/^#\/recover\b/.test(location.hash) || S.screen !== 'login' || !(S.boot && S.boot.canRecover)) return;
+  setTimeout(function () { if (S.screen === 'login' && !$('#rcForm')) ACT.recoverSheet(); }, 80);
+}
+window.addEventListener('hashchange', recoverByHash);
+function recoverHashClear() { if (/^#\/recover\b/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
 ACT.recoverSheet = function () {
   openSheet('<h3>' + esc(t('rc_title')) + '</h3><p class="sub">' + esc(t('rc_sub')) + '</p><form id="rcForm" novalidate autocomplete="off">' +
     '<label class="field"><span>' + esc(t('fs_key')) + '</span><div class="input-wrap"><input class="input pin" id="rcKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" autofocus><button type="button" class="eye" data-act="togglePin">' + icon('eye') + '</button></div></label>' +
@@ -2391,7 +2414,7 @@ ACT.recoverSheet = function () {
     withBtn($('#rcBtn'), async function () {
       try {
         var r = await call('adminRecover', { key: key, empId: id, newPin: n });
-        closeSheet(); store.set('go7_lastId', r.empId || id);
+        closeSheet(); store.set('go7_lastId', r.empId || id); recoverHashClear();
         showLogin(); toast(t('rc_done'));
         if ($('#lgId')) { $('#lgId').value = r.empId || id; $('#lgPin').focus(); }
       } catch (e) { $('#pcErr').textContent = errText(e); }
@@ -2654,6 +2677,7 @@ window.addEventListener('hashchange', function () { if (S.screen === 'app') { cl
 function mountShell() {
   if ($('#shell')) return;
   var p = S.profile;
+  S.navSig = permsSig(p); // v4.8
   var side = '<aside class="side">' + logo(true) + '<div class="side-net">' + Net.pill() + '</div><nav aria-label="menu">' +
     staffNav().map(function (n) { return '<a href="#' + n[0] + '" data-r="' + n[0] + '">' + icon(n[1]) + esc(t(n[2])) + '</a>'; }).join('') +
     '<button type="button" class="navbtn" data-act="notifs">' + icon('bell') + esc(t('notifs')) + '<span class="badge" data-unread hidden></span></button>' +
@@ -4804,7 +4828,7 @@ function ucDrawList() {
       '<div class="t2">' + (e.site ? '<b>' + esc(e.site) + '</b> · ' : '') + esc(e.position) + (e.team ? ' · ' + esc(e.team) : '') + '</div>' +
       '<div class="tags"><span class="pill' + (e.role !== 'STAFF' ? ' info' : '') + '">' + esc(ucRoleLabel(e.role)) + '</span>' + (e.status !== 'Active' ? '<span class="pill bad">' + esc(t('inactive')) + '</span>' : '') +
       (e.blocked ? '<span class="pill bad">' + icon('ban', 'i-sm') + esc(t('st_off')) + '</span>' : e.locked ? '<span class="pill bad">' + icon('lock', 'i-sm') + esc(t('locked')) + '</span>' : '') +
-      (e.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : '') + '</div></div>' + icon('right') + '</li>';
+      (e.custom ? '<span class="pill warn">' + icon('shield', 'i-sm') + esc(t('ua_badge')) + '</span>' : '') + (e.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : '') + '</div></div>' + icon('right') + '</li>';
   }).join('') + '</ul>' : emptyBox('users', t('no_staff')));
 }
 ACT.ucOpen = function (el) { location.hash = '#/admin/users?id=' + encodeURIComponent(el.dataset.id); };
@@ -4841,6 +4865,7 @@ function ucDraw() {
     '<div class="tags" style="margin-top:6px"><span class="pill">' + esc(p.position) + '</span>' + (p.team ? '<span class="pill">' + esc(p.team) + '</span>' : '') + (p.site ? '<span class="pill">' + esc(p.site) + '</span>' : '') +
     '<span class="pill info">' + esc(p.roleLabel) + '</span>' + (p.status !== 'Active' ? '<span class="pill bad">' + esc(t('inactive')) + '</span>' : '') + '</div></div></section>';
   var secs = d.sections.filter(has);
+  if (d.access) secs.splice(secs.indexOf('account') + 1, 0, 'access'); // v4.8
   if (secs.length > 1) html += '<nav class="uc-jump au-chips" aria-label="' + esc(t('nav_uc')) + '">' + secs.map(function (k) { return '<button type="button" class="chip" data-act="ucJump" data-s="' + k + '">' + icon(UC_IC[k], 'i-sm') + esc(t('uc_s_' + k)) + '</button>'; }).join('') + '</nav>';
   if (has('account')) {
     var a = d.account;
@@ -4851,6 +4876,7 @@ function ucDraw() {
       a.mustChangePin ? [t('uc_pw'), '<span class="pill warn">' + esc(t('pin_pending')) + '</span>', true] : null]),
       can.edit ? '<button class="btn ghost sm" data-act="ucEdit" data-id="' + esc(p.id) + '">' + icon('edit', 'i-sm') + esc(t('uc_edit')) + '</button>' : '');
   }
+  if (d.access) html += uaSecHtml(d); // v4.8: សិទ្ធិតាម User (System Admin)
   if (has('signin')) {
     var g = d.signin, hm0 = g.home || {};
     var dev = g.device ? t('st_phone_bound', { d: g.device.at ? shortDate(isoDay(g.device.at)) : '' }) + (g.device.info ? ' · ' + g.device.info : '') : t(g.deviceLock ? 'st_phone_none' : 'st_phone_free');
@@ -6866,7 +6892,10 @@ function rolesPanel(r) {
   var dirty = JSON.stringify(S.rp) !== JSON.stringify(r.perms);
   return '<section class="panel"><div class="note info" style="margin-bottom:12px">' + icon('shield') + '<div>' + esc(t('rp_sa_note')) + '</div></div>' +
     '<div class="rp-wrap"><table class="rp"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-    '<p class="hint">' + esc(t('rp_hint')) + '</p>' +
+    '<p class="hint">' + esc(t('rp_hint')) + '</p><p class="hint">' + icon('users', 'i-sm') + ' ' + esc(t('ua_rp_hint')) + '</p>' +
+    (r.own && r.own.length ? '<div class="ua-own"><p class="small muted" style="margin:8px 0 6px">' + esc(t('ua_rp_own')) + ' (' + r.own.length + ')</p><div class="chips">' + r.own.map(function (x) {
+      return '<a class="chip" href="#/admin/users?id=' + encodeURIComponent(x.id) + '">' + icon('shield', 'i-sm') + esc(x.name) + ' <span class="muted">' + esc(x.roleLabel || x.role) + '</span></a>';
+    }).join('') + '</div></div>' : '') +
     '<div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-act="rpDefault">' + icon('refresh') + esc(t('rp_default')) + '</button>' +
     '<button class="btn dark" data-act="rpSave" ' + (dirty ? '' : 'disabled') + '>' + icon('shield') + esc(t('rp_save')) + '</button></div></section>';
 }
@@ -7605,7 +7634,7 @@ var Mock = (function () {
   var PROTECTED = ['SUPER_ADMIN', 'MANAGER', 'HR'];
   var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
     adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', myPhoto: '', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
-    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'payroll', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', dayOffBalSave: 'payroll', ucList: 'userCenter', ucGet: 'userCenter', ucSave: 'secrets', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
+    rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'payroll', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', dayOffBalSave: 'payroll', ucList: 'userCenter', ucGet: 'userCenter', ucSave: 'secrets', uaSave: 'secrets', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
     auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
     backupKeyCreate: 'secrets', backupKeyRevoke: 'secrets', dayOffReset: 'editPay', pushKey: 'any', pushSubscribe: 'any', pushUnsubscribe: 'any', pushTest: '', backupExport: 'secrets', dbTables: 'secrets', dbRows: 'secrets', dbSaveRow: 'secrets', dbDeleteRow: 'secrets',
     firstSetup: 'pub', adminRecover: 'pub', dataLogs: 'editData', dataLogSave: 'editData', dataLogDelete: 'editData', dataLogAdd: 'editData', dataReqSave: 'editData', dataReqDelete: 'editData',
@@ -7790,22 +7819,42 @@ var Mock = (function () {
     var def = (PERMS[role] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; });
     return db.rolePerms && Array.isArray(db.rolePerms[role]) ? db.rolePerms[role].slice() : def;
   }
-  function permsOf(role) {
+  function permsOf(role, ua) {
     var base = (PERMS[role] || []).filter(function (x) { return AP_PERMS.indexOf(x) === -1; }), add = AP_LEVELS[rules()[role] || 'NONE'] || [];
-    if (role !== 'SUPER_ADMIN') base = base.filter(function (x) { return RP_KEYS.indexOf(x) === -1; }).concat(rolePerms(role));
+    if (role === 'SUPER_ADMIN') ua = null;
+    if (role !== 'SUPER_ADMIN') {
+      var rp = rolePerms(role);
+      if (ua) { // v4.8 សិទ្ធិតាម User
+        rp = rp.filter(function (x) { return ua.off.indexOf(x) === -1; });
+        ua.on.forEach(function (x) { if (RP_KEYS.indexOf(x) !== -1 && rp.indexOf(x) === -1) rp.push(x); });
+        for (var i = 0; i < 3; i++) rp = rp.filter(function (x) { return !RP_NEEDS[x] || rp.indexOf(RP_NEEDS[x]) !== -1; });
+      }
+      base = base.filter(function (x) { return RP_KEYS.indexOf(x) === -1 && (x !== 'viewTeam' || rp.indexOf('admin') !== -1); }).concat(rp);
+    }
     if (add.length && base.indexOf('admin') === -1) base = base.concat(['admin', 'viewTeam']);
     var out = base.concat(add);
-    if (ucFor(role, out).length) out.push('userCenter'); // v4.5
-    return out.concat(v47Perms(role)); // v4.7
+    if (ucFor(role, out, ua).length) out.push('userCenter'); // v4.5
+    return out.concat(v47Perms(role, ua)); // v4.7
+  }
+  function uaD(e) { return !e || roleOf(e) === 'SUPER_ADMIN' ? null : ((db.ua || {})[String(e.id).toLowerCase()] || null); }
+  function permsOfE(e) { return permsOf(roleOf(e), uaD(e)); }
+  var UA_KEYS_D = RP_KEYS.concat(['wrReview', 'fbRead']);
+  function uaViewD(e) {
+    var role = roleOf(e), ua = uaD(e) || { on: [], off: [], uc: null }, byRole = permsOf(role, null), eff = permsOf(role, ua);
+    return { keys: UA_KEYS_D.map(function (k) { return { key: k, role: byRole.indexOf(k) !== -1, set: ua.on.indexOf(k) !== -1 ? 'ON' : ua.off.indexOf(k) !== -1 ? 'OFF' : '', eff: eff.indexOf(k) !== -1 }; }),
+      needs: RP_NEEDS, sections: UC_SEC, uc: { role: ucFor(role, byRole, null), own: ua.uc, eff: ucFor(role, eff, ua) },
+      approve: byRole.some(function (x) { return AP_PERMS.indexOf(x) !== -1; }), fbOn: fbRulesD().on, roleUc: UC_ROLES.indexOf(role) === -1 ? [] : (ucMap()[role] || []).slice(),
+      custom: !!(ua.on.length || ua.off.length || ua.uc) };
   }
   /** v4.5 User Center (Demo ដូច Server) */
   var UC_SEC = ['account', 'signin', 'attend', 'leave', 'dayoff', 'notes', 'activity'], UC_ROLES = ['MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD'];
   var UC_DEF = { MANAGER: UC_SEC.slice(), HR: ['account', 'signin', 'attend', 'leave', 'dayoff', 'notes'] };
   function ucMap() { var o = {}; UC_ROLES.forEach(function (r) { var v = db.uc && Array.isArray(db.uc[r]) ? db.uc[r] : (UC_DEF[r] || []); o[r] = UC_SEC.filter(function (x) { return v.indexOf(x) !== -1; }); }); return o; }
-  function ucFor(role, perms) {
+  function ucFor(role, perms, ua) {
     if (role === 'SUPER_ADMIN') return UC_SEC.slice();
-    if (perms.indexOf('admin') === -1 || UC_ROLES.indexOf(role) === -1) return [];
-    return (ucMap()[role] || []).filter(function (x) { return x !== 'notes' || perms.indexOf('staffNotes') !== -1; });
+    if (perms.indexOf('admin') === -1) return [];
+    var list = ua && ua.uc ? ua.uc : UC_ROLES.indexOf(role) === -1 ? [] : (ucMap()[role] || []);
+    return list.filter(function (x) { return x !== 'notes' || perms.indexOf('staffNotes') !== -1; });
   }
   function colors() {
     var out = Object.assign({}, DEF_COLORS), saved = {};
@@ -7815,7 +7864,7 @@ var Mock = (function () {
   }
   function profile(e) {
     var r = roleOf(e);
-    return { id: e.id, name: e.name, position: e.position, team: e.team, role: r, roleLabel: ROLE_LABEL[r], perms: permsOf(r), site: e.site || '', telegramLinked: !!e.tg, initials: initials(e.name), home: homeStatus(e), staffId: e.staffId || '',
+    return { id: e.id, name: e.name, position: e.position, team: e.team, role: r, roleLabel: ROLE_LABEL[r], perms: permsOfE(e), site: e.site || '', telegramLinked: !!e.tg, initials: initials(e.name), home: homeStatus(e), staffId: e.staffId || '',
       avatar: e.avatar || '', deviceLock: devLocked(e), deviceBound: !!e.dev, idleMin: Math.max(0, +st().ADMIN_IDLE_MIN || 0), lastLogin: e.lastLogin || '',
       quickAllowed: on('QUICK_UNLOCK'), quick: on('QUICK_UNLOCK') && e.quick && e.quick.tv === (e.tv || 0) ? e.quick.type : '', lockMin: Math.max(1, +st().QUICK_LOCK_MIN || 5),
       noCheckin: r === 'SUPER_ADMIN', rosterOnly: rosterOnlyD(e), ciMode: ciModeD(e), shiftBy: sbModeD(e) };
@@ -7944,7 +7993,7 @@ var Mock = (function () {
     if (!k || !R.kinds[k[0]]) return;
     var who = target ? empById(String(target)) : null;
     db.emps.forEach(function (e) {
-      if (e.status !== 'Active' || e.id === ctx.emp.id || R.to.indexOf(roleOf(e)) === -1 || permsOf(roleOf(e)).indexOf('audit') === -1) return;
+      if (e.status !== 'Active' || e.id === ctx.emp.id || R.to.indexOf(roleOf(e)) === -1 || permsOfE(e).indexOf('audit') === -1) return;
       notify(e.id, '✏️ ' + k[1] + ': ' + action.toLowerCase().replace(/_/g, ' '), ctx.emp.name + ' (' + ROLE_LABEL[roleOf(ctx.emp)] + ')' + (who ? ' · ' + who.name : '') + (action !== 'PAY_EDIT' && detail ? ' · ' + detail : ''), '/admin/audit', 'CHANGE');
     });
   }
@@ -7965,7 +8014,7 @@ var Mock = (function () {
   function scope(ctx) { if (ctx.perms.indexOf('viewAll') !== -1) return db.emps; return db.emps.filter(function (e) { return e.id === ctx.emp.id || e.reportsTo === ctx.emp.id || sameSection(ctx.emp, e); }); }
   function canApprove(actor, r) {
     if (!actor || r.empId === actor.id || r.deleted || (r.status !== 'PENDING' && r.status !== 'PENDING_L2')) return false;
-    var ar = roleOf(actor), p = permsOf(ar), re = empById(r.empId), rr = re ? roleOf(re) : 'STAFF';
+    var ar = roleOf(actor), p = permsOfE(actor), re = empById(r.empId), rr = re ? roleOf(re) : 'STAFF';
     if (p.indexOf('approveAll') !== -1) return true;
     if (r.status === 'PENDING_L2') return p.indexOf('approveL2') !== -1;
     if (p.indexOf('approveL2') !== -1) return true;
@@ -8319,24 +8368,26 @@ var Mock = (function () {
       return { status: fin };
     },
     ucList: function (c) {
-      var sec = ucFor(c.role, c.perms); if (!sec.length) throw E('NO_PERMISSION', 'User Center is not turned on for your role');
+      var sec = ucFor(c.role, c.perms, uaD(c.emp)); if (!sec.length) throw E('NO_PERMISSION', 'User Center is not turned on for your role');
       var sign = sec.indexOf('signin') !== -1;
       var list = scope(c).filter(function (e) { return c.role === 'SUPER_ADMIN' || roleOf(e) !== 'SUPER_ADMIN'; }).map(function (e) {
         var o = { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team || '', site: e.site || '', role: roleOf(e), status: e.status, avatar: e.avatar || '' };
         if (sign) { o.lastLogin = e.lastLogin || ''; o.locked = e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(); o.blocked = e.lockedUntil === 'OFF'; o.bound = !!e.dev; o.onDuty = !!(db.state[e.id] && db.state[e.id].active); }
+        if (c.role === 'SUPER_ADMIN' && uaD(e)) o.custom = true; // v4.8
         return o;
       });
       list.sort(byPlace);
       return { list: list, sections: sec, sites: SITES_C, roles: Object.keys(ROLE_LABEL).map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }) };
     },
     ucGet: function (c, d) {
-      var sec = ucFor(c.role, c.perms); if (!sec.length) throw E('NO_PERMISSION', 'User Center is not turned on for your role');
+      var sec = ucFor(c.role, c.perms, uaD(c.emp)); if (!sec.length) throw E('NO_PERMISSION', 'User Center is not turned on for your role');
       var e = empById(d.empId);
       if (!e || !scope(c).some(function (x) { return x.id === e.id; }) || (c.role !== 'SUPER_ADMIN' && roleOf(e) === 'SUPER_ADMIN')) throw E('NOT_FOUND', 'Employee not found');
       var on = function (k) { return sec.indexOf(k) !== -1; }, self = e.id === c.emp.id, work = roleOf(e) !== 'SUPER_ADMIN', m = today().slice(0, 7), boss = e.reportsTo ? empById(e.reportsTo) : null;
       var out = { sections: sec, self: self, roles: Object.keys(ROLE_LABEL).map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }),
         person: { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team || '', site: e.site || '', role: roleOf(e), roleLabel: ROLE_LABEL[roleOf(e)], status: e.status, avatar: e.avatar || '', ciMode: ciModeD(e) },
         can: { edit: c.perms.indexOf('manageUsers') !== -1 && !self && (c.role === 'SUPER_ADMIN' || PROTECTED.indexOf(roleOf(e)) === -1), notes: on('notes') && work && !self && c.perms.indexOf('staffNotes') !== -1 } };
+      if (c.role === 'SUPER_ADMIN' && roleOf(e) !== 'SUPER_ADMIN') out.access = uaViewD(e); // v4.8
       if (on('account')) out.account = { phone: e.phone || '', sex: e.sex || '', joined: e.joined || '', reportsTo: boss ? { id: boss.id, name: boss.name } : null, telegram: !!e.tg, mustChangePin: !!e.must };
       if (on('signin')) out.signin = { lastLogin: e.lastLogin || '', locked: e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(), blocked: e.lockedUntil === 'OFF', deviceLock: devLocked(e),
         device: e.dev ? { at: e.devAt || '', info: e.devInfo || '' } : null, quick: '', onDuty: !!(db.state[e.id] && db.state[e.id].active), home: homeStatus(e) };
@@ -8383,6 +8434,22 @@ var Mock = (function () {
       });
       db.uc = out; audit(c, 'USER_CENTER_RULES', 'roles', UC_ROLES.map(function (r) { return ROLE_LABEL[r] + ': ' + out[r].join(','); }).join(' · '));
       return { uc: ucMap() };
+    },
+    uaSave: function (c, d) { // v4.8 (ដូច Server uaSave_)
+      var e = empById(d.empId); if (!e) throw E('NOT_FOUND', 'Employee not found');
+      if (roleOf(e) === 'SUPER_ADMIN') throw E('BAD_INPUT', 'The System Admin always has every right');
+      var on = Array.isArray(d.on) ? d.on : [], off = Array.isArray(d.off) ? d.off : [];
+      on.concat(off).forEach(function (x) { if (UA_KEYS_D.indexOf(x) === -1) throw E('BAD_RULE', 'Unknown permission: ' + x); });
+      if (Array.isArray(d.uc)) d.uc.forEach(function (x) { if (UC_SEC.indexOf(x) === -1) throw E('BAD_RULE', 'Unknown section: ' + x); });
+      var before = uaViewD(e), byRole = {}; before.keys.forEach(function (k) { byRole[k.key] = k.role; });
+      var o = { on: UA_KEYS_D.filter(function (x) { return on.indexOf(x) !== -1 && !byRole[x]; }), off: UA_KEYS_D.filter(function (x) { return off.indexOf(x) !== -1 && byRole[x]; }),
+        uc: Array.isArray(d.uc) ? UC_SEC.filter(function (x) { return d.uc.indexOf(x) !== -1; }) : null };
+      db.ua = db.ua || {}; delete db.ua[e.id.toLowerCase()];
+      if (o.on.length || o.off.length || o.uc) db.ua[e.id.toLowerCase()] = o;
+      var after = uaViewD(e), diff = [];
+      after.keys.forEach(function (k, i) { if (k.eff !== before.keys[i].eff) diff.push((k.eff ? '+' : '−') + k.key); });
+      audit(c, 'USER_ACCESS', e.id, e.name + ' · ' + (diff.join(' ') || (after.custom ? 'no change' : 'back to role')));
+      return { access: after, perms: permsOfE(e) };
     },
     adminEmployees: function (c) {
       return { list: scope(c).map(function (e) {
@@ -8909,6 +8976,7 @@ var Mock = (function () {
         roles: c.role === 'SUPER_ADMIN' ? { roles: RP_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), keys: RP_KEYS, needs: RP_NEEDS,
           perms: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = rolePerms(r); }); return o; })(),
           defaults: (function () { var o = {}; RP_ROLES.forEach(function (r) { o[r] = (PERMS[r] || []).filter(function (x) { return RP_KEYS.indexOf(x) !== -1; }); }); return o; })(),
+          own: db.emps.filter(function (e) { return uaD(e); }).map(function (e) { return { id: e.id, name: e.name, role: roleOf(e), roleLabel: ROLE_LABEL[roleOf(e)], status: e.status }; }), // v4.8
           uc: { map: ucMap(), sections: UC_SEC, roles: UC_ROLES.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: JSON.parse(JSON.stringify(Object.assign({ MANAGER: [], HR: [], EXECUTIVE: [], TEAM_LEAD: [], SHIFT_LEAD: [] }, UC_DEF))) },
           ci: { map: ciMapD(), shift: sbMapD(), shiftModes: ['ROSTER', 'TIME'], modes: CI_MODES_D, roles: CI_ROLES_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: (function () { var o = {}; CI_ROLES_D.forEach(function (r) { o[r] = CI_DEF_D[r] || 'PHOTO'; }); return o; })() } } : null,
         alerts: c.perms.indexOf('secrets') !== -1 ? caInfoD() : null,
@@ -9165,12 +9233,13 @@ var Mock = (function () {
     return { send: send, review: WR_REV_D.filter(function (r) { return Array.isArray(o.review) && o.review.indexOf(r) !== -1; }) };
   }
   function fbRulesD() { var o = {}; try { o = JSON.parse(st().FEEDBACK || 'null'); } catch (e) {} if (!o) o = { on: true, read: ['MANAGER'] }; return { on: o.on !== false, read: FB_READ_D.filter(function (r) { return Array.isArray(o.read) && o.read.indexOf(r) !== -1; }) }; }
-  function v47Perms(role) {
+  function v47Perms(role, ua) {
     var wr = wrRulesD(), fb = fbRulesD(), out = [];
+    var ov = function (k, v) { return !ua ? v : ua.off.indexOf(k) !== -1 ? false : ua.on.indexOf(k) !== -1 ? true : v; };
     if (role !== 'SUPER_ADMIN' && (wr.send[role] || []).length) out.push('wrSend');
-    if (role === 'SUPER_ADMIN' || wr.review.indexOf(role) !== -1) out.push('wrReview');
+    if (role === 'SUPER_ADMIN' || ov('wrReview', wr.review.indexOf(role) !== -1)) out.push('wrReview');
     if (fb.on && role !== 'SUPER_ADMIN') out.push('fbSend');
-    if (role === 'SUPER_ADMIN' || (fb.on && fb.read.indexOf(role) !== -1)) out.push('fbRead');
+    if (role === 'SUPER_ADMIN' || (fb.on && ov('fbRead', fb.read.indexOf(role) !== -1))) out.push('fbRead');
     return out;
   }
   function wrDb() {
@@ -9208,7 +9277,7 @@ var Mock = (function () {
   function wrCanD(v, author) {
     if (!v || !author || v.id === author.id || v.status !== 'Active') return false;
     var vr = roleOf(v); if (vr === 'SUPER_ADMIN') return true;
-    return wrRulesD().review.indexOf(vr) !== -1 && (RANK[vr] || 0) > (RANK[roleOf(author)] || 0);
+    return permsOfE(v).indexOf('wrReview') !== -1 && (RANK[vr] || 0) > (RANK[roleOf(author)] || 0);
   }
   function wrOutD(r, full) {
     var e = empById(r.empId) || {}, o = { id: r.id, type: r.type, period: r.period, status: r.status, at: r.at, editedAt: r.editedAt, lastAt: r.lastAt, name: e.name || '—', role: ROLE_LABEL[roleOf(e)] || '', seenBy: r.seenBy, n: r.thread.length,
@@ -9253,7 +9322,7 @@ var Mock = (function () {
   }
   function fbFindD(id) { var r = fbDb().filter(function (x) { return x.id === id && !x.deleted; })[0]; if (!r) throw E('NOT_FOUND', 'Feedback not found'); return r; }
   function fbNewD(c) { if (c.perms.indexOf('fbRead') === -1) return 0; return fbDb().filter(function (r) { return !r.deleted && r.status === 'NEW' && r.told; }).length; }
-  function fbReadersD() { var R = fbRulesD(); return db.emps.filter(function (e) { return e.status === 'Active' && R.read.indexOf(roleOf(e)) !== -1; }).map(function (e) { return e.id; }); }
+  function fbReadersD() { return db.emps.filter(function (e) { return e.status === 'Active' && roleOf(e) !== 'SUPER_ADMIN' && permsOfE(e).indexOf('fbRead') !== -1; }).map(function (e) { return e.id; }); }
   function fbInfoD() { var R = fbRulesD(); return { on: R.on, read: R.read, roles: FB_READ_D.map(function (k) { return { key: k, label: ROLE_LABEL[k] }; }), defaults: { on: true, read: ['MANAGER'] } }; }
   function fbListD(c, d) {
     var sa = c.role === 'SUPER_ADMIN', status = d.status || 'OPEN', topic = FB_T_D.indexOf(d.topic) !== -1 ? d.topic : '';
@@ -9271,7 +9340,7 @@ var Mock = (function () {
   Object.assign(ACTS, { wrMine: 'wrSend', wrSave: 'wrSend', wrDelete: 'wrSend', wrGet: '', wrReply: '', wrList: 'wrReview', wrRulesSave: 'secrets',
     fbMine: 'fbSend', fbPost: 'fbSend', fbAdd: 'fbSend', fbList: 'fbRead', fbGet: 'fbRead', fbReply: 'fbRead', fbHide: 'secrets', fbRulesSave: 'secrets',
     myNotes: '', myNoteSave: '', myNotePin: '', myNoteDelete: '' });
-  CONFIRM.wrRulesSave = 1; CONFIRM.fbRulesSave = 1; CONFIRM.fbHide = 1;
+  CONFIRM.wrRulesSave = 1; CONFIRM.fbRulesSave = 1; CONFIRM.fbHide = 1; CONFIRM.uaSave = 1;
   Object.assign(H, {
     wrMine: function (c) { return wrMineD(c); },
     wrSave: function (c, d) {
@@ -9418,7 +9487,7 @@ var Mock = (function () {
         if (!s.z) { s.z = 1; audit(c, 'LOGOUT_REPLACED', c.emp.id, 'Signed in on ' + (c.emp.snDev || 'another device') + ' · this one was signed out'); save(); }
         throw E('SIGNED_ELSEWHERE', 'You signed in on another phone or browser' + (c.emp.snDev ? ' (' + c.emp.snDev + ')' : '') + ', so you were signed out here. If it was not you, sign in and change your password', { device: c.emp.snDev || '', at: c.emp.snAt || '' });
       }
-      c.role = roleOf(c.emp); c.perms = permsOf(c.role);
+      c.role = roleOf(c.emp); c.perms = permsOfE(c.emp);
       if (a !== 'any' && c.emp.must) throw E('MUST_CHANGE_PIN', 'Please change your password first');
       if (a !== 'any' && !on('SYSTEM_OPEN') && c.perms.indexOf('settings') === -1) throw E('SYSTEM_CLOSED', st().MAINTENANCE_MSG);
       if (a && a !== 'any' && c.perms.indexOf(a) === -1) throw E('NO_PERMISSION', 'You do not have permission to do this');
@@ -9503,7 +9572,7 @@ async function swr(key, action, data, rid, draw) {
   if (!drawn || JSON.stringify(c) !== JSON.stringify(fresh)) draw(fresh, false);
   return fresh;
 }
-function saveHome(h) { S.home = h; S.profile = h.profile; S.profAt = Date.now(); S.unread = h.unread || 0; if (S.route === '/me') setTimeout(meRows, 0); store.set('go7_uid', h.profile.id); Cache.set('home', h); if (h.codeColors) applyCodeColors(h.codeColors); }
+function saveHome(h) { S.home = h; S.profile = h.profile; S.profAt = Date.now(); S.unread = h.unread || 0; if (S.route === '/me') setTimeout(meRows, 0); store.set('go7_uid', h.profile.id); Cache.set('home', h); if (h.codeColors) applyCodeColors(h.codeColors); permsCheck(); }
 
 /* =====================================================================
  *  START (ផ្លូវលឿន៖ បើមានទិន្នន័យលើទូរស័ព្ទ → ចូលភ្លាម)
@@ -13882,7 +13951,7 @@ function ucRowHtml(e) {
     '<div class="t2">' + (e.site ? '<b>' + esc(e.site) + '</b> · ' : '') + esc(e.position) + (e.team ? ' · ' + esc(e.team) : '') + '</div>' +
     '<div class="tags"><span class="pill' + (e.role !== 'STAFF' ? ' info' : '') + '">' + esc(ucRoleLabel(e.role)) + '</span>' + (e.status !== 'Active' ? '<span class="pill bad">' + esc(t('inactive')) + '</span>' : '') +
     (e.blocked ? '<span class="pill bad">' + icon('ban', 'i-sm') + esc(t('st_off')) + '</span>' : e.locked ? '<span class="pill bad">' + icon('lock', 'i-sm') + esc(t('locked')) + '</span>' : '') +
-    (e.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : '') + '</div></div>' + icon('right') + '</li>';
+    (e.custom ? '<span class="pill warn">' + icon('shield', 'i-sm') + esc(t('ua_badge')) + '</span>' : '') + (e.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : '') + '</div></div>' + icon('right') + '</li>';
 }
 function ucDrawRecent() {
   var box = $('#ucRecent'), d = S.ucL; if (!box || !d) return;
@@ -14643,6 +14712,179 @@ function sbSeg(r, v) {
     return '<button type="button" role="radio" aria-checked="' + (v === m) + '" class="' + (v === m ? 'on' : '') + '" data-act="sbPick" data-r="' + r.key + '" data-v="' + m + '">' + icon(m === 'TIME' ? 'clock' : 'cal', 'i-sm') + esc(t('sb_m_' + m)) + '</button>';
   }).join('') + '</div></div>';
 }
+
+/* =====================================================================
+ *  v4.8 សិទ្ធិតាម User (System Admin · User Center → Access)
+ *  User ពីរនាក់ Role ដូចគ្នា អាចមានសិទ្ធិខុសគ្នា (ឧ. Manager ម្នាក់មិនឃើញ Payroll)
+ * ===================================================================== */
+UC_IC.access = 'shield';
+NTYPE.SECURITY = ['shield', 'bad'];
+CONFIRM_ACTS.uaSave = 1;
+var UA_LBL = function (k) { return t('rp_' + k); }, UA_DESC = function (k) { return t('rp_' + k + '_d'); };
+/** លទ្ធផលសិទ្ធិ (ដូច Server permsFor_) · a = d.access · u = { on, off, uc } */
+function uaEff(a, u) {
+  var rp = a.keys.filter(function (k) { return k.key !== 'wrReview' && k.key !== 'fbRead'; }), base = rp.filter(function (k) { return k.role; }).map(function (k) { return k.key; });
+  base = base.filter(function (x) { return u.off.indexOf(x) === -1; });
+  u.on.forEach(function (x) { if (rp.some(function (k) { return k.key === x; }) && base.indexOf(x) === -1) base.push(x); });
+  for (var i = 0; i < 3; i++) base = base.filter(function (x) { var n = a.needs[x]; return !n || base.indexOf(n) !== -1; });
+  if (a.approve && base.indexOf('admin') === -1) base.push('admin');
+  ['wrReview', 'fbRead'].forEach(function (k) {
+    var r = a.keys.filter(function (x) { return x.key === k; })[0], v = r ? r.role : false;
+    if (u.off.indexOf(k) !== -1) v = false; if (u.on.indexOf(k) !== -1) v = true;
+    if (k === 'fbRead' && !a.fbOn) v = false;
+    if (v) base.push(k);
+  });
+  var ucList = (u.uc ? u.uc : a.roleUc).filter(function (x) { return x !== 'notes' || base.indexOf('staffNotes') !== -1; });
+  return { perms: base, uc: base.indexOf('admin') === -1 ? [] : ucList };
+}
+function uaState(k) { var u = S.ua; return u.on.indexOf(k) !== -1 ? 'ON' : u.off.indexOf(k) !== -1 ? 'OFF' : ''; }
+function uaSecHtml(d) {
+  var a = d.access, changed = a.keys.filter(function (k) { return k.set; }), on = a.keys.filter(function (k) { return k.eff; });
+  var body = '<p class="small ' + (a.custom ? '' : 'muted') + '" style="margin:-4px 0 8px">' + esc(t(a.custom ? 'ua_custom' : 'ua_like_role', { r: d.person.roleLabel })) + '</p>';
+  if (changed.length || a.uc.own) body += '<ul class="ua-sum">' + changed.map(function (k) {
+    return '<li><span class="pill ' + (k.set === 'ON' ? 'ok' : 'bad') + '">' + icon(k.set === 'ON' ? 'check' : 'x', 'i-sm') + esc(t(k.set === 'ON' ? 'ua_on' : 'ua_off')) + '</span> <b>' + esc(UA_LBL(k.key)) + '</b></li>';
+  }).join('') + (a.uc.own ? '<li><span class="pill info">' + icon('users', 'i-sm') + esc(t('ua_uc_own')) + '</span> <b>' + esc(t('nav_uc')) + '</b> · ' + esc(a.uc.eff.length ? a.uc.eff.map(function (x) { return t('uc_s_' + x); }).join(', ') : t('uc_none')) + '</li>' : '') + '</ul>';
+  body += '<p class="small muted" style="margin:8px 0 4px">' + esc(t('ua_now')) + '</p><div class="tags">' + (on.length ? on.map(function (k) { return '<span class="pill">' + esc(UA_LBL(k.key)) + '</span>'; }).join('') : '<span class="muted small">' + esc(t('uc_none')) + '</span>') + '</div>';
+  return ucSec('access', body, '<button class="btn ghost sm" data-act="uaOpen">' + icon('shield', 'i-sm') + esc(t('ua_change')) + '</button>');
+}
+function uaRowHtml(a, k, eff) {
+  var st0 = uaState(k.key), r = k.role, dim = k.key === 'fbRead' && !a.fbOn;
+  var opts = [['', t('ua_like', { v: t(r ? 'ua_on' : 'ua_off') })], ['ON', t('ua_on')], ['OFF', t('ua_off')]];
+  var res = eff.perms.indexOf(k.key) !== -1;
+  return '<div class="ua-row' + (st0 ? ' set' : '') + '"><div class="ua-k"><b>' + esc(UA_LBL(k.key)) + '</b><small>' + esc(UA_DESC(k.key)) + (dim ? ' · ' + esc(t('ua_fb_off')) : '') + '</small></div>' +
+    '<div class="seg ua-seg" role="radiogroup" aria-label="' + esc(UA_LBL(k.key)) + '">' + opts.map(function (o) {
+      return '<button type="button" role="radio" aria-checked="' + (o[0] === st0) + '" class="' + (o[0] === st0 ? 'on' : '') + '" data-act="uaPick" data-k="' + k.key + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div><span class="ua-res ' + (res ? 'ok-t' : 'muted') + '">' + icon(res ? 'check' : 'x', 'i-sm') + esc(t(res ? 'ua_res_on' : 'ua_res_off')) + '</span></div>';
+}
+function uaBody() {
+  var d = S.ucd, a = d.access, u = S.ua, eff = uaEff(a, u);
+  var forced = a.approve && u.off.indexOf('admin') !== -1;
+  var html = '<div class="ua-list">' + a.keys.map(function (k) { return uaRowHtml(a, k, eff); }).join('') + '</div>' +
+    (forced ? '<div class="note info" style="margin-top:8px">' + icon('info') + '<div>' + esc(t('ua_admin_forced')) + '</div></div>' : '') +
+    '<h4 class="ua-h">' + icon('users', 'i-sm') + ' ' + esc(t('nav_uc')) + '</h4>' +
+    '<div class="seg ua-seg ua-ucm" role="radiogroup">' + [['', t('ua_uc_role')], ['OWN', t('ua_uc_own')]].map(function (o) {
+      var cur = u.uc ? 'OWN' : '';
+      return '<button type="button" role="radio" aria-checked="' + (o[0] === cur) + '" class="' + (o[0] === cur ? 'on' : '') + '" data-act="uaUcMode" data-v="' + o[0] + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div>' +
+    (u.uc ? '<div class="chips ua-uc">' + a.sections.map(function (x) {
+      var on = u.uc.indexOf(x) !== -1, blocked = x === 'notes' && eff.perms.indexOf('staffNotes') === -1;
+      return '<button type="button" class="chip' + (on ? ' on' : '') + (blocked ? ' dim' : '') + '" aria-pressed="' + on + '" data-act="uaUcTog" data-s="' + x + '">' + icon(on ? 'check' : UC_IC[x], 'i-sm') + esc(t('uc_s_' + x)) + '</button>';
+    }).join('') + '</div>' : '<p class="small muted">' + esc(a.roleUc.length ? t('ua_uc_role_d', { s: a.roleUc.map(function (x) { return t('uc_s_' + x); }).join(', ') }) : t('ua_uc_none')) + '</p>') +
+    '<p class="small ' + (eff.uc.length ? '' : 'muted') + '" style="margin-top:6px">' + esc(eff.uc.length ? t('ua_uc_res', { s: eff.uc.map(function (x) { return t('uc_s_' + x); }).join(', ') }) : t('ua_uc_res_none')) + '</p>';
+  return html;
+}
+function uaDirty() { var a = S.ucd.access, u = S.ua, b = uaFrom(a); return JSON.stringify(b) !== JSON.stringify(u); }
+function uaFrom(a) {
+  return { on: a.keys.filter(function (k) { return k.set === 'ON'; }).map(function (k) { return k.key; }), off: a.keys.filter(function (k) { return k.set === 'OFF'; }).map(function (k) { return k.key; }), uc: a.uc.own ? a.uc.own.slice() : null };
+}
+function uaRedraw() {
+  var box = $('#uaBox'); if (!box) return;
+  var sc = box.closest('.sheet-body'), y = sc ? sc.scrollTop : 0;
+  box.innerHTML = uaBody(); if (sc) sc.scrollTop = y;
+  var b = $('#uaSaveBtn'); if (b) b.disabled = !uaDirty();
+  var r = $('#uaResetBtn'); if (r) r.disabled = !S.ua.on.length && !S.ua.off.length && !S.ua.uc;
+}
+ACT.uaOpen = function () {
+  var d = S.ucd; if (!d || !d.access) return;
+  S.ua = uaFrom(d.access);
+  openSheet('<h3>' + esc(t('ua_title', { n: d.person.name })) + '</h3><p class="sub">' + esc(t('ua_sub', { r: d.person.roleLabel })) + '</p>' +
+    '<div id="uaBox">' + uaBody() + '</div>' +
+    '<div class="ua-foot"><button type="button" class="btn ghost" id="uaResetBtn" data-act="uaReset">' + icon('refresh') + esc(t('ua_reset')) + '</button>' +
+    '<button type="button" class="btn dark" id="uaSaveBtn" data-act="uaSave" disabled>' + icon('shield') + esc(t('ua_save')) + '</button></div>', { cls: 'ua-sheet' });
+  uaRedraw();
+};
+ACT.uaPick = function (el) {
+  var k = el.dataset.k, v = el.dataset.v, u = S.ua, a = S.ucd.access, needs = a.needs;
+  u.on = u.on.filter(function (x) { return x !== k; }); u.off = u.off.filter(function (x) { return x !== k; });
+  if (v === 'ON') { u.on.push(k); var n = needs[k]; while (n) { u.off = u.off.filter(function (x) { return x !== n; }); var rk = a.keys.filter(function (x) { return x.key === n; })[0]; if (rk && !rk.role && u.on.indexOf(n) === -1) u.on.push(n); n = needs[n]; } }
+  if (v === 'OFF') u.off.push(k);
+  uaRedraw();
+};
+ACT.uaUcMode = function (el) { var a = S.ucd.access; S.ua.uc = el.dataset.v === 'OWN' ? (S.ua.uc || a.roleUc.slice()) : null; uaRedraw(); };
+ACT.uaUcTog = function (el) {
+  var s0 = el.dataset.s, l = S.ua.uc || [];
+  S.ua.uc = l.indexOf(s0) !== -1 ? l.filter(function (x) { return x !== s0; }) : S.ucd.access.sections.filter(function (x) { return x === s0 || l.indexOf(x) !== -1; });
+  uaRedraw();
+};
+ACT.uaReset = function () { S.ua = { on: [], off: [], uc: null }; uaRedraw(); };
+ACT.uaSave = function (btn) {
+  var d = S.ucd; if (!d) return;
+  withBtn(btn, async function () {
+    try {
+      var r = await call('uaSave', { empId: d.person.id, on: S.ua.on, off: S.ua.off, uc: S.ua.uc });
+      d.access = r.access; closeSheet(); toast(t('ua_saved'), 'ok'); ucDraw(); Cache.dirty = Date.now();
+    } catch (e) { handleErr(e); }
+  });
+};
+/** v4.8: សិទ្ធិរបស់ខ្ញុំប្តូរ (System Admin កែ) → គូរម៉ឺនុយឡើងវិញ */
+function permsSig(p) { return p ? (p.perms || []).slice().sort().join(',') : ''; }
+function permsCheck() {
+  if (!S.navSig || S.screen !== 'app' || S.sheet || !S.profile || permsSig(S.profile) === S.navSig) return;
+  setTimeout(function () { if (S.screen === 'app' && !S.sheet) { $('#app').innerHTML = ''; render(); } }, 0);
+}
+
+/* v4.8 texts */
+Object.assign(L.en, {
+  uc_s_access: "Access",
+  uc_s_access_d: "Rights for this person only",
+  rp_wrReview: "Review work reports", rp_wrReview_d: "Read and answer reports from lower roles",
+  rp_fbRead: "Read staff feedback", rp_fbRead_d: "Anonymous messages; the sender stays hidden",
+  ua_custom: "This person has their own access. It differs from the {r} role:",
+  ua_like_role: "Same as the {r} role.",
+  ua_now: "Can use now",
+  ua_change: "Change access",
+  ua_title: "Access for {n}",
+  ua_sub: "Role: {r}. Change a right only for this person. \"Like role\" follows the role, also when the role changes later.",
+  ua_like: "Like role ({v})",
+  ua_on: "On", ua_off: "Off",
+  ua_res_on: "Can", ua_res_off: "Cannot",
+  ua_fb_off: "staff feedback is turned off",
+  ua_admin_forced: "The admin area stays open because this person approves requests. The other rights stay off.",
+  ua_uc_role: "Like role", ua_uc_own: "Own choice",
+  ua_uc_role_d: "The role shows: {s}",
+  ua_uc_none: "The role does not open User Center.",
+  ua_uc_res: "This person sees: {s}",
+  ua_uc_res_none: "This person cannot open User Center.",
+  ua_reset: "Back to role",
+  ua_save: "Save access",
+  ua_saved: "Access saved",
+  ua_badge: "Own access",
+  ua_rp_hint: "To change rights for one person only, open User Center, pick the person, then Access.",
+  ua_rp_own: "People with their own access",
+  uc_more_hidden: "Some parts are hidden for you. The System Admin chooses them in Settings → Roles & permissions, or for one person in User Center → Access.",
+  au_USER_ACCESS: "Changed one person's access"
+});
+Object.assign(L.vi, {
+  uc_s_access: "Quyền",
+  uc_s_access_d: "Quyền riêng của người này",
+  rp_wrReview: "Xem báo cáo công việc", rp_wrReview_d: "Đọc và trả lời báo cáo của cấp dưới",
+  rp_fbRead: "Đọc góp ý nhân viên", rp_fbRead_d: "Tin nhắn ẩn danh; người gửi được giấu",
+  ua_custom: "Người này có quyền riêng, khác với vai trò {r}:",
+  ua_like_role: "Giống vai trò {r}.",
+  ua_now: "Đang dùng được",
+  ua_change: "Đổi quyền",
+  ua_title: "Quyền của {n}",
+  ua_sub: "Vai trò: {r}. Chỉ đổi quyền cho người này. \"Theo vai trò\" sẽ theo vai trò, kể cả khi vai trò đổi sau này.",
+  ua_like: "Theo vai trò ({v})",
+  ua_on: "Bật", ua_off: "Tắt",
+  ua_res_on: "Được", ua_res_off: "Không",
+  ua_fb_off: "góp ý nhân viên đang tắt",
+  ua_admin_forced: "Khu quản lý vẫn mở vì người này duyệt yêu cầu. Các quyền khác vẫn tắt.",
+  ua_uc_role: "Theo vai trò", ua_uc_own: "Tự chọn",
+  ua_uc_role_d: "Vai trò hiển thị: {s}",
+  ua_uc_none: "Vai trò này không mở Trung tâm người dùng.",
+  ua_uc_res: "Người này thấy: {s}",
+  ua_uc_res_none: "Người này không mở được Trung tâm người dùng.",
+  ua_reset: "Về theo vai trò",
+  ua_save: "Lưu quyền",
+  ua_saved: "Đã lưu quyền",
+  ua_badge: "Quyền riêng",
+  ua_rp_hint: "Để đổi quyền cho một người, mở Trung tâm người dùng, chọn người đó, rồi Quyền.",
+  ua_rp_own: "Người có quyền riêng",
+  uc_more_hidden: "Một số phần bị ẩn với bạn. System Admin chọn trong Cài đặt → Vai trò & quyền, hoặc cho từng người trong Trung tâm người dùng → Quyền.",
+  au_USER_ACCESS: "Đổi quyền của một người"
+});
+
 Object.assign(READ_ACTS, { wrMine: 1, wrList: 1, fbMine: 1, fbList: 1, myNotes: 1 });
 
 Object.assign(L.en, {
