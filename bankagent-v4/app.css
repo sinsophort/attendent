@@ -1598,3 +1598,11 @@ button.sh-chip:hover { border-color: var(--violet); }
 .roster th.sticky.rs-no { color: var(--muted); }
 .roster .sticky.rs-bk { left: 42px; }
 .rs-ch .bk-no { align-self: center; }
+
+/* v4.22 — Settings → Security check */
+.sec-list { display: flex; flex-direction: column; gap: 2px; }
+.sec-it { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.sec-it:last-child { border-bottom: 0; }
+.sec-it .grow { min-width: 0; overflow-wrap: anywhere; }
+.sec-it.bad .small { color: var(--bad); }
+#secBody { display: flex; flex-direction: column; gap: var(--gap); }
