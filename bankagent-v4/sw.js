@@ -5,7 +5,7 @@
  *   still works: this worker then fetches the user's own notifications and shows them
  * - Shows notifications and opens the right screen on click
  */
-const V = '4.21.0';
+const V = '4.22.0';
 const VERSION = 'go7-v4-' + V;
 const ICON = './icons/icon-192.png';
 const SHELL = ['./', './index.html', './app.css?v=' + V, './app.js?v=' + V, './config.js?v=' + V, './manifest.json',
@@ -125,7 +125,7 @@ self.addEventListener('notificationclick', (e) => {
   const target = new URL('./index.html' + (link.charAt(0) === '#' ? link : ''), self.location.href).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     for (const c of list) {
-      if (c.url.indexOf(self.location.origin) === 0 && 'focus' in c) { c.postMessage({ type: 'navigate', link }); return c.focus(); }
+      if (c.url.indexOf(self.registration.scope) === 0 && 'focus' in c) { c.postMessage({ type: 'navigate', link }); return c.focus(); }
     }
     return self.clients.openWindow(target);
   }));

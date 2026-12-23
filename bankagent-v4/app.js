@@ -7,7 +7,13 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.21.0';
+// v4.22: never run inside a page of another site (a hidden frame could make people tap buttons they do not see)
+if (window.top !== window.self) {
+  document.body.textContent = 'GO/7 Bank cannot run inside another page. Please open it directly.';
+  return;
+}
+
+const APP_VERSION = '4.22.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -1649,6 +1655,13 @@ function heroBlock() {
       <div class="auth-feat"><div>🔔</div><div><b>${L('ការជូនដំណឹងថ្មី', 'New notifications')}</b><span>${L('សំណើថ្មី រំលឹក និងសង្ខេបប្រចាំថ្ងៃ', 'New requests, reminders and a daily summary')}</span></div></div>
     </div></div><div class="small" style="color:#94a3b8;position:relative;z-index:1">© GO/7 • v${APP_VERSION}</div>`;
 }
+// v4.22: the random key this device got at its first sign-in ("known device"). It is not a password: it only tells the
+// server that this account signed in here before. It stays after Log out.
+function devKeyOf(user) { return (LS.get('dev', {}) || {})[String(user || '').trim().toUpperCase()] || ''; }
+function devKeySave(user, key) {
+  if (!user || !/^[a-f0-9]{64}$/.test(String(key || ''))) return;
+  const all = LS.get('dev', {}) || {}; all[String(user).toUpperCase()] = key; LS.set('dev', all);
+}
 function renderLogin(app) {
   mount(app, html`<div class="auth"><div class="auth-hero">${heroBlock()}</div><div class="auth-main"><form class="auth-card" id="loginForm" autocomplete="on">
     <div class="auth-tools">${langThemeTools()}</div>
@@ -1664,7 +1677,8 @@ function renderLogin(app) {
     e.preventDefault();
     const btn = $('#lgBtn'); busy(btn, true); $('#lgErr').textContent = '';
     try {
-      const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value });
+      const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value, device: devKeyOf(val('lgUser')) });
+      devKeySave((r.profile || {}).username, r.deviceKey);
       S.token = r.token; LS.set('token', r.token);
       S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword, mustChangeReason: r.mustChangeReason || '' }); LS.set('profile', S.profile);
       S.notif.lastMs = 0; S.notif.loaded = false; S.notif.more = false; S.notif.items = []; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
@@ -1696,6 +1710,7 @@ function renderMustChange(app) {
       if ($('#mcNew').value !== $('#mcNew2').value) throw new Error(L('Password ថ្មី និងការបញ្ជាក់ មិនដូចគ្នា', 'The new passwords do not match'));
       const r = await api('changePassword', { oldPassword: $('#mcOld').value, newPassword: $('#mcNew').value, confirmPassword: $('#mcNew2').value });
       if (r.token) { S.token = r.token; LS.set('token', r.token); }
+      devKeySave(S.profile.username, r.deviceKey);
       S.profile.mustChange = false; S.profile.mustChangeReason = ''; LS.set('profile', S.profile);
       toast(msg(r.message), 'ok');
       render(); startPolling();
@@ -3498,7 +3513,7 @@ function logCat(type) {
   const ty = String(type || '');
   if (/^(APPROVE|REJECT)_/.test(ty)) return 'approve';
   if (/^EXPORT_/.test(ty)) return 'export';
-  if (/LOGIN|LOGOUT|PASSWORD|TELEGRAM|^TG_|ACCOUNT|SETTINGS|AGENT_TYPE|SECURITY|SESSION|PUSH/.test(ty)) return 'account';
+  if (/LOGIN|LOGOUT|SIGNIN|ADMIN_UN|PASSWORD|TELEGRAM|^TG_|ACCOUNT|SETTINGS|AGENT_TYPE|SECURITY|SESSION|PUSH/.test(ty)) return 'account';
   if (/COUNTER|RETURN|PHONE|STOCK|OFFSET|DAMAGED/.test(ty)) return 'phone';
   if (/BANK|START|STOP|REUSE|PAYBACK|BILL|REMARK/.test(ty)) return 'bank';
   return 'other';
@@ -3522,6 +3537,9 @@ const LOG_LABEL = {
   EXPORT_AUDIT_LOGS: ['ទាញយក Audit Logs', 'Downloaded audit logs'], ACTION_PASSWORD_LOCKOUT: ['Logout ព្រោះវាយ Password ខុសច្រើនដង', 'Logged out after wrong passwords'], FORCE_CHANGE_PASSWORD_DONE: ['កំណត់ Password ថ្មី (តម្រូវ)', 'Set a new password (required)'],
   LOGIN_BLOCKED_INACTIVE: ['Login ពេលគណនីបិទ', 'Sign-in to an inactive account'], ACCOUNT_AUTO_INACTIVE: ['គណនីបិទស្វ័យប្រវត្តិ', 'Account locked automatically'], ACCOUNT_ACTIVATED: ['បើកគណនី', 'Activated an account'],
   FORCE_LOGOUT: ['Kick out គណនី', 'Kicked out a user'],
+  LOGIN_NEW_DEVICE: ['Login ពីឧបករណ៍ថ្មី', 'Signed in from a new device'], LOGIN_FLOOD: ['Login ខុសច្រើនពេក', 'Too many wrong sign-ins'],
+  LOGIN_BLOCKED_PAUSED: ['Login ពេល ADMIN ត្រូវផ្អាក', 'ADMIN sign-in while paused'], ADMIN_SIGNIN_PAUSED: ['ផ្អាក Login ADMIN', 'ADMIN sign-in paused'], ADMIN_UNLOCKED: ['បើក Login ADMIN វិញ', 'ADMIN sign-in unlocked'],
+  FINALIZE_SECURITY: ['លុប Password ពី Sheet', 'Erased passwords from the Sheet'],
   BANK_DELETE: ['លុបធនាគារ', 'Deleted a bank'], BANK_RESTORE: ['Restore ធនាគារ', 'Restored a deleted bank'],
   BANK_PURGE: ['លុបធនាគារចេញទាំងស្រុង', 'Deleted a bank forever'], BANK_EDIT: ['កែទិន្នន័យធនាគារ', 'Corrected bank data']
 };
@@ -3743,6 +3761,7 @@ function settingsTabs() {
   if (f.kickUser) tabs.push({ id: 'online', ic: '🟢', label: L('កំពុង Online', 'Online now'), sub: L('អ្នក Login • Kick out', 'Logged in • kick out'), n: S.ui.olCount });
   if (can('roleSettings') && st.rolePermissions) tabs.push({ id: 'roles', ic: '🛡️', label: L('សិទ្ធិ Role', 'Role permissions'), sub: L('Role នីមួយៗធ្វើអ្វីបាន', 'What each role can do'), warn: !!S.ui.permDirty });
   if (canDeleteBank()) tabs.push({ id: 'trash', ic: '🗑️', label: L('ធនាគារដែលបានលុប', 'Deleted banks'), sub: S.data && S.data.features && S.data.features.purgeTrash ? L('Restore • លុបទាំងស្រុង', 'Restore • empty') : L('មើល • Restore', 'See • restore'), n: S.ui.trash && S.ui.trash.deleted ? S.ui.trash.deleted : null });
+  if (f.security) tabs.push({ id: 'security', ic: '🔐', label: L('ពិនិត្យសុវត្ថិភាព', 'Security check'), sub: L('Password • Sharing', 'Passwords • sharing'), warn: !!(S.ui.sec && S.ui.sec.items.some(x => !x.ok && x.id !== 'hash')) });
   tabs.push({ id: 'device', ic: '📱', label: L('ឧបករណ៍នេះ', 'This device'), sub: L('ឯកសារ • កំណែ App', 'Files • app version') });
   return tabs;
 }
@@ -3753,7 +3772,7 @@ function viewSettings(el, arg) {
   const tabs = settingsTabs();
   const cur = tabs.find(x => x.id === arg) || tabs[0];
   const f = (S.data && S.data.features) || {};
-  const pages = { account: setAccount, telegram: setTelegram, banks: setBanks, users: setUsers, online: setOnline, roles: setRoles, trash: setTrash, device: setDevice };
+  const pages = { account: setAccount, telegram: setTelegram, banks: setBanks, users: setUsers, online: setOnline, roles: setRoles, trash: setTrash, security: setSecurity, device: setDevice };
   mount(el, html`<div class="page-head set-ph"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${S.data && S.data.version && verLt(S.data.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${S.data.version}">⚠️ ${S.data.version}</span>` : ''}</p></div></div>
     <div class="set-wrap">
       <nav class="set-nav" aria-label="${t('settings')}">${tabs.map(x => html`<button type="button" class="set-tab ${x.id === cur.id ? 'on' : ''}" data-go="#/settings/${x.id}" data-tab="${x.id}" ${x.id === cur.id ? raw('aria-current="page"') : ''}>
@@ -3764,6 +3783,7 @@ function viewSettings(el, arg) {
   if (cur.id === 'users') loadUsers();
   if (cur.id === 'online') loadOnline();
   if (cur.id === 'trash') loadTrash();
+  if (cur.id === 'security') loadSecurity();
   if (cur.id === 'device') fillStorage();
   if (cur.id === 'telegram') { if (f.tgHealth) fillTgHealth(false); if (TGL) tgTick(); }
   // phones: keep the open tab in view in the scrolling tab row
@@ -4042,6 +4062,47 @@ ACTIONS.restoreBank = (el) => {
     note: L('ធនាគារត្រឡប់ទៅបញ្ជីវិញដូចមុន', 'The bank goes back to the list as it was') + (x.phoneId && x.phoneId !== '-' && ACTIVE_ST.indexOf(x.bankStatus) >= 0 ? L(' ហើយយកទូរស័ព្ទ ' + x.phoneId + ' វិញ', ', and takes phone ' + x.phoneId + ' again (if no other bank uses it now)') : '') + '.'
   });
 };
+// 🔐 Security check (v4.22, ADMIN account only)
+function setSecurity() {
+  return html`${setHead('🔐', L('ពិនិត្យសុវត្ថិភាព', 'Security check'), L('អ្វីដែលមានសុវត្ថិភាព និងអ្វីដែលត្រូវធ្វើ', 'What is safe and what needs work'), html`<button class="btn ghost sm" data-act="secRefresh">↻ ${t('refresh')}</button>`)}
+    <div id="secBody">${S.ui.sec ? secBody(S.ui.sec) : html`<div class="card"><div class="card-b small muted"><span class="spin"></span> ${L('កំពុងពិនិត្យ…', 'Checking…')}</div></div>`}</div>`;
+}
+function secBody(r) {
+  const later = r.items.filter(x => !x.ok && x.id === 'hash'), bad = r.items.filter(x => !x.ok && x.id !== 'hash');
+  return html`<div class="card"><div class="card-h"><h3>🛡️ ${bad.length ? bad.length + (bad.length === 1 ? ' thing needs work' : ' things need work') : 'All good'}</h3></div><div class="card-b sec-list">
+      ${r.items.map(x => html`<div class="sec-it ${x.ok ? 'ok' : later.indexOf(x) >= 0 ? 'later' : 'bad'}" data-sec="${x.id}"><span class="sec-m" aria-hidden="true">${x.ok ? '✅' : later.indexOf(x) >= 0 ? '⏳' : '⚠️'}</span><div class="grow"><div class="b">${x.title}</div><div class="small muted">${x.info}</div></div></div>`)}</div></div>
+    ${r.plain ? html`<div class="card" id="secErase"><div class="card-h"><h3>🔑 Readable passwords in the Google Sheet</h3></div><div class="card-b">
+      <p class="small" style="margin-top:0">The Users tab still shows the password of ${r.plain} account${r.plain === 1 ? '' : 's'}. The app does not need them: everyone keeps signing in with the same password after they are erased.</p>
+      <div class="banner warn">This cannot be undone. After it, nobody can look up a password in the Sheet. Use Users → Reset password when someone forgets.</div>
+      <div class="actions"><button class="btn bad" data-act="secErase">Erase the readable passwords</button></div></div></div>` : ''}
+    <div class="card"><div class="card-h"><h3>📱 Devices ADMIN signed in on</h3><span class="badge">${r.devices.length}</span></div><div class="card-b">
+      ${r.devices.length ? html`<div class="tgh-kv">${r.devices.map(d => html`<div class="k">${d.d}</div><div class="v">${agoText(d.at)}</div>`)}</div>` : html`<div class="small muted">None yet. A device is added at the next sign-in.</div>`}
+      <div class="hint" style="margin-top:10px">These devices can sign in even while someone else is trying wrong passwords for ADMIN. Changing the ADMIN password removes all of them except the one you use.</div></div></div>`;
+}
+async function loadSecurity(btn) {
+  if (btn) busy(btn, true);
+  try {
+    S.ui.sec = await api('securityStatus', {}, { bg: !btn });
+    const box = $('#secBody'); if (box) mount(box, secBody(S.ui.sec));
+  } catch (e) {
+    const box = $('#secBody');
+    if (box && !S.ui.sec) mount(box, html`<div class="banner bad">${e.message}</div>`); else if (btn) toast(e.message, 'bad');
+  } finally { if (btn) busy(btn, false); }
+}
+ACTIONS.secRefresh = (b) => loadSecurity(b);
+ACTIONS.secErase = () => {
+  const r = S.ui.sec || {}; if (!r.plain) return;
+  confirmPwd('🔑 Erase the readable passwords', async (pwd, m) => {
+    const word = $('#seWord', m.body).value.trim().toUpperCase();
+    if (word !== 'ERASE') throw new Error('Please type ERASE');
+    const x = await api('erasePasswords', { confirm: word, actionPassword: pwd });
+    loadSecurity();
+    return x;
+  }, { label: 'Erase', kind: 'bad',
+    summary: html`<div class="banner warn">The readable password of ${r.plain} account${r.plain === 1 ? '' : 's'} is erased from the Users tab. This cannot be undone. Sign-in stays the same for everyone.</div>
+      <div class="field"><label class="req" for="seWord">Type ERASE</label><input class="input mono upper" id="seWord" autocomplete="off" autocapitalize="characters"></div>` });
+};
+
 // Delete forever: one line, or everything in the list. It cannot be undone, so it says exactly what goes and wants a tick
 function purgeNotes(list) {
   const gone = list.filter(x => x.status === 'Deleted'), back = list.length - gone.length, sum = k => gone.reduce((a, x) => a + (Number(x[k]) || 0), 0);
@@ -4433,6 +4494,7 @@ ACTIONS.changePwd = () => openModal({ title: '🔑 ' + t('changePwd'), render(m)
     if ($('#cpNew', m.body).value !== $('#cpNew2', m.body).value) throw new Error(L('Password ថ្មី និងការបញ្ជាក់ មិនដូចគ្នា', 'The new passwords do not match'));
     const r = await api('changePassword', { oldPassword: $('#cpOld', m.body).value, newPassword: $('#cpNew', m.body).value, confirmPassword: $('#cpNew2', m.body).value });
     if (r.token) { S.token = r.token; LS.set('token', r.token); syncPushAuth(); }
+    devKeySave((S.profile || {}).username, r.deviceKey);
     doneMsg(m, r); loadData(true);
   });
 } });
