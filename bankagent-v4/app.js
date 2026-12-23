@@ -7,7 +7,7 @@
 (function () {
 'use strict';
 
-const APP_VERSION = '4.20.1';
+const APP_VERSION = '4.21.0';
 const MIN_SERVER = '4.2.0';   // oldest Apps Script version this client fully supports
 function verLt(a, b) { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; }
 const LS = {
@@ -344,7 +344,7 @@ function canAny(list) { return list.some(can); }
 function canOpt(btn) { const b = S.data && S.data.perms && S.data.perms.btns; if (!b) return false; return btn in b ? !!b[btn] : true; }
 // drop cached pages of the previous session (another person may sign in next)
 function resetUiCaches() {
-  Object.assign(S.ui, { rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '', cycOpen: {} });
+  Object.assign(S.ui, { trash: null, ntShow: 0, ntFilter: 'all', rosterCache: {}, logCache: {}, apHist: null, usersHtml: '', users: null, my: null, aud: null, apPick: {}, permDirty: false, permDraft: null, permOrig: null, permRole: '', rosterData: null, biDraft: null, olHtml: '', olCount: null, olList: null, ntFresh: null, cnPeriod: 'today', apPeriod: 'today', custom: null, repPer: 'all', apHistKey: '', cycOpen: {} });
   S.mine = [];
 }
 function canCol(col) { return !!(S.data && S.data.perms && S.data.perms.cols[col]); }
@@ -1245,14 +1245,19 @@ async function pollTick() {
   try {
     // first poll since the app opened: fetch the whole recent list (the page was empty after a reload before)
     const boot = !S.notif.loaded;
-    const r = await api('notifications', { sinceMs: boot ? 0 : (S.notif.lastMs || 0) }, { bg: true });
+    // v4.21: only the latest 30 (and every unread one) on the first load; older ones come when asked for ("Show older")
+    const r = await api('notifications', boot ? { sinceMs: 0, limit: 30 } : { sinceMs: S.notif.lastMs || 0 }, { bg: true });
     // daily summary: v4.12 server filters it by the role switch; an older server → Admin & Manager only
     const ftr = (S.data && S.data.features) || {};
     if (Array.isArray(r.items) && !('dailySummary' in ftr ? ftr.dailySummary : isAdminMgr())) r.items = r.items.filter(n => n.type !== 'DIGEST');
     const first = !S.notif.lastMs;   // never polled on this device: nothing to announce
     const fresh = (r.items || []).filter(n => n.ms > (S.notif.lastMs || 0) && !S.notif.seen[n.id]);
-    if (boot) { S.notif.items = r.items || []; S.notif.loaded = true; }
-    else if (fresh.length) S.notif.items = fresh.concat(S.notif.items).slice(0, 120);
+    if (boot) { S.notif.items = r.items || []; S.notif.loaded = true; S.notif.more = !!r.more; }
+    else if (fresh.length) {
+      const all = fresh.concat(S.notif.items), cap = Math.max(120, (S.ui.ntShow || 0) + NT_STEP);
+      S.notif.items = all.slice(0, cap);
+      if (all.length > cap && ftr.notifPages) S.notif.more = true;   // the ones dropped here can be fetched again
+    }
     (r.items || []).forEach(n => { S.notif.seen[n.id] = true; });
     const maxMs = (r.items || []).reduce((m, n) => Math.max(m, n.ms), S.notif.lastMs || 0);
     const prevMs = S.notif.lastMs;
@@ -1662,7 +1667,7 @@ function renderLogin(app) {
       const r = await api('login', { username: val('lgUser'), password: $('#lgPass').value });
       S.token = r.token; LS.set('token', r.token);
       S.profile = Object.assign({}, r.profile, { mustChange: !!r.mustChangePassword, mustChangeReason: r.mustChangeReason || '' }); LS.set('profile', S.profile);
-      S.notif.lastMs = 0; S.notif.loaded = false; S.notif.items = []; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
+      S.notif.lastMs = 0; S.notif.loaded = false; S.notif.more = false; S.notif.items = []; S.notif.seen = {}; S.notif.readIds = {}; S.data = null; S.dataSig = ''; LS.del('pushReg');
       resetUiCaches();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // closes the phone keyboard
       resetZoom();
@@ -2436,6 +2441,7 @@ function bankActions(b) {
   if (c.editStart && can('editStartDate')) a.push(html`<button class="btn ghost sm" data-act="editStart" data-rec="${b.recordId}">✏️ ${t('editStart')}</button>`);
   if (c.editStop && can('editStopDate')) a.push(html`<button class="btn ghost sm" data-act="editStop" data-rec="${b.recordId}">✏️ ${t('editStop')}</button>`);
   if (c.editStaffBill && can('editStaffBill')) a.push(html`<button class="btn ghost sm" data-act="editStaffBill" data-rec="${b.recordId}">✏️ ${t('editStaffBill')}</button>`);
+  if (canDeleteBank()) a.push(html`<button class="btn bad-ghost sm del-bank" data-act="deleteBank" data-rec="${b.recordId}">🗑️ ${L('លុប', 'Delete')}</button>`);
   return a;
 }
 function kvBox(label, v, fmt, wide) {
@@ -3399,11 +3405,60 @@ function viewNotifications(el) {
   mount(el, html`<div class="page-head"><div><h1>🔔 ${t('notifications')}</h1><p id="ntSub">${nNew ? html`<b class="nt-newc">${nNew}</b>${L(' ថ្មី / មិនទាន់អាន', ' new / unread')}` : L('បានអានទាំងអស់ ✓', 'All caught up ✓')}</p></div>
     <div class="actions"><button class="btn ${any ? '' : 'ghost'}" data-act="markAllRead" id="ntAllBtn" ${any ? '' : raw('disabled')}>✓ ${any ? t('markAllRead') : L('បានអានទាំងអស់', 'All read')}</button></div></div>
     ${pushCard(false)}
-    <div class="card nt-list">${items.length ? items.map(notifRow) : emptyBox('🔕')}</div>`);
+    <div class="seg nt-seg" role="group" aria-label="${L('ចម្រោះ', 'Filter')}"><button type="button" data-act="ntFilter" data-f="all">${t('all')}</button><button type="button" data-act="ntFilter" data-f="unread">${L('មិនទាន់អាន', 'Unread')}<span class="n hidden" id="ntUnN"></span></button></div>
+    <div class="card nt-list" id="ntList"></div>`);
+  ntDraw();
 }
+// v4.21: the page draws the latest 20, grouped by day; "Show older" adds 20 more (from this device first, then from the server)
+const NT_STEP = 20;
+const NT_DAYS = 90;   // the server keeps 90 days
+function ntDraw() {
+  const box = $('#ntList'); if (!box) return;
+  const items = S.notif.items || [], only = S.ui.ntFilter === 'unread', fresh = S.ui.ntFresh || {};
+  const list = only ? items.filter(n => fresh[n.id]) : items;
+  const show = S.ui.ntShow || NT_STEP, part = list.slice(0, show);
+  const more = list.length > show || (!!S.notif.more && !(only && !S.notif.unread));
+  $$('.nt-seg button').forEach(b => { const on = b.dataset.f === (only ? 'unread' : 'all'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  const nU = items.filter(n => fresh[n.id]).length, un = $('#ntUnN');
+  if (un) { un.textContent = nU > 99 ? '99+' : nU; un.classList.toggle('hidden', !nU); }
+  let day = '';
+  const rows = part.map(n => {
+    const d = pnhYmd(n.ms), head = d !== day ? html`<div class="nt-day">${dayTitle(d)}</div>` : '';
+    day = d;
+    return html`${head}${notifRow(n)}`;
+  });
+  const empty = !S.notif.loaded ? skelList(4) : only ? emptyBox('✅', L('អានអស់ហើយ', 'Nothing unread')) : emptyBox('🔕');
+  mount(box, html`${part.length ? rows : empty}
+    ${more ? html`<div class="nt-more"><button type="button" class="btn ghost" data-act="ntOlder" ${S.ui.ntBusy ? raw('disabled') : ''}>${S.ui.ntBusy ? L('កំពុងផ្ទុក…', 'Loading…') : html`⬇ ${L('បង្ហាញចាស់ៗបន្ថែម', 'Show older')}`}</button></div>`
+      : part.length && S.data && S.data.features && S.data.features.notifPages && !only ? html`<div class="nt-end xs muted">${L('អស់ហើយ • រក្សាទុក ' + NT_DAYS + ' ថ្ងៃ', 'That is all • notifications are kept for ' + NT_DAYS + ' days')}</div>` : ''}`);
+}
+ACTIONS.ntFilter = (b) => { S.ui.ntFilter = b.dataset.f; S.ui.ntShow = NT_STEP; ntDraw(); };
+ACTIONS.ntOlder = async () => {
+  if (S.ui.ntBusy) return;
+  const only = S.ui.ntFilter === 'unread';
+  const count = () => (only ? S.notif.items.filter(n => (S.ui.ntFresh || {})[n.id]) : S.notif.items).length;
+  const next = (S.ui.ntShow || NT_STEP) + NT_STEP;
+  S.ui.ntShow = next;
+  if (count() >= next || !S.notif.more) return ntDraw();
+  S.ui.ntBusy = true; ntDraw();
+  try {
+    // one page is enough for "All"; for "Unread" go on (at most 4 pages) until something unread turns up
+    for (let i = 0; i < (only ? 4 : 1) && S.notif.more && count() < next; i++) {
+      const items = S.notif.items, last = items[items.length - 1];
+      const r = await api('notifications', { beforeMs: last ? last.ms : nowMs(), limit: only ? 50 : 30 }, { bg: true });
+      const have = {}; S.notif.items.forEach(n => { have[n.id] = true; });
+      const add = (r.items || []).filter(n => !have[n.id]);
+      add.forEach(n => { S.notif.seen[n.id] = true; if (S.ui.ntFresh && isUnread(n)) S.ui.ntFresh[n.id] = true; });
+      S.notif.items = S.notif.items.concat(add);
+      S.notif.more = !!r.more && add.length > 0;
+    }
+  } catch (e) { S.ui.ntShow = next - NT_STEP; if (e.code !== 'AUTH') toast(e.message, 'bad'); }
+  finally { S.ui.ntBusy = false; ntDraw(); }
+};
 function ntLeave() {
   const fresh = S.ui.ntFresh, stayed = Date.now() - (S.ui.ntOpenAt || 0);
-  S.ui.ntFresh = null;
+  S.ui.ntFresh = null; S.ui.ntShow = 0; S.ui.ntFilter = 'all';
+  if (S.notif.items && S.notif.items.length > 120 && ((S.data || {}).features || {}).notifPages) { S.notif.items = S.notif.items.slice(0, 120); S.notif.more = true; }
   if (fresh && stayed > 1200 && S.notif.unread) markAllRead(true);
 }
 function markAllRead(quiet) {
@@ -3412,7 +3467,7 @@ function markAllRead(quiet) {
   updateBadges();
   if (route().name === 'notifications') {
     S.ui.ntFresh = {};
-    $$('.nt.unread').forEach(x => x.classList.remove('unread'));
+    ntDraw();
     const p = $('#ntSub'); if (p) p.textContent = L('បានអានទាំងអស់ ✓', 'All caught up ✓');
     const b = $('#ntAllBtn'); if (b) { b.disabled = true; b.classList.add('ghost'); b.textContent = '✓ ' + L('បានអានទាំងអស់', 'All read'); }
   }
@@ -3461,7 +3516,8 @@ const LOG_LABEL = {
   EXPORT_PAYBACK_LOG: ['ទាញយក Paybacks', 'Downloaded paybacks'], EXPORT_COUNTER_LOG: ['ទាញយក Counter', 'Downloaded counter log'], EXPORT_MY_LOGS: ['ទាញយក My Logs', 'Downloaded my logs'],
   EXPORT_AUDIT_LOGS: ['ទាញយក Audit Logs', 'Downloaded audit logs'], ACTION_PASSWORD_LOCKOUT: ['Logout ព្រោះវាយ Password ខុសច្រើនដង', 'Logged out after wrong passwords'], FORCE_CHANGE_PASSWORD_DONE: ['កំណត់ Password ថ្មី (តម្រូវ)', 'Set a new password (required)'],
   LOGIN_BLOCKED_INACTIVE: ['Login ពេលគណនីបិទ', 'Sign-in to an inactive account'], ACCOUNT_AUTO_INACTIVE: ['គណនីបិទស្វ័យប្រវត្តិ', 'Account locked automatically'], ACCOUNT_ACTIVATED: ['បើកគណនី', 'Activated an account'],
-  FORCE_LOGOUT: ['Kick out គណនី', 'Kicked out a user']
+  FORCE_LOGOUT: ['Kick out គណនី', 'Kicked out a user'],
+  BANK_DELETE: ['លុបធនាគារ', 'Deleted a bank'], BANK_RESTORE: ['Restore ធនាគារ', 'Restored a deleted bank']
 };
 function logLabel(type) { const l = LOG_LABEL[type]; return l ? L(l[0], l[1]) : String(type || '').replace(/_/g, ' ').toLowerCase().replace(/^./, c => c.toUpperCase()); }
 function logDevice(x) {
@@ -3680,6 +3736,7 @@ function settingsTabs() {
   if (can('roleSettings')) tabs.push({ id: 'users', ic: '👥', label: L('អ្នកប្រើ', 'Users'), sub: L('គណនី • Password', 'Accounts • passwords'), n: S.ui.users ? S.ui.users.length : null });
   if (f.kickUser) tabs.push({ id: 'online', ic: '🟢', label: L('កំពុង Online', 'Online now'), sub: L('អ្នក Login • Kick out', 'Logged in • kick out'), n: S.ui.olCount });
   if (can('roleSettings') && st.rolePermissions) tabs.push({ id: 'roles', ic: '🛡️', label: L('សិទ្ធិ Role', 'Role permissions'), sub: L('Role នីមួយៗធ្វើអ្វីបាន', 'What each role can do'), warn: !!S.ui.permDirty });
+  if (canDeleteBank()) tabs.push({ id: 'trash', ic: '🗑️', label: L('ធនាគារដែលបានលុប', 'Deleted banks'), sub: L('មើល • Restore', 'See • restore'), n: S.ui.trash && S.ui.trash.deleted ? S.ui.trash.deleted : null });
   tabs.push({ id: 'device', ic: '📱', label: L('ឧបករណ៍នេះ', 'This device'), sub: L('ឯកសារ • កំណែ App', 'Files • app version') });
   return tabs;
 }
@@ -3690,7 +3747,7 @@ function viewSettings(el, arg) {
   const tabs = settingsTabs();
   const cur = tabs.find(x => x.id === arg) || tabs[0];
   const f = (S.data && S.data.features) || {};
-  const pages = { account: setAccount, telegram: setTelegram, banks: setBanks, users: setUsers, online: setOnline, roles: setRoles, device: setDevice };
+  const pages = { account: setAccount, telegram: setTelegram, banks: setBanks, users: setUsers, online: setOnline, roles: setRoles, trash: setTrash, device: setDevice };
   mount(el, html`<div class="page-head set-ph"><div><h1>⚙️ ${t('settings')}</h1><p>${L('កំណែ', 'Version')} ${APP_VERSION}${S.data && S.data.version && verLt(S.data.version, MIN_SERVER) ? html` <span class="badge st-Pending" title="${L('ផ្នែក Apps Script ជាកំណែ ', 'The Apps Script part is version ')}${S.data.version}">⚠️ ${S.data.version}</span>` : ''}</p></div></div>
     <div class="set-wrap">
       <nav class="set-nav" aria-label="${t('settings')}">${tabs.map(x => html`<button type="button" class="set-tab ${x.id === cur.id ? 'on' : ''}" data-go="#/settings/${x.id}" data-tab="${x.id}" ${x.id === cur.id ? raw('aria-current="page"') : ''}>
@@ -3700,6 +3757,7 @@ function viewSettings(el, arg) {
     </div>`);
   if (cur.id === 'users') loadUsers();
   if (cur.id === 'online') loadOnline();
+  if (cur.id === 'trash') loadTrash();
   if (cur.id === 'device') fillStorage();
   if (cur.id === 'telegram') { if (f.tgHealth) fillTgHealth(false); if (TGL) tgTick(); }
   // phones: keep the open tab in view in the scrolling tab row
@@ -3922,6 +3980,93 @@ function setRoles() {
       : html`<div class="banner warn perm-new">⭐ ${L('សូម Paste Server v4.12 សិន', 'Paste server v4.12 to set Online now, Add old bank, add without photos, daily summary and Charts per role. Until then they stay Admin & Manager only.')}</div>`}
     <div id="permBox">${permMatrix(d.settings.rolePermissions)}</div>`;
 }
+
+// 🗑️ v4.21: deleted banks (Admin only; the server checks it too). Nothing is erased: the row waits in the Bank_Trash tab
+function canDeleteBank() { return isAdminRole() && !!(S.data && S.data.features && S.data.features.deleteBank); }
+function setTrash() {
+  return html`${setHead('🗑️', L('ធនាគារដែលបានលុប', 'Deleted banks'), L('ធនាគារដែល Admin បានលុប — Restore ត្រឡប់មកវិញបាន', 'Banks an Admin deleted. Restore puts one back as it was'), html`<button class="btn ghost" data-act="trashRefresh">⟳ ${L('ផ្ទុកថ្មី', 'Refresh')}</button>`)}
+    <div class="card"><div class="card-b"><div id="trBox">${S.ui.trash ? trashList(S.ui.trash) : skelList(3)}</div></div></div>
+    <div class="card"><div class="card-b ol-rules">
+      <div>🏦 ${L('លុបនៅទំព័រធនាគារ', 'To delete: open the bank → 🗑️ Delete.')}</div>
+      <div>🗂️ ${L('ទិន្នន័យទាំងមូលនៅក្នុង tab Bank_Trash', 'The whole row is kept in the "Bank_Trash" tab of the Google Sheet. The payback, counter and audit logs are never erased.')}</div>
+      <div>🔒 ${L('មានតែ Admin', 'Only the Admin role sees this page and the Delete button.')}</div></div></div>`;
+}
+function trashList(d) {
+  const items = d.items || [];
+  if (!items.length) return emptyBox('🗑️', L('មិនទាន់មានធនាគារដែលបានលុប', 'No deleted banks'));
+  return html`<div class="tr-list">${items.map(x => {
+    const gone = x.status === 'Deleted';
+    return html`<div class="tr-row ${gone ? '' : 'back'}" data-tr="${x.id}">${bankIcon(x.bankType, 'logo')}
+      <div class="grow tr-info"><div class="tr-name"><b>${x.bankName || '-'}</b> ${gone ? '' : html`<span class="badge st-InUse">♻️ ${L('បាន Restore', 'Restored')}</span>`}</div>
+        <div class="small muted">${x.bankType} • <span class="mono">${x.bankNumber || '-'}</span> • <span class="mono">${x.recordId}</span></div>
+        <div class="tr-meta"><span>📌 ${stLabel(x.bankStatus)}</span>${x.agent && x.agent !== '-' ? html`<span>🕵️ ${x.agent}</span>` : ''}${x.phoneId && x.phoneId !== '-' ? html`<span>📱 ${x.phoneId}</span>` : ''}${x.shortFloat ? html`<span class="tr-debt">💸 ${vnd(x.shortFloat)}</span>` : ''}</div>
+        <div class="tr-why">📝 ${x.reason}</div>
+        <div class="xs muted">🗑️ ${x.by} • ${x.at}${gone ? '' : ` • ♻️ ${x.restoredBy} • ${x.restoredAt}`}</div></div>
+      ${gone ? html`<button type="button" class="btn sm" data-act="restoreBank" data-id="${x.id}">♻️ Restore</button>` : ''}</div>`;
+  })}</div>${d.total > items.length ? html`<div class="xs muted" style="text-align:center;margin-top:10px">${L('បង្ហាញ ' + items.length + ' ចុងក្រោយ ក្នុង ' + d.total, 'The latest ' + items.length + ' of ' + d.total + ' (all of them are in the Bank_Trash tab)')}</div>` : ''}`;
+}
+async function loadTrash(btn) {
+  if (btn) busy(btn, true);
+  try {
+    const r = await api('bankTrash', {}, { bg: !btn });
+    S.ui.trash = r;
+    const box = $('#trBox'); if (box) mount(box, trashList(r));
+    const n = $('[data-set-n="trash"]'); if (n) { n.textContent = r.deleted || ''; n.classList.toggle('hidden', !r.deleted); }
+  } catch (e) {
+    const box = $('#trBox');
+    if (box && !S.ui.trash) mount(box, html`<div class="banner bad">${e.message}</div>`); else if (btn) toast(e.message, 'bad');
+  } finally { if (btn) busy(btn, false); }
+}
+ACTIONS.trashRefresh = (b) => loadTrash(b);
+ACTIONS.restoreBank = (el) => {
+  const x = ((S.ui.trash || {}).items || []).find(i => i.id === el.dataset.id); if (!x) return;
+  confirmPwd('♻️ ' + L('Restore ធនាគារ', 'Restore bank'), async (pwd) => {
+    const r = await api('restoreBank', { trashId: x.id, actionPassword: pwd });
+    loadTrash();
+    return r;
+  }, {
+    label: '♻️ Restore', kind: 'ok',
+    summary: html`<div class="bank-pill">${bankIcon(x.bankType, 'logo')}<div class="grow"><div class="b">${x.bankName}</div><div class="small muted mono">${x.bankNumber} • ${x.recordId}</div></div>${stBadge(x.bankStatus)}</div>`,
+    note: L('ធនាគារត្រឡប់ទៅបញ្ជីវិញដូចមុន', 'The bank goes back to the list as it was') + (x.phoneId && x.phoneId !== '-' && ACTIVE_ST.indexOf(x.bankStatus) >= 0 ? L(' ហើយយកទូរស័ព្ទ ' + x.phoneId + ' វិញ', ', and takes phone ' + x.phoneId + ' again (if no other bank uses it now)') : '') + '.'
+  });
+};
+// what deleting this bank changes, shown before the password
+function delNotes(b) {
+  const out = [], owe = b.shortFloat || 0, active = !b.isRejected && ACTIVE_ST.indexOf(b.status) >= 0;
+  if (b.status === 'In Use') out.push(['⚠️', L('ធនាគារនេះកំពុងប្រើ (In Use)', 'This bank is In Use now. If it was really used, Stop Use is the right button — not Delete.'), 'w']);
+  if (owe > 0) out.push(['💸', html`${L('នៅជំពាក់ ', 'It still has a short float of ')}<b>${vnd(owe)}</b>${L(' — នឹងមិនរាប់ក្នុងរបាយការណ៍ទៀត', ' — it will no longer be counted in the reports.')}`, 'w']);
+  const same = b.bankNumber ? (S.data.banks || []).filter(x => x.recordId !== b.recordId && !x.isRejected && x.bankType === b.bankType && x.bankNumber === b.bankNumber) : [];
+  if (same.length) out.push(['🔁', L('លុបតែជុំនេះ', 'Only this cycle is deleted. ' + same.map(x => x.recordId).join(', ') + (same.length === 1 ? ' (same bank) stays.' : ' (same bank) stay.')), '']);
+  if (b.phoneId && b.phoneId !== '-') {
+    const others = banksOnPhone(b.phoneId, b.recordId);
+    if (others.length) out.push(['📱', L('ទូរស័ព្ទនៅប្រើជាមួយធនាគារផ្សេង', `Phone ${b.phoneId} stays In Use with ${others.length} other bank${others.length === 1 ? '' : 's'}.`), '']);
+    else if (active) out.push(['📱', L('ទូរស័ព្ទត្រឡប់ទៅ Available', `Phone ${b.phoneId} goes back to Available (staff stock). The phone itself is not deleted.`), '']);
+    else out.push(['📱', L('ទូរស័ព្ទមិនប្តូរ', `Phone ${b.phoneId} stays in stock as it is.`), '']);
+  }
+  out.push(['♻️', L('អាច Restore វិញ', 'You can bring it back: Settings → 🗑️ Deleted banks → Restore.'), 'ok']);
+  return html`<div class="del-notes">${out.map(x => html`<div class="${x[2]}"><span>${x[0]}</span><div>${x[1]}</div></div>`)}</div>`;
+}
+ACTIONS.deleteBank = (el) => {
+  const b0 = bankByRec(el.dataset.rec); if (!b0 || !canDeleteBank()) return;
+  const title = '🗑️ ' + L('លុបធនាគារ', 'Delete bank');
+  if ((b0.pending || []).length) {   // the server refuses it too
+    openModal({ title, render(m) {
+      mount(m.body, html`${bankPill(b0)}<div class="banner warn">⏳ ${L('ធនាគារនេះមានសំណើរង់ចាំ', 'This bank has a request waiting for approval. Approve or reject it first, then you can delete the bank.')}</div>`);
+      mount(m.foot, html`<button class="btn ghost" data-close>${t('close')}</button>${can('inAppTgApprove') ? html`<button class="btn" data-go="#/approvals">✅ ${t('approvals')} →</button>` : ''}`);
+    } });
+    return;
+  }
+  bankModal(b0.recordId, title, (b) => html`${delNotes(b)}
+    <div class="field"><label for="dbWhy" class="req">📝 ${L('មូលហេតុ', 'Reason')}</label><input class="input" id="dbWhy" maxlength="200" autocomplete="off" placeholder="${L('ឧ. បញ្ចូលខុសលេខ', 'e.g. wrong number, added twice')}"></div>`,
+  title, 'bad', async (b, m) => {
+    const why = val('dbWhy', m.body).trim();
+    if (why.length < 3) throw new Error(L('សូមវាយមូលហេតុ', 'Please type why you delete this bank'));
+    const r = await api('deleteBank', { recordId: b.recordId, reason: why, actionPassword: pwdOf(m) });
+    S.ui.trash = null;
+    m.after = () => { if (route().name === 'bank') go('#/banks'); };   // its page is gone
+    return r;
+  });
+};
 
 // 📱 This device
 function devName() {

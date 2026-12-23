@@ -876,6 +876,26 @@ html.modal-open, html.gal-lock { overflow: hidden; }
 /* notifications */
 .nt-newc { color: var(--primary); font-family: var(--num); }
 #ntAllBtn:disabled { opacity: .7; cursor: default; }
+.nt-seg { margin-bottom: 12px; }
+.nt-seg button { min-height: 38px; padding: 7px 16px; }
+.nt-day { padding: 9px 14px 7px; font-size: 12px; font-weight: 800; color: var(--text-2); background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.nt-more, .nt-end { padding: 14px; text-align: center; }
+
+/* deleted banks (Settings) + the notes in the Delete window */
+.tr-list { display: flex; flex-direction: column; gap: 8px; }
+.tr-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); }
+.tr-row.back { opacity: .72; }
+.tr-row .logo { width: 42px; height: 42px; border-radius: 12px; flex: none; }
+.tr-row .btn { flex: none; align-self: center; }
+.tr-info { min-width: 0; overflow-wrap: anywhere; }
+.tr-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.tr-debt { color: var(--bad); font-weight: 700; }
+.tr-why { margin: 5px 0 3px; font-size: 13px; }
+.del-notes { display: grid; gap: 8px; margin: 12px 0 16px; font-size: 13px; line-height: 1.5; }
+.del-notes > div { display: flex; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.del-notes > div.w { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); color: var(--warn); font-weight: 600; }
+.del-notes > div.ok { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 30%, transparent); color: var(--ok); }
+@media (max-width: 480px) { .tr-row { flex-wrap: wrap; } .tr-row .btn { width: 100%; } .tr-info { flex: 1 1 60%; } }
 
 /* reports: every number opens the banks behind it */
 .rep-kpis { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-bottom: var(--gap); }
