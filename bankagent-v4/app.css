@@ -1606,3 +1606,12 @@ button.sh-chip:hover { border-color: var(--violet); }
 .sec-it .grow { min-width: 0; overflow-wrap: anywhere; }
 .sec-it.bad .small { color: var(--bad); }
 #secBody { display: flex; flex-direction: column; gap: var(--gap); }
+
+/* v4.22.1 — Monthly roster: Agent picker + Search */
+.rs-tools .bt-sel { flex: 0 1 200px; min-width: 150px; }
+@media (max-width: 640px) {
+  .rs-tools .bt-sel { flex: 1 1 100%; }
+  .rs-tools .search { flex: 1 1 0; min-width: 0; }
+  .rs-tools .seg { flex: 1 1 100%; }
+  .rs-tools .seg button { flex: 1; }
+}
