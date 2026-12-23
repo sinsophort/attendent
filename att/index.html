@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Menx1CjWdSHB+l/XhdpO127L+BOmhBx703MJlJx9BQw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tIvyb/nQhGpjuZ5Jk98bZr4IhW3ITb/yEyKnS41gkp8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1330">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -556,6 +556,7 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .at-day .dd b{font-size:17px}
 .at-day .dd span{font-size:11.5px;color:var(--muted)}
 .at-day .dd.today b{color:var(--accent)}
+@media (max-width:600px){.at-day{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:4px 12px}.at-day>.dd,.at-day>.code-chip,.at-day>.at-go{grid-row:1/3}.at-day>.grow{grid-column:3;grid-row:1}.at-day>.pill{grid-column:3;grid-row:2;justify-self:start}.at-day>.at-go{grid-column:4}}
 .tr-head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .tr-head b{font-size:17px}
 .trv td{font-weight:600}
@@ -1729,7 +1730,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.9.1';
+var VERSION = '4.9.2';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1994,6 +1995,8 @@ function errText(e) {
   if (L.en[k] !== undefined) return t(k, (e && e.extra) || {});
   return (e && e.msg) || t('e_SERVER');
 }
+/** សារកំហុសក្នុង Form · Form បិទមុនចម្លើយមកដល់ → បង្ហាញជា Popup ជំនួស */
+function errTo(sel, e) { var el = $(sel); if (el) el.textContent = errText(e); else handleErr(e); }
 function handleErr(e) {
   if (!e || !e.code) { console.error(e); toast(t('e_SERVER'), 'bad'); return; }
   if (e.code === 'CANCELLED') return; // បោះបង់ការវាយ Password
@@ -2363,8 +2366,8 @@ function showLogin(errMsg, closedMsg) {
       } catch (e) {
         if (e.code === 'MFA_NEEDED') { showOtp({ id: id, pin: pin, rem: rem }); return; }
         if (e.code === 'SYSTEM_CLOSED') { showLogin(null, e.msg); return; }
-        $('#lgErr').textContent = errText(e);
-        $('#lgPin').value = ''; $('#lgPin').focus();
+        errTo('#lgErr', e);
+        if ($('#lgPin')) { $('#lgPin').value = ''; $('#lgPin').focus(); }
       }
     });
   });
@@ -2429,7 +2432,7 @@ function showFirstSetup() {
         enterApp();
       } catch (e) {
         if (e.code === 'ALREADY_SETUP') { if (S.boot) S.boot.needsSetup = false; showLogin(errText(e)); return; }
-        $('#pcErr').textContent = errText(e);
+        errTo('#pcErr', e);
       }
     });
   });
@@ -2459,7 +2462,7 @@ ACT.recoverSheet = function () {
         closeSheet(); store.set('go7_lastId', r.empId || id); recoverHashClear();
         showLogin(); toast(t('rc_done'));
         if ($('#lgId')) { $('#lgId').value = r.empId || id; $('#lgPin').focus(); }
-      } catch (e) { $('#pcErr').textContent = errText(e); }
+      } catch (e) { errTo('#pcErr', e); }
     });
   });
 };
@@ -2541,7 +2544,7 @@ ACT.savePin = function (btn) {
       if (S.screen === 'pin') afterSignIn(r, null); else closeSheet();
     } catch (e) {
       if (sessionErr(e) || e.code === 'CONFIRM_LOGOUT') { closeSheet(true); handleErr(e); return; }
-      $('#pcErr').textContent = errText(e);
+      errTo('#pcErr', e);
     }
   });
 };
@@ -3028,7 +3031,9 @@ function dialSVG() {
     '<circle class="hub" cx="120" cy="120" r="8.5"/></svg>';
 }
 function doneToday(h) {
-  return !h.state.active && (h.todayLogs || []).some(function (l) { return l.action === 'OUT' && (l.date === h.today || l.shiftDate === h.today); });
+  // v4.9.2: វេនយប់ជាប់គ្នា — Check-out ព្រឹកនេះជារបស់វេនម្សិលមិញ មិនមែនវេនយប់នេះទេ
+  var again = h.roster.today === '7' || h.roster.today === '19';
+  return !h.state.active && (h.todayLogs || []).some(function (l) { return l.action === 'OUT' && (l.shiftDate === h.today || (l.date === h.today && !again)); });
 }
 /** ពណ៌វេន (ដូចពណ៌កូដ Roster 7 / 19 ដែល Admin កំណត់) */
 function shiftStyle(k) {
@@ -3460,7 +3465,7 @@ ACT.submitLeave = function (btn) {
       var r = await call('requestLeave', { type: S.lv.type, from: a, to: b, reason: reason });
       closeSheet(); toast(t('req_sent', { n: r.days }));
       if (S.route === '/leave' && $('#lvList')) { S.myReqs = await call('myRequests'); drawLeaveList(); }
-    } catch (e) { if (e.code === 'AUTH' || e.code === 'SYSTEM_CLOSED') handleErr(e); else $('#lvErr').textContent = errText(e); }
+    } catch (e) { if (e.code === 'AUTH' || e.code === 'SYSTEM_CLOSED') handleErr(e); else errTo('#lvErr', e); }
   });
 };
 
@@ -3567,7 +3572,7 @@ ACT.submitSwap = function (btn) {
       await call('swapCreate', { partner: $('#swPartner').value, date1: $('#swD1').value, date2: $('#swD2').value, reason: reason });
       closeSheet(); toast(t('sw_sent'));
       if (S.route === '/leave' && S.lvTab === 'swap') await loadMySwaps();
-    } catch (e) { if (e.code === 'AUTH' || e.code === 'SYSTEM_CLOSED') handleErr(e); else $('#swErr').textContent = errText(e); }
+    } catch (e) { if (e.code === 'AUTH' || e.code === 'SYSTEM_CLOSED') handleErr(e); else errTo('#swErr', e); }
   });
 };
 
@@ -4754,7 +4759,9 @@ function quickActs(e) {
 ACT.newEmp = function () { empForm(null); };
 ACT.empOpen = function (el) { var e = S.staff.list.filter(function (x) { return x.id === el.dataset.id; })[0]; if (e) empForm(e); };
 function empForm(e) {
-  var d = S.staff, isNew = !e, ro = !d.canManage;
+  var d = S.staff, isNew = !e;
+  // v4.9.2: គណនី System Admin / Manager / HR ដែល Server មិនឱ្យប្តូរ → បង្ហាញសម្រាប់មើលតែប៉ុណ្ណោះ
+  var viewOnly = !isNew && d.canManage && !canTouch(e) && !(S.profile && e.id === S.profile.id), ro = !d.canManage || viewOnly;
   e = e || { id: '', staffId: '', name: '', position: 'Operator Chat', team: '', site: '', role: '', reportsTo: '', phone: '', homeLat: '', homeLng: '', sex: '', joined: '' };
   var teams = {}; d.list.forEach(function (x) { if (x.team) teams[x.team] = 1; });
   var bosses = d.list.filter(function (x) { return x.id !== e.id && x.status === 'Active' && ['SUPER_ADMIN', 'MANAGER', 'HR', 'EXECUTIVE', 'TEAM_LEAD', 'SHIFT_LEAD'].indexOf(x.role) !== -1; });
@@ -4766,6 +4773,7 @@ function empForm(e) {
     : '<div class="pay-head" style="margin-bottom:12px">' + miniAv(e) + '<div class="grow"><h3>' + esc(e.name) + '</h3><p class="sub st-ids">' + (e.staffId ? '<span class="sid">' + esc(t('staff_id')) + ' ' + esc(e.staffId) + '</span>' : '') + '<span>' + esc(t('user_short', { id: e.id }) + ' · ' + e.position) + '</span></p></div>' +
       (Notes.ok(e.id, e.role) ? '<button type="button" class="btn ghost sm" data-act="notes" data-id="' + esc(e.id) + '">' + icon('note', 'i-sm') + esc(t('nt_title')) + (Notes.sumOf(d.notes, e.id) ? ' (' + Notes.sumOf(d.notes, e.id).n + ')' : '') + '</button>' : '') + '</div>' +
       (e.blocked ? '<div class="note bad" style="margin-bottom:12px">' + icon('ban') + '<div><b>' + esc(t('st_off')) + '</b><br><span class="small">' + esc(t('st_off_d')) + '</span></div></div>' : '')) +
+    (viewOnly ? '<div class="note info" style="margin-bottom:12px">' + icon('shield') + '<div>' + esc(t('st_view_only')) + '</div></div>' : '') +
     '<form id="empF" novalidate><label class="field"><span>' + esc(t('name')) + '</span><input class="input" name="name" value="' + esc(e.name) + '" ' + dis + (isNew ? ' required autofocus' : ' required') + '></label>' +
     '<div class="grid2"><label class="field"><span>' + esc(t('staff_id')) + '</span><input class="input" name="staffId" value="' + esc(e.staffId || '') + '" ' + dis + (isNew ? ' required' : '') + ' autocapitalize="characters" maxlength="30"><span class="hint">' + esc(t('staff_id_hint')) + '</span></label>' +
     '<label class="field"><span>' + esc(t('login_user')) + '</span><input class="input up" name="id" value="' + esc(e.id) + '" ' + (isNew ? 'required' : 'readonly') + ' autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="30"><span class="hint">' + esc(t(isNew ? 'login_user_hint' : 'login_user_fixed')) + '</span></label></div>' +
@@ -4811,7 +4819,7 @@ function empForm(e) {
         if (r.tempPin) showTempPin(data.name, data.id, r.tempPin, r.rosters); else { closeSheet(); toast(t('saved')); }
         S.staff = await call('adminEmployees'); if ($('#stList')) drawStaff();
         ucAfter();
-      } catch (e2) { if (e2.code === 'AUTH') handleErr(e2); else $('#empErr').textContent = errText(e2); }
+      } catch (e2) { if (e2.code === 'AUTH') handleErr(e2); else errTo('#empErr', e2); }
     });
   });
 }
@@ -7400,7 +7408,7 @@ ACT.dtLogEdit = function (btn) {
       try {
         await call('dataLogSave', { month: S.dt.month, logId: x.logId, why: f.why.value.trim(), patch: { Time: f.time.value.length === 5 ? f.time.value + ':00' : f.time.value, Action: f.action.value, Shift: f.shift.value, Status: f.status.value, LateMin: f.lateMin.value, EarlyMin: f.earlyMin.value, Reason: f.reason.value } });
         closeSheet(); toast(t('saved')); loadData(S.rid);
-      } catch (e) { $('#dtErr').textContent = errText(e); }
+      } catch (e) { errTo('#dtErr', e); }
     });
   });
 };
@@ -7427,7 +7435,7 @@ ACT.dtAdd = function () {
       try {
         await call('dataLogAdd', { empId: f.emp.value, date: f.date.value, time: f.time.value, action: f.action.value, shift: f.shift.value, reason: f.why.value.trim() });
         closeSheet(); toast(t('saved')); S.dt.month = f.date.value.slice(0, 7); render();
-      } catch (e) { $('#daErr').textContent = errText(e); }
+      } catch (e) { errTo('#daErr', e); }
     });
   });
 };
@@ -7443,7 +7451,7 @@ ACT.dtReqEdit = function (btn) {
     if (f.why.value.trim().length < 3) { $('#drErr').textContent = t('dt_why_need'); return; }
     withBtn($('#drSave'), async function () {
       try { await call('dataReqSave', { reqId: x.reqId, status: f.status.value, why: f.why.value.trim() }); closeSheet(); toast(t('saved')); loadData(S.rid); }
-      catch (e) { $('#drErr').textContent = errText(e); }
+      catch (e) { errTo('#drErr', e); }
     });
   });
 };
@@ -7524,7 +7532,7 @@ ACT.dbEdit = function (el) {
     if (why.length < 3) { $('#dbErr').textContent = t('dt_why_need'); return; }
     withBtn($('#dbSave'), async function () {
       try { var res = await call('dbSaveRow', { sheet: name, row: rowNo, values: vals, reason: why }); closeSheet(); toast(t('db_saved', { n: res.saved })); dbLoad(S.rid); }
-      catch (e) { $('#dbErr').textContent = errText(e); }
+      catch (e) { errTo('#dbErr', e); }
     });
   });
 };
@@ -10308,6 +10316,7 @@ L.en = {
   ro_edit: "Edit roster",
   ro_editing: "Editing: pick a code, then tap the days",
   ro_view_only: "View only. Tap Edit roster to change shifts.",
+  st_view_only: "View only. Only the System Admin can change this account.",
   ro_plan_next: "Plan {m}",
   ro_changes_1: "1 cell changed",
   ro_saved: "Saved {n} cells",
@@ -11065,6 +11074,7 @@ L.vi = {
   at_help_me: 'Giờ vào/ra thực tế của bạn so với ca trong lịch. Nếu thấy sai, hãy báo trưởng nhóm hoặc HR.', at_dist: 'Cách nhà {m} m', at_in_why: 'Ghi chú check-in', at_out_why: 'Lý do check-out', at_wrong: 'Nếu thấy sai, hãy báo trưởng nhóm hoặc HR.', at_bar: 'Vạch dưới = ca trong lịch', at_plan: 'Lịch ca', at_in: 'Check-in', at_out: 'Check-out',
   at_work: 'Thời gian làm', at_leave: 'Nghỉ phép', at_flag: 'Ghi chú', at_result: 'Kết quả', at_no_plan: 'Không có ca trong lịch', at_issues: 'Muộn, về sớm, không Check-out hoặc vắng',
   ro_create: 'Tạo lịch ca', ro_created: 'Đã tạo lịch ca', ro_not_in: 'Chưa có trong lịch', ro_working: 'Số người làm', ro_missing: 'Có {n} nhân viên chưa có trong lịch tháng này.', ro_add_missing: 'Thêm vào',
+  st_view_only: 'Chỉ xem. Chỉ System Admin mới sửa được tài khoản này.',
   ro_help: 'Chọn mã ở trên rồi bấm (hoặc kéo trên máy tính) vào ô để xếp ca. Bấm «Lưu» khi xong.', ro_changes: 'Đã sửa {n} ô', ro_saved: 'Đã lưu {n} ô', ro_edit: 'Sửa lịch ca', ro_editing: 'Đang sửa: chọn mã rồi bấm vào ngày', ro_view_only: 'Chỉ xem. Bấm Sửa lịch ca để đổi ca.', ro_plan_next: 'Xếp lịch {m}',
   r_days: 'Ngày làm', r_late: 'Trễ (lần)', r_late_min: 'Trễ (phút)', r_early: 'Về sớm (lần)', r_early_min: 'Về sớm (phút)', r_missed: 'Quên Check-out', r_hours: 'Giờ làm', r_leave: 'Ngày nghỉ', r_flagged: 'Cần xem',
   rep_note: 'Bấm tiêu đề cột để sắp xếp. «Sao chép» rồi dán vào Excel hoặc Google Sheets.', csv_fail: 'Không tải được, hãy dùng «Sao chép»',
@@ -14512,7 +14522,7 @@ ACT.fbPost = function (btn) {
   var txt = $('#fbX').value.trim();
   if (txt.length < 5) { toast(t('fb_short'), 'warn'); $('#fbX').focus(); return; }
   withBtn(btn, async function () {
-    try { S.fbm = await call('fbPost', { topic: S.fbTopic, text: txt }); $('#fbX').value = ''; fbMineDraw(); toast(t('fb_sent')); }
+    try { S.fbm = await call('fbPost', { topic: S.fbTopic, text: txt }); var bx = $('#fbX'); if (bx) { bx.value = ''; fbMineDraw(); } toast(t('fb_sent')); }
     catch (e) { handleErr(e); }
   });
 };
@@ -15597,7 +15607,7 @@ function showOtp(cred, err, rec) {
         if (S.screen !== 'otp') return;
         if (e.code === 'SYSTEM_CLOSED') { S.cred = null; showLogin(null, e.msg); return; }
         if (e.code !== 'MFA_BAD' && e.code !== 'MFA_NEEDED' && e.code !== 'NETWORK' && e.code !== 'SLOW_DOWN') { S.cred = null; showLogin(errText(e)); return; }
-        $('#otpErr').textContent = errText(e); $('#otpIn').value = ''; $('#otpIn').focus();
+        errTo('#otpErr', e); if ($('#otpIn')) { $('#otpIn').value = ''; $('#otpIn').focus(); }
       }
     });
   });
