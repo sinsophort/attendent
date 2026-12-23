@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qSjx5RWgFoOS11frzsWvT3Nb4dm9hgyk99Zp6iFH/ck='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1330">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -596,6 +596,26 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .steps{margin:6px 0 0;padding-left:20px;font-size:14px;color:var(--ink-2)}
 .steps li{margin:3px 0}
 .temp-pin{font-size:40px;font-weight:700;letter-spacing:.18em;text-align:center;font-variant-numeric:tabular-nums;background:var(--surface-2);border:2px dashed var(--amber);border-radius:16px;padding:10px;margin:12px 0}
+/* v4.9 two-step sign-in + security check */
+.input.otp{font-size:26px;font-weight:600;letter-spacing:.18em;text-align:center;font-variant-numeric:tabular-nums;min-height:58px}
+.input.otp.rec,#mcIn{font-size:20px;letter-spacing:.1em}
+.input.otp::placeholder{color:var(--muted);opacity:.45}
+.mfa-steps{margin:0 0 16px;font-size:15px}.mfa-steps li{margin:8px 0}
+.mfa-n{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:4px 0 12px}
+.mfa-n b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+:root[data-theme="dark"] .mfa-n b{background:#2A3A72}
+.mfa-qr{background:#fff;border:1px solid var(--line);border-radius:16px;padding:6px;width:min(230px,70vw);margin:0 auto 12px}
+.mfa-qr svg{display:block;width:100%;height:auto}
+.mfa-key{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:12px 0 16px;padding:10px 0}
+.mfa-key summary,.sc-good summary{cursor:pointer;font-size:14.5px;color:var(--info);font-weight:500;padding:2px 0}
+.mfa-key .mfa-qr{margin-top:12px}
+.mfa-sec{display:flex;gap:10px;align-items:center;margin-top:8px}
+.mfa-sec code{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:600;background:var(--surface-2);border-radius:10px;padding:8px 10px}
+.mfa-codes{list-style:none;margin:12px 0;padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;background:var(--surface-2);border:2px dashed var(--amber);border-radius:16px;text-align:center}
+.mfa-codes code{font-size:16.5px;font-weight:600;letter-spacing:.04em}
+.mini-av.sc-ok{background:var(--ok-soft);color:var(--ok)}.mini-av.sc-warn{background:var(--warn-soft);color:var(--warn)}.mini-av.sc-bad{background:var(--bad-soft);color:var(--bad)}.mini-av.sc-info{background:var(--info-soft);color:var(--info)}
+.sc-good{margin-top:10px}
+#scBox{margin-bottom:14px}
 .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .filters .input{width:auto;min-width:0;flex:1 1 160px;min-height:42px}
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -1701,7 +1721,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.8.0';
+var VERSION = '4.9.0';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1866,7 +1886,8 @@ var CONFIRM_ACTS = {};
   'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow quickSet noteSave noteDone noteDelete payMarkPaid rosterShow dayOffBalSave ucSave')
   .split(' ').concat((store.sget('go7_cf') || '').split(',')).forEach(function (a) { if (a) CONFIRM_ACTS[a] = 1; });
 /** Reset System សួរ Password រាល់ដង (មិនមានពេលអនុគ្រោះ) */
-var CONFIRM_ALWAYS = { systemReset: 1, quickSet: 1 };
+var CONFIRM_ALWAYS = { systemReset: 1, quickSet: 1, mfaStart: 1, mfaOff: 1, mfaCodes: 1 };
+Object.keys(CONFIRM_ALWAYS).concat('telegramLink').forEach(function (a) { CONFIRM_ACTS[a] = 1; });
 /** បញ្ជាក់រួច → មិនសួរទៀតក្នុង X នាទី (Settings → Security · Server ពិនិត្យដដែល) */
 function cfMark(action) {
   if (CONFIRM_ALWAYS[action]) return;
@@ -1975,12 +1996,13 @@ function handleErr(e) {
   if (e.code === 'AUTH' || e.code === 'IDLE' || e.code === 'DEVICE_LOCKED') { signOutLocal(); showLogin(errText(e)); return; }
   if (e.code === 'ACCOUNT_OFF' || e.code === 'INACTIVE' || e.code === 'QUICK_OFF' || e.code === 'CONFIRM_LOGOUT') { Quick.forget(); signOutLocal(); showLogin(errText(e)); return; }
   if (e.code === 'MUST_CHANGE_PIN') { showChangePin(true); return; }
+  if (e.code === 'MFA_SETUP') { showMfaSetup(); return; }
   if (e.code === 'SYSTEM_CLOSED') { showClosed(e.msg); return; }
   toast(errText(e), 'bad');
 }
 /** ចេញពីគណនីលើទូរស័ព្ទនេះ (មិនហៅ Server) */
 function signOutLocal() {
-  S.cfUntil = 0;
+  S.cfUntil = 0; S.cred = null; S.mfa = null;
   if (Fs.on) Fs.set(false);
   setToken(null, false); S.profile = null; S.home = null; S.staff = null; S.ro = null; S.unread = 0; S.sel = { shift: null };
   stopTimers(); closeSheet(true); Wait.hide(true);
@@ -2233,6 +2255,8 @@ ACT.togglePin = function (el) { var i = el.parentNode.querySelector('input'); i.
 function rerender() {
   if (S.screen === 'login') showLogin();
   else if (S.screen === 'pin') showChangePin(S.pinForced);
+  else if (S.screen === 'otp') showOtp(S.cred, '', S.otpRec);
+  else if (S.screen === 'mfa') showMfaSetup(true);
   else if (S.screen === 'closed') showClosed(S.closedMsg);
   else if (S.screen === 'geo') showGeoGate(S.geoLast);
   else if (S.screen === 'setup') showFirstSetup();
@@ -2305,7 +2329,7 @@ function showLogin(errMsg, closedMsg) {
       '<form class="auth-card" id="loginForm" novalidate autocomplete="on">' +
         (closedMsg ? '<div class="note bad" style="margin-bottom:14px">' + icon('power') + '<div><b>' + esc(t('closed_title')) + '</b><br>' + esc(closedMsg) + '</div></div>' : '') +
         '<label class="field"><span>' + esc(t('emp_id')) + '</span><input class="input up" id="lgId" name="username" autocomplete="username" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(lastId.toUpperCase()) + '" ' + (lastId ? '' : 'autofocus') + ' required></label>' +
-        '<label class="field"><span>Password</span><div class="input-wrap"><input class="input pin" id="lgPin" name="password" type="password" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" ' + (lastId ? 'autofocus' : '') + ' required>' +
+        '<label class="field"><span>Password</span><div class="input-wrap"><input class="input pin" id="lgPin" name="password" type="password" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" ' + (lastId ? 'autofocus' : '') + ' required>' +
           '<button type="button" class="eye" data-act="togglePin" aria-label="' + esc(t('show_pin')) + '">' + icon('eye') + '</button></div></label>' +
         '<label class="check"><input type="checkbox" id="lgRem" ' + (store.get('go7_rem') === '0' ? '' : 'checked') + '> ' + esc(t('remember')) + '</label>' +
         '<div class="form-err" id="lgErr" role="alert">' + esc(errMsg || '') + '</div>' +
@@ -2318,7 +2342,7 @@ function showLogin(errMsg, closedMsg) {
     '</div>';
   var f = $('#loginForm');
   upperInput($('#lgId'));
-  setTimeout(function () { var a = $('#lgId').value ? $('#lgPin') : $('#lgId'); try { a.focus(); } catch (e) {} }, 50);
+  setTimeout(function () { var i = $('#lgId'); if (i) try { (i.value ? $('#lgPin') : i).focus(); } catch (e) {} }, 50);
   recoverByHash();
   f.addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -2327,21 +2351,31 @@ function showLogin(errMsg, closedMsg) {
     withBtn($('#lgBtn'), async function () {
       $('#lgErr').textContent = '';
       try {
-        var r = await call('login', { empId: id, pin: pin, remember: rem, device: devLabel() });
-        store.set('go7_lastId', id); store.set('go7_rem', rem ? '1' : '0');
-        setToken(r.token, rem || !!r.profile.quick);
-        S.profile = r.profile;
-        Quick.sync(r.profile); if (r.profile.quick) Quick.touch();
-        if (r.mustChangePin) { S.tempPin = pin; showChangePin(true); return; }
-        S.home = null;
-        enterApp();
+        await signIn({ id: id, pin: pin, rem: rem });
       } catch (e) {
+        if (e.code === 'MFA_NEEDED') { showOtp({ id: id, pin: pin, rem: rem }); return; }
         if (e.code === 'SYSTEM_CLOSED') { showLogin(null, e.msg); return; }
         $('#lgErr').textContent = errText(e);
         $('#lgPin').value = ''; $('#lgPin').focus();
       }
     });
   });
+}
+/** Password (+ លេខកូដ Two-step) → ចូល App · v4.9 */
+async function signIn(c, otp) {
+  var r = await call('login', { empId: c.id, pin: c.pin, remember: c.rem, device: devLabel(), otp: otp || '' });
+  store.set('go7_lastId', c.id); store.set('go7_rem', c.rem ? '1' : '0');
+  setToken(r.token, c.rem || !!r.profile.quick);
+  S.profile = r.profile;
+  Quick.sync(r.profile); if (r.profile.quick) Quick.touch();
+  afterSignIn(r, c.pin);
+}
+/** ប្តូរ Password → បើក Two-step (បើ Role ត្រូវការ) → ចូល App */
+function afterSignIn(r, pin) {
+  S.cred = null;
+  if (r.mustChangePin) { S.tempPin = pin || null; showChangePin(true); return; }
+  if (r.mustMfa) { showMfaSetup(); return; }
+  S.home = null; enterApp();
 }
 ACT.demoFill = function (el) { $('#lgId').value = el.dataset.id; $('#lgPin').value = el.dataset.pin; };
 /** User Login ជាអក្សរធំជានិច្ច (វាយតូចក៏ប្តូរជាធំភ្លាម) */
@@ -2366,15 +2400,15 @@ function showFirstSetup() {
       '<label class="field"><span>' + esc(t('fs_key')) + '</span><div class="input-wrap"><input class="input pin" id="fsKey" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required autofocus><button type="button" class="eye" data-act="togglePin" aria-label="' + esc(t('show_pin')) + '">' + icon('eye') + '</button></div><span class="hint">' + esc(t('fs_key_hint')) + '</span></label>' +
       '<label class="field"><span>' + esc(t('fs_name')) + '</span><input class="input" id="fsName" maxlength="60" value="System Admin"></label>' +
       '<label class="field"><span>' + esc(t('emp_id')) + '</span><input class="input up" value="ADMIN" readonly><span class="hint">' + esc(t('fs_user_hint')) + '</span></label>' +
-      pwNewFields() +
+      pwNewFields('SUPER_ADMIN') +
       '<div class="form-err" id="pcErr" role="alert"></div>' +
       '<button class="btn primary block lg" type="submit" id="fsBtn">' + icon('shield') + esc(t('fs_btn')) + '</button>' +
     '</form><div class="auth-foot">GO/7 Attendance v' + VERSION + '</div></div>';
-  pwBind('ADMIN');
+  pwBind('ADMIN', 'SUPER_ADMIN');
   $('#fsForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var key = $('#fsKey').value.trim(), n = $('#pcNew').value.trim(), n2 = $('#pcNew2').value.trim();
-    var err = !key ? t('e_MISSING') : validNewPin(n, 'ADMIN') || (n !== n2 ? t('e_PIN_MATCH') : '');
+    var err = !key ? t('e_MISSING') : validNewPin(n, 'ADMIN', 'SUPER_ADMIN') || (n !== n2 ? t('e_PIN_MATCH') : '');
     if (err) { $('#pcErr').textContent = err; return; }
     withBtn($('#fsBtn'), async function () {
       $('#pcErr').textContent = '';
@@ -2403,13 +2437,13 @@ ACT.recoverSheet = function () {
   openSheet('<h3>' + esc(t('rc_title')) + '</h3><p class="sub">' + esc(t('rc_sub')) + '</p><form id="rcForm" novalidate autocomplete="off">' +
     '<label class="field"><span>' + esc(t('fs_key')) + '</span><div class="input-wrap"><input class="input pin" id="rcKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="200" autofocus><button type="button" class="eye" data-act="togglePin">' + icon('eye') + '</button></div></label>' +
     '<label class="field"><span>' + esc(t('emp_id')) + '</span><input class="input up" id="rcId" value="ADMIN" maxlength="30" autocapitalize="characters"></label>' +
-    pwNewFields() + '<div class="form-err" id="pcErr" role="alert"></div>' +
+    pwNewFields('SUPER_ADMIN') + '<div class="form-err" id="pcErr" role="alert"></div>' +
     '<button class="btn primary block lg" type="submit" id="rcBtn">' + icon('key') + esc(t('rc_btn')) + '</button></form>');
-  upperInput($('#rcId')); pwBind('ADMIN');
+  upperInput($('#rcId')); pwBind('ADMIN', 'SUPER_ADMIN');
   $('#rcForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var key = $('#rcKey').value.trim(), id = $('#rcId').value.trim().toUpperCase(), n = $('#pcNew').value.trim(), n2 = $('#pcNew2').value.trim();
-    var err = !key || !id ? t('e_MISSING') : validNewPin(n, id) || (n !== n2 ? t('e_PIN_MATCH') : '');
+    var err = !key || !id ? t('e_MISSING') : validNewPin(n, id, 'SUPER_ADMIN') || (n !== n2 ? t('e_PIN_MATCH') : '');
     if (err) { $('#pcErr').textContent = err; return; }
     withBtn($('#rcBtn'), async function () {
       try {
@@ -2424,25 +2458,28 @@ ACT.recoverSheet = function () {
 
 /* ---------------- change Password (ឈ្មោះកូដនៅតែ Pin) ---------------- */
 /** ប្រអប់ Password ថ្មី + បញ្ជាក់ + ច្បាប់ (ពណ៌បៃតងពេលត្រូវ) + របារកម្លាំង */
-function pwNewFields() {
-  return '<label class="field"><span>' + esc(t('pin_new')) + '</span><div class="input-wrap"><input class="input pin" id="pcNew" type="password" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"><button type="button" class="eye" data-act="togglePin" aria-label="' + esc(t('show_pin')) + '">' + icon('eye') + '</button></div></label>' +
+/** role = Role របស់គណនីនេះ (System Admin, Manager, HR ត្រូវការ Password វែងជាង) */
+function pwNewFields(role) {
+  var min = pwMin(role || (S.profile && S.profile.role));
+  return '<label class="field"><span>' + esc(t('pin_new', { n: min })) + '</span><div class="input-wrap"><input class="input pin" id="pcNew" type="password" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"><button type="button" class="eye" data-act="togglePin" aria-label="' + esc(t('show_pin')) + '">' + icon('eye') + '</button></div></label>' +
     '<div class="pw-meter" id="pwMeter" aria-hidden="true"><i></i><i></i><i></i></div>' +
-    '<label class="field"><span>' + esc(t('pin_confirm')) + '</span><input class="input pin" id="pcNew2" type="password" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"></label>' +
-    '<ul class="pin-rules" id="pwRules"><li data-r="len">' + esc(t('pin_rule1')) + '</li><li data-r="mix">' + esc(t('pin_rule2')) + '</li><li data-r="weak">' + esc(t('pin_rule3')) + '</li></ul>';
+    '<label class="field"><span>' + esc(t('pin_confirm')) + '</span><input class="input pin" id="pcNew2" type="password" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"></label>' +
+    '<ul class="pin-rules" id="pwRules"><li data-r="len">' + esc(t('pin_rule1', { n: min })) + '</li><li data-r="mix">' + esc(t('pin_rule2')) + '</li><li data-r="weak">' + esc(t('pin_rule3')) + '</li></ul>';
 }
 function pinForm(forced) {
-  return '<label class="field"><span>' + esc(forced ? t('pin_temp') : t('pin_current')) + '</span><div class="input-wrap"><input class="input pin" id="pcOld" type="password" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" value="' + esc(S.tempPin || '') + '"><button type="button" class="eye" data-act="togglePin" aria-label="' + esc(t('show_pin')) + '">' + icon('eye') + '</button></div></label>' +
+  return '<label class="field"><span>' + esc(forced ? t('pin_temp') : t('pin_current')) + '</span><div class="input-wrap"><input class="input pin" id="pcOld" type="password" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" value="' + esc(S.tempPin || '') + '"><button type="button" class="eye" data-act="togglePin" aria-label="' + esc(t('show_pin')) + '">' + icon('eye') + '</button></div></label>' +
     pwNewFields() +
     '<div class="form-err" id="pcErr" role="alert"></div>' +
     '<button class="btn primary block lg" id="pcBtn" data-act="savePin">' + esc(t('pin_save')) + '</button>';
 }
-function pwBind(id) {
+function pwBind(id, role) {
   var inp = $('#pcNew'); if (!inp) return;
+  var me = S.profile || {}, min = pwMin(role || me.role);
   var upd = function () {
-    var p = inp.value, okLen = p.length >= 6 && p.length <= 32 && !/\s/.test(p), okMix = /[A-Za-z]/.test(p) && /[0-9]/.test(p), k = pwProblem(p, id || (S.profile && S.profile.id));
+    var p = inp.value, okLen = p.length >= min && p.length <= PW_MAX && !/\s/.test(p), okMix = /[A-Za-z]/.test(p) && /[0-9]/.test(p), k = pwProblem(p, id || me.id, role || me.role, me.name);
     var okWeak = p.length > 0 && k !== 'WEAK';
     $$('#pwRules li').forEach(function (li) { li.classList.toggle('ok', li.dataset.r === 'len' ? okLen : li.dataset.r === 'mix' ? okMix : okWeak && okLen); });
-    var lvl = !p ? 0 : k ? 1 : (p.length >= 10 || (/[a-z]/.test(p) && /[A-Z]/.test(p)) || /[^A-Za-z0-9]/.test(p)) ? 3 : 2;
+    var lvl = !p ? 0 : k ? 1 : (p.length >= 12 || (p.length >= 10 && ((/[a-z]/.test(p) && /[A-Z]/.test(p)) || /[^A-Za-z0-9]/.test(p)))) ? 3 : 2;
     $('#pwMeter').className = 'pw-meter' + (lvl ? ' l' + lvl : '');
   };
   inp.addEventListener('input', upd); upd();
@@ -2458,19 +2495,30 @@ function showChangePin(forced) {
   setTimeout(function () { var el = S.tempPin ? $('#pcNew') : $('#pcOld'); try { el.focus(); } catch (e) {} }, 60);
 }
 var WEAK_PW = ['123456', '654321', '012345', '123123', '112233', '1234567', '12345678', '123456789', '1234567890', 'password', 'password1',
-  'qwerty', 'qwerty123', 'abc123', 'abcdef', 'abcd1234', 'iloveyou', 'admin123', 'go7go7'];
-/** '' = OK · 'SHORT' = < 6 / > 32 / ដកឃ្លា · 'MIX' = គ្មានអក្សរ ឬគ្មានលេខ · 'WEAK' = ងាយទាយ (ដូច Server) */
-function pwProblem(p, id) {
-  p = String(p || '');
-  if (p.length < 6 || p.length > 32 || /\s/.test(p)) return 'SHORT';
-  if (!/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) return 'MIX';
-  var low = p.toLowerCase();
-  if (/^(.)\1+$/.test(p) || WEAK_PW.indexOf(low) !== -1 || (id && low === String(id).toLowerCase())) return 'WEAK';
+  'qwerty', 'qwerty123', 'abc123', 'abcdef', 'abcd1234', 'iloveyou', 'admin123', 'go7go7', '1q2w3e4r', '1qaz2wsx', 'a1b2c3d4', 'q1w2e3r4'];
+var WEAK_WORDS = ['password', 'pass', 'qwerty', 'qwertyuiop', 'asdf', 'asdfgh', 'asdfghjkl', 'zxcvbnm', 'abc', 'abcd', 'abcde', 'abcdef', 'admin', 'administrator', 'welcome',
+  'login', 'letmein', 'iloveyou', 'user', 'staff', 'manager', 'office', 'company', 'attendance', 'secret', 'test', 'hello', 'sunshine', 'monkey', 'dragon', 'football',
+  'go', 'gopartner', 'partner', 'cambodia', 'khmer', 'phnompenh', 'vietnam', 'saigon', 'hanoi', 'operator', 'controller', 'banking', 'chat'];
+var PW_MIN = 8, PW_MIN_ADMIN = 10, PW_MAX = 64, PW_LONG_ROLES = ['SUPER_ADMIN', 'MANAGER', 'HR'];
+function pwMin(role) { return PW_LONG_ROLES.indexOf(role) !== -1 ? PW_MIN_ADMIN : PW_MIN; }
+function easyDigits(d) {
+  return d.length <= 2 || /^(\d+?)\1+$/.test(d) || '01234567890123456789'.indexOf(d) !== -1 || '98765432109876543210'.indexOf(d) !== -1 || /^(19|20)\d\d$/.test(d);
+}
+/** v4.9: ច្បាប់ Password ដូច Server ទាំងស្រុង (dev-tests/sec_test.mjs ផ្ទៀងផ្ទាត់) · '' = OK · SHORT / MIX / WEAK */
+function pwProblem(pin, empId, role, name) {
+  pin = String(pin || '');
+  if (pin.length < pwMin(role) || pin.length > PW_MAX || /\s/.test(pin)) return 'SHORT';
+  if (!/[A-Za-z]/.test(pin) || !/[0-9]/.test(pin)) return 'MIX';
+  var low = pin.toLowerCase().replace(/@/g, 'a').replace(/\$/g, 's').replace(/([a-z])0(?=[a-z])/g, '$1o');
+  var words = low.replace(/[^a-z]/g, ''), easy = easyDigits(low.replace(/[^0-9]/g, '')), id = String(empId || '').toLowerCase();
+  var own = String(name || '').toLowerCase().split(/[^a-z]+/).filter(function (x) { return x.length > 2; });
+  if (/^(.)\1+$/.test(pin) || WEAK_PW.indexOf(low) !== -1 || (id.length > 2 && pin.toLowerCase().indexOf(id) !== -1)) return 'WEAK';
+  if (easy && (WEAK_WORDS.indexOf(words) !== -1 || own.indexOf(words) !== -1 || (own.length > 1 && words === own.join('')))) return 'WEAK';
   return '';
 }
-function validNewPin(p, id) {
-  var k = pwProblem(p, id || (S.profile && S.profile.id));
-  return k === 'SHORT' ? t('e_PIN6') : k === 'MIX' ? t('e_PW_MIX') : k === 'WEAK' ? t('e_WEAK_PIN') : '';
+function validNewPin(p, id, role) {
+  var me = S.profile || {}, k = pwProblem(p, id || me.id, role || me.role, me.name);
+  return k === 'SHORT' ? t('e_PIN6', { n: pwMin(role || me.role) }) : k === 'MIX' ? t('e_PW_MIX') : k === 'WEAK' ? t('e_WEAK_PIN') : '';
 }
 ACT.savePin = function (btn) {
   var o = $('#pcOld').value.trim(), n = $('#pcNew').value.trim(), n2 = $('#pcNew2').value.trim();
@@ -2482,9 +2530,9 @@ ACT.savePin = function (btn) {
       setToken(r.token, store.get('go7_rem') !== '0');
       S.profile = r.profile; S.tempPin = null;
       toast(t('pin_saved'));
-      if (S.screen === 'pin') { S.home = null; enterApp(); } else closeSheet();
+      if (S.screen === 'pin') afterSignIn(r, null); else closeSheet();
     } catch (e) {
-      if (e.code === 'AUTH') { handleErr(e); return; }
+      if (sessionErr(e) || e.code === 'CONFIRM_LOGOUT') { closeSheet(true); handleErr(e); return; }
       $('#pcErr').textContent = errText(e);
     }
   });
@@ -2638,6 +2686,7 @@ async function enterApp() {
     catch (e) { handleErr(e); return; }
   } else saveHome(S.home);
   if (!(await ensureLocation())) return;
+  if (!S.token || !S.profile) return; // v4.9: Session ត្រូវបានបិទពេលកំពុងបើក → ទុកទំព័រ Sign in (មុននេះទំព័រទទេ)
   S.screen = 'app';
   $('#app').innerHTML = '';
   if (!location.hash || location.hash === '#' || location.hash === '#/') location.hash = '#/home';
@@ -3701,6 +3750,7 @@ PAGES['/me'] = { title: 'nav_me', render: function (el) {
       '<div style="min-width:0"><h2 style="font-size:20px">' + esc(p.name) + '</h2><div class="muted">' + (p.staffId ? esc(t('staff_id')) + ' <b class="sid" style="margin:0">' + esc(p.staffId) + '</b> · ' : '') + esc(t('user_short', { id: p.id })) + '</div><div class="tags" style="margin-top:6px"><span class="pill">' + esc(p.position) + '</span>' + (p.team ? '<span class="pill">' + esc(p.team) + '</span>' : '') + '<span class="pill info">' + esc(p.roleLabel) + '</span></div></div></section>' +
     '<section class="panel"><div class="panel-h"><h2>' + esc(t('me_security')) + '</h2>' + icon('shield') + '</div><ul class="list me-list">' +
       '<li class="row"><span class="mini-av">' + icon('key', 'i-sm') + '</span><div class="grow"><div class="t1">Password</div><div class="t2">' + esc(t('pin_change_sub')) + '</div></div><button class="btn ghost sm" data-act="changePinSheet">' + esc(t('pin_change')) + '</button></li>' +
+      Mfa.row(p) +
       quickRow(p) +
       phoneRow(p) +
       (p.lastLogin ? '<li class="row"><span class="mini-av">' + icon('login', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('me_last_login')) + '</div><div class="t2">' + esc(isoLocal(p.lastLogin)) + '</div></div></li>' : '') +
@@ -4669,7 +4719,7 @@ function drawStaff() {
       '<div class="t2">' + (e.site ? '<b>' + esc(e.site) + '</b> · ' : '') + esc(e.position) + (e.team ? ' · ' + esc(e.team) : '') + (e.reportsTo ? ' · ' + esc(t('reports_to')) + ' ' + esc(e.reportsTo) : '') + '</div>' +
       '<div class="tags">' + (e.role !== 'STAFF' ? '<span class="pill info">' + esc(roleLabel(e.role)) + '</span>' : '') + (e.status !== 'Active' ? '<span class="pill bad">' + esc(t('inactive')) + '</span>' : '') +
       (e.blocked ? '<span class="pill bad" title="' + esc(t('st_off_t')) + '">' + icon('ban', 'i-sm') + esc(t('st_off')) + '</span>' : e.locked ? '<span class="pill bad">' + icon('lock', 'i-sm') + esc(t('locked')) + '</span>' : '') +
-      (e.quick ? '<span class="pill" title="' + esc(t('qk_t_' + e.quick)) + '">' + icon('dots', 'i-sm') + esc(t('st_quick')) + '</span>' : '') + Notes.btn(d.notes, e.id, e.role) + (e.mustChangePin ? '<span class="pill warn">' + esc(t('pin_pending')) + '</span>' : '') +
+      (e.quick ? '<span class="pill" title="' + esc(t('qk_t_' + e.quick)) + '">' + icon('dots', 'i-sm') + esc(t('st_quick')) + '</span>' : '') + Notes.btn(d.notes, e.id, e.role) + (e.mustChangePin ? '<span class="pill warn">' + esc(t('pin_pending')) + '</span>' : '') + (e.mfa ? '<span class="pill ok">' + icon('shield', 'i-sm') + esc(t('mf_pill')) + '</span>' : '') +
       (e.active ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : '') + (e.home && e.home.status === 'PENDING' ? '<span class="pill warn">' + icon('pin', 'i-sm') + esc(t('hm_st_PENDING')) + '</span>' : '') + (e.telegram ? '<span class="pill">' + icon('send', 'i-sm') + 'TG</span>' : '') +
       (e.device ? '<span class="pill" title="' + esc(e.device.info || '') + '">' + icon('phone', 'i-sm') + esc(t('st_bound')) + '</span>' : '') + '</div></div>' + quickActs(e) + icon('right') + '</li>';
   }).join('') + '</ul>' : emptyBox('users', t('no_staff')));
@@ -4726,6 +4776,7 @@ function empForm(e) {
       (e.avatar ? '<button class="btn ghost sm" data-act="empOp" data-op="removeAvatar" data-id="' + esc(e.id) + '">' + icon('image', 'i-sm') + esc(t('av_remove')) + '</button>' : '') +
       (e.locked ? '<button class="btn ' + (e.blocked ? 'primary' : 'ghost') + ' sm" data-act="empOp" data-op="unlock" data-id="' + esc(e.id) + '">' + icon('unlock', 'i-sm') + esc(t(e.blocked ? 'turn_on_acct' : 'unlock')) + '</button>' : '') +
       (e.active && can('editData') ? '<button class="btn ghost sm" data-act="empOp" data-op="forceOut" data-id="' + esc(e.id) + '">' + icon('logout', 'i-sm') + esc(t('force_out')) + '</button>' : '') +
+      (e.mfa && d.isSuper ? '<button class="btn ghost sm" data-act="empOp" data-op="mfaOff" data-id="' + esc(e.id) + '">' + icon('shield', 'i-sm') + esc(t('mf_reset')) + '</button>' : '') +
       (e.telegram ? '<button class="btn ghost sm" data-act="empOp" data-op="unlinkTelegram" data-id="' + esc(e.id) + '">' + icon('send', 'i-sm') + esc(t('tg_unlink')) + '</button>' : '') +
       (e.status === 'Active' ? '<button class="btn ghost sm" data-act="empOp" data-op="disable" data-id="' + esc(e.id) + '" style="color:var(--bad)">' + icon('ban', 'i-sm') + esc(t('disable')) + '</button>'
         : '<button class="btn ghost sm" data-act="empOp" data-op="enable" data-id="' + esc(e.id) + '">' + icon('check', 'i-sm') + esc(t('enable_acct')) + '</button>') +
@@ -4773,9 +4824,9 @@ function copyText(s, msg, kind) {
 }
 ACT.empOp = async function (btn) {
   var op = btn.dataset.op, id = btn.dataset.id, e = S.staff.list.filter(function (x) { return x.id === id; })[0];
-  var q = { resetPin: 'q_reset_pin', unlock: 'q_unlock', disable: 'q_disable', enable: 'q_enable', unlinkTelegram: 'q_unlink', forceOut: 'q_force_out', kick: 'q_kick', unbind: 'q_unbind', removeAvatar: 'q_remove_avatar' }[op];
-  var txt = { kick: 'q_kick_txt', unbind: 'q_unbind_txt', disable: 'q_disable_txt', resetPin: 'q_reset_txt' }[op];
-  var ok = await ask({ title: t(q, { n: e.name }), text: txt ? esc(t(txt)) : '', danger: op === 'disable' || op === 'forceOut' || op === 'kick' || op === 'unbind', ok: t('yes'), input: op === 'forceOut', inputLabel: t('reason'), placeholder: t('force_out_ph') });
+  var q = { resetPin: 'q_reset_pin', unlock: 'q_unlock', disable: 'q_disable', enable: 'q_enable', unlinkTelegram: 'q_unlink', forceOut: 'q_force_out', kick: 'q_kick', unbind: 'q_unbind', removeAvatar: 'q_remove_avatar', mfaOff: 'q_mfaOff' }[op];
+  var txt = { kick: 'q_kick_txt', unbind: 'q_unbind_txt', disable: 'q_disable_txt', resetPin: 'q_reset_txt', mfaOff: 'q_mfaOff_txt' }[op];
+  var ok = await ask({ title: t(q, { n: e.name }), text: txt ? esc(t(txt)) : '', danger: op === 'mfaOff' || op === 'disable' || op === 'forceOut' || op === 'kick' || op === 'unbind', ok: t('yes'), input: op === 'forceOut', inputLabel: t('reason'), placeholder: t('force_out_ph') });
   if (ok === null || ok === false) return;
   try {
     if (op === 'resetPin') { var r = await call('resetPin', { id: id }); showTempPin(e.name, id, r.tempPin); }
@@ -4883,10 +4934,11 @@ function ucDraw() {
     var acts = '';
     if (can.edit) {
       if (p.status === 'Active') acts = opBtn('resetPin', 'key', t('reset_pin')) + opBtn('kick', 'kick', t('qa_kick')) + (g.device ? opBtn('unbind', 'unbind', t('qa_unbind')) : '') +
-        (g.locked ? opBtn('unlock', 'unlock', t(g.blocked ? 'turn_on_acct' : 'unlock'), g.blocked ? 'q-ok' : '') : '') + opBtn('disable', 'ban', t('disable'), 'uc-bad');
+        (g.locked ? opBtn('unlock', 'unlock', t(g.blocked ? 'turn_on_acct' : 'unlock'), g.blocked ? 'q-ok' : '') : '') + (g.mfa && S.profile.role === 'SUPER_ADMIN' ? opBtn('mfaOff', 'shield', t('mf_reset')) : '') + opBtn('disable', 'ban', t('disable'), 'uc-bad');
       else acts = opBtn('enable', 'check', t('enable_acct'));
     }
     html += ucSec('signin', ucKv([[t('me_last_login'), g.lastLogin ? isoLocal(g.lastLogin) : t('uc_never')], [t('me_phone'), dev],
+      [t('mf_title'), '<span class="pill' + (g.mfa ? ' ok' : '') + '">' + esc(t(g.mfa ? 'mf_on' : 'mf_off')) + '</span>', true],
       [t('uc_quick'), g.quick ? t('qk_t_' + g.quick) : t('uc_none')],
       [t('uc_acct'), g.blocked ? '<span class="pill bad">' + icon('ban', 'i-sm') + esc(t('st_off')) + '</span>' : g.locked ? '<span class="pill bad">' + icon('lock', 'i-sm') + esc(t('locked')) + '</span>' : '<span class="pill ok">' + esc(t('uc_open')) + '</span>', true],
       [t('uc_now'), g.onDuty ? '<span class="pill ok">' + esc(t('on_duty')) + '</span>' : esc(t('uc_off_duty')), true],
@@ -6769,6 +6821,7 @@ function drawSettings() {
   $$('#setMenu .set-link').forEach(function (a) { var on = a.getAttribute('href') === '#/admin/settings/' + id; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (!tab) { box.innerHTML = ''; return; }
   var html = setHead(id);
+  if (id === 'security' && d.isSuper) html += '<div id="scBox">' + secPanel() + '</div>' + mfaRolesPanel(val); // v4.9
   if (tab.keys && id !== 'notify') html += '<section class="panel">' + tab.keys.map(function (k) { return setRow(k, val); }).join('') + '</section>';
   if (id === 'security') html += '<div class="note info" style="margin-top:14px">' + icon('phone') + '<div>' + esc(t('st_security_note')) + '</div></div>';
   if (id === 'notify') html += (d.alerts ? '<div id="caBox">' + caPanel(d.alerts) + '</div>' : '') + notifyPanels(d, val);
@@ -6795,6 +6848,7 @@ function drawSettings() {
     inp.addEventListener('input', h); inp.addEventListener('change', h);
   });
   if (id === 'storage') stoLoad();
+  if (id === 'security' && d.isSuper) scLoad();
   if (id === 'photos') pmLoad();
   if (id === 'reset') resetBind();
 }
@@ -7605,7 +7659,7 @@ var Mock = (function () {
   var CONFIRM = {};
   ('saveEmployee resetPin setEmpStatus rosterCreate rosterSave dayOffReset saveCodeColors saveApprovalRules saveRolePerms paySave payRulesSave payDaySave payOpenSave payClose payReopen ' +
     'saveSettings toggleSystem telegramSetup dataLogSave dataLogDelete dataLogAdd dataReqSave dataReqDelete photoRetention photoDelete photoDeleteOne backupExport backupKeyCreate backupKeyRevoke cleanupRun systemReset dbSaveRow dbDeleteRow quickSet noteSave noteDone noteDelete payMarkPaid rosterShow dayOffBalSave ucSave')
-    .split(' ').forEach(function (a) { CONFIRM[a] = 1; });
+    .split(' ').concat('mfaStart', 'mfaOff', 'mfaCodes').forEach(function (a) { CONFIRM[a] = 1; });
   var ROLE_LABEL = { SUPER_ADMIN: 'System Admin', MANAGER: 'Manager', HR: 'HR Admin', EXECUTIVE: 'Executive (Approver L2)', TEAM_LEAD: 'Team Lead (Approver)', SHIFT_LEAD: 'Shift Lead', STAFF: 'Staff' };
   var POSITIONS = ['Manager', 'HR', 'Executive', 'Senior Supervisor', 'Senior Controller', 'Controller', 'Operator Banking', 'Operator Chat'];
   var SH = { Day: { start: '07:00', end: '19:00', code: '7', en: 'Morning shift', vn: 'Ca Sáng' }, Night: { start: '19:00', end: '07:00', code: '19', en: 'Night shift', vn: 'Ca Đêm' } };
@@ -7616,7 +7670,7 @@ var Mock = (function () {
     ['TG_ATT_CHAT', ''], ['TG_LEAVE_CHAT', ''], ['TG_BOT_USERNAME', ''], ['SESSION_HOURS', '12'], ['REMEMBER_DAYS', '30'], ['PHOTO_RETENTION_MONTHS', '6'],
     ['APPROVAL_RULES', ''], ['ROSTER_COLORS', ''], ['PAY_RULES', ''], ['SWAP_ENABLED', 'TRUE'], ['SWAP_SCOPE', 'SECTION'],
     ['SHIFT_PICK', 'TRUE'], ['DEVICE_LOCK', 'TRUE'], ['ADMIN_IDLE_MIN', '30'], ['CHECKIN_PHONE_ONLY', 'TRUE'], ['CONFIRM_GRACE_MIN', '5'],
-    ['LOGIN_FAIL_LIMIT', '3'], ['CONFIRM_FAIL_LIMIT', '3'], ['QUICK_UNLOCK', 'TRUE'], ['QUICK_LOCK_MIN', '5'], ['ONE_SIGNIN', 'TRUE'],
+    ['LOGIN_FAIL_LIMIT', '3'], ['CONFIRM_FAIL_LIMIT', '3'], ['QUICK_UNLOCK', 'TRUE'], ['QUICK_LOCK_MIN', '5'], ['ONE_SIGNIN', 'TRUE'], ['MFA_ROLES', ''],
     ['ROSTER_NOTIFY_ROLES', 'MANAGER,HR,EXECUTIVE'], ['SHIFT_REPORT_TIMES', '08:30,20:30'], ['SHIFT_REPORT_ROLES', 'MANAGER'], ['SHIFT_REPORT_TELEGRAM', 'TRUE'], ['LEAVE_REMIND_TIME', '08:30']];
   var HIDDEN = ['APPROVAL_RULES', 'ROSTER_COLORS', 'CONTROLLER_CAN_APPROVE', 'PAY_RULES', 'CHECKIN_ROLES', 'CHANGE_ALERTS'];
   var PAY_DEF = { offPerMonth: 4, divisor: '30', extraOff: 'BORROW', borrowMax: 14, owedRule: 'CARRY', unusedOff: 'CARRY', leaveAsOff: true, leavePaid: true, meal: 'MONTH', rent: 'MONTH', currency: 'USD',
@@ -7632,7 +7686,7 @@ var Mock = (function () {
   var AP_DEF = { SUPER_ADMIN: 'ALL', MANAGER: 'ALL', HR: 'ALL', EXECUTIVE: 'L2', TEAM_LEAD: 'TEAM', SHIFT_LEAD: 'NONE', STAFF: 'NONE' };
   var AP_FIXED = { SUPER_ADMIN: 'ALL', STAFF: 'NONE' };
   var PROTECTED = ['SUPER_ADMIN', 'MANAGER', 'HR'];
-  var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
+  var ACTS = { boot: 'pub', login: 'pub', me: 'any', logout: 'any', changePin: 'any', mfaStart: 'any', mfaOn: 'any', mfaOff: 'any', mfaCodes: 'any', secCheck: 'secrets', home: '', ping: '', notifs: '', notifsRead: '', checkIn: '', myHistory: '', myRequests: '', requestLeave: '', cancelRequest: '', telegramLink: '',
     adminOverview: 'admin', adminRequests: 'admin', decideRequest: 'admin', adminEmployees: 'admin', adminPhoto: 'admin', myPhoto: '', nudge: 'admin', saveEmployee: 'manageUsers', resetPin: 'manageUsers', setEmpStatus: 'manageUsers',
     rosterGet: 'admin', rosterCreate: 'editRoster', rosterSave: 'editRoster', rosterYear: '', teamRoster: '', rosterAttend: '', swapPartners: '', swapPreview: '', swapCreate: '', swapRespond: '', swapCancel: '', mySwaps: '', adminSwaps: 'admin', decideSwap: 'admin', adminHomes: 'admin', decideHome: 'admin', saveCodeColors: 'settings', saveApprovalRules: 'secrets', report: 'reports', payroll: 'payroll', paySave: 'editPay', payRulesSave: 'payroll', payDaySave: 'editPay', payClose: 'editPay', payReopen: 'secrets', payOpenSave: 'editPay', dayOffBalSave: 'payroll', ucList: 'userCenter', ucGet: 'userCenter', ucSave: 'secrets', uaSave: 'secrets', getSettings: 'settings', saveSettings: 'settings', toggleSystem: 'settings', telegramSetup: 'secrets', telegramTest: 'settings',
     auditList: 'audit', myActivity: '', logoutAll: 'any', saveAvatar: '', photoMonths: 'photos', photoDelete: 'photos', photoRetention: 'photos', photoDeleteOne: 'photos', saveRolePerms: 'secrets', storageInfo: 'secrets', cleanupRun: 'secrets', systemReset: 'secrets',
@@ -7867,7 +7921,7 @@ var Mock = (function () {
     return { id: e.id, name: e.name, position: e.position, team: e.team, role: r, roleLabel: ROLE_LABEL[r], perms: permsOfE(e), site: e.site || '', telegramLinked: !!e.tg, initials: initials(e.name), home: homeStatus(e), staffId: e.staffId || '',
       avatar: e.avatar || '', deviceLock: devLocked(e), deviceBound: !!e.dev, idleMin: Math.max(0, +st().ADMIN_IDLE_MIN || 0), lastLogin: e.lastLogin || '',
       quickAllowed: on('QUICK_UNLOCK'), quick: on('QUICK_UNLOCK') && e.quick && e.quick.tv === (e.tv || 0) ? e.quick.type : '', lockMin: Math.max(1, +st().QUICK_LOCK_MIN || 5),
-      noCheckin: r === 'SUPER_ADMIN', rosterOnly: rosterOnlyD(e), ciMode: ciModeD(e), shiftBy: sbModeD(e) };
+      mfa: !!e.mfa, noCheckin: r === 'SUPER_ADMIN', rosterOnly: rosterOnlyD(e), ciMode: ciModeD(e), shiftBy: sbModeD(e) };
   }
   /** v4.3 ចំណាំ HR (Demo) */
   function noteSum(c) {
@@ -7898,12 +7952,12 @@ var Mock = (function () {
     if (on('ONE_SIGNIN')) { e.sn = tok(16); e.snAt = new Date().toISOString(); e.snDev = String(label || '').slice(0, 60); db.sessions[token].n = e.sn; }
     return token;
   }
-  function tempPin() { var L = 'abcdefghjkmnpqrstuvwxyz', D = '23456789', s0 = ''; for (var i = 0; i < 6; i++) s0 += i % 2 ? D.charAt(Math.floor(Math.random() * D.length)) : L.charAt(Math.floor(Math.random() * L.length)); return s0; }
+  function tempPin() { var L = 'abcdefghjkmnpqrstuvwxyz', D = '23456789', s0 = ''; for (var i = 0; i < 8; i++) s0 += i % 2 ? D.charAt(Math.floor(Math.random() * D.length)) : L.charAt(Math.floor(Math.random() * L.length)); return s0; }
   function needWhy(v) { var w = String(v || '').trim(); if (w.length < 3) throw E('REASON_REQUIRED', 'Please enter a reason (at least 3 characters)'); return w.slice(0, 300); }
   function auditGroup(a) {
     a = String(a || '');
     if (/^(CHECK_IN|CHECK_OUT)$/.test(a)) return 'ATTENDANCE';
-    if (/^(LOGIN|LOGOUT|CHANGE_PIN|RESET_PIN|ADMIN_RECOVER|SETUP_KEY|FIRST_SETUP|PHONE_LINKED|USER_UNBIND|USER_KICK)/.test(a)) return 'SECURITY';
+    if (/^(LOGIN|LOGOUT|CHANGE_PIN|RESET_PIN|ADMIN_RECOVER|SETUP_KEY|FIRST_SETUP|PHONE_LINKED|USER_UNBIND|USER_KICK|USER_MFAOFF|MFA_)/.test(a)) return 'SECURITY';
     if (/^(CREATE_USER|UPDATE_USER|USER_|AVATAR|HOME_|TELEGRAM_LINK)/.test(a)) return 'STAFF';
     if (/^(DATA_|FORCE_OUT|DB_)/.test(a)) return 'DATA';
     if (/^(LEAVE|REQ|SWAP|DECIDE|APPROVE|REJECT|CANCEL)/.test(a)) return 'REQUESTS';
@@ -8135,8 +8189,21 @@ var Mock = (function () {
   }
   function payParts(r) { return { s: r2((+r.salaryPay || 0) + (+r.unusedPay || 0) + (+r.adjSalary || 0)), m: r2((+r.mealPay || 0) + (+r.adjMeal || 0)), r: r2((+r.rentPay || 0) + (+r.adjRent || 0)) }; }
 
+  /** v4.9 Two-step (Demo)៖ លេខកូដ 123456 ឬ Recovery code */
+  function mfaRolesD() { return String(st().MFA_ROLES || '').split(',').filter(Boolean); }
+  function mfaMustD(e) { return !e.mfa && mfaRolesD().indexOf(roleOf(e)) !== -1; }
+  function mfaCodesD() { var out = []; while (out.length < 8) out.push((tok(5) + '-' + tok(5)).toUpperCase()); return out; }
+  function mfaCheckD(e, code) {
+    code = String(code || '').trim().toUpperCase();
+    var i = e.mfa.codes.indexOf(code);
+    if (code.replace(/\s/g, '') === '123456') { e.mfaFails = 0; return; }
+    if (i !== -1) { e.mfa.codes.splice(i, 1); e.mfaFails = 0; audit({ emp: e }, 'MFA_RECOVERY', e.id, 'Recovery code used · ' + e.mfa.codes.length + ' left'); return; }
+    e.mfaFails = (e.mfaFails || 0) + 1; save();
+    throw E('MFA_BAD', 'Wrong or used code. Wait for the next code and try again', { left: Math.max(0, 5 - e.mfaFails) });
+  }
+
   var H = {
-    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: '4.5.0' }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
+    boot: function () { return { app: { NAME: 'GO/7 Attendance', VERSION: VERSION }, needsSetup: false, canRecover: false, cf: false, company: st().COMPANY_NAME, systemOpen: on('SYSTEM_OPEN'), maintenanceMsg: st().MAINTENANCE_MSG, announcement: st().ANNOUNCEMENT, now: new Date().toISOString(), today: today() }; },
     login: function (c, d) {
       var e = empById(String(d.empId || '').trim()), pin = String(d.pin || '').trim();
       if (!d.empId || !pin) throw E('MISSING', 'Please enter your User and password');
@@ -8158,24 +8225,57 @@ var Mock = (function () {
       if (!on('SYSTEM_OPEN') && permsOf(roleOf(e)).indexOf('settings') === -1) throw E('SYSTEM_CLOSED', st().MAINTENANCE_MSG);
       // គណនីចងនឹងទូរស័ព្ទមួយ៖ Password ត្រូវ ប៉ុន្តែទូរស័ព្ទផ្សេង → មិនឱ្យចូល
       if (devLocked(e) && e.dev && cleanDev(d.deviceId) !== e.dev) { audit({ emp: e }, 'LOGIN_OTHER_PHONE', e.id, 'Blocked: correct password on a phone that is not the linked one'); throw E('DEVICE_LOCKED', 'This account is linked to another phone. Please ask HR to Unbind it, then log in again'); }
+      if (e.mfa) { // v4.9 Demo: លេខកូដ = 123456
+        if (!d.otp) throw E('MFA_NEEDED', 'Enter the 6-digit code from your authenticator app');
+        mfaCheckD(e, d.otp);
+      }
       e.fails = 0; e.lastLogin = new Date().toISOString();
-      if (!e.must && pwProblem(pin, e.id)) e.must = true; // Password ចាស់ខ្សោយ → ត្រូវប្តូរ
+      if (!e.must && !/^(admin2468|staff1357)$/.test(pin) && pwProblem(pin, e.id, roleOf(e), e.name)) e.must = true; // Password ចាស់ខ្សោយ → ត្រូវប្តូរ (លើកលែង Password សាកល្បង)
       audit({ emp: e }, 'LOGIN', e.id, ['This phone · Demo', d.remember ? 'Remember me' : ''].filter(String).join(' · '));
-      return { token: newSession(e, d.remember ? +st().REMEMBER_DAYS || 30 : (+st().SESSION_HOURS || 12) / 24, d.device), profile: profile(e), mustChangePin: e.must };
+      return { token: newSession(e, d.remember ? +st().REMEMBER_DAYS || 30 : (+st().SESSION_HOURS || 12) / 24, d.device), profile: profile(e), mustChangePin: e.must, mustMfa: mfaMustD(e) };
     },
-    me: function (c) { return { profile: profile(c.emp), mustChangePin: c.emp.must }; },
+    me: function (c) { return { profile: profile(c.emp), mustChangePin: c.emp.must, mustMfa: mfaMustD(c.emp) }; },
     logout: function (c) { audit(c, 'LOGOUT', c.emp.id, ''); delete db.sessions[c.token]; return { done: true }; },
     changePin: function (c, d) {
-      if (String(d.oldPin) !== c.emp.pin) throw E('BAD_PIN', 'Current password is wrong');
+      if (String(d.oldPin) !== c.emp.pin) {
+        var cl = Math.max(0, +st().CONFIRM_FAIL_LIMIT || 0);
+        c.emp.cfFails = (c.emp.cfFails || 0) + 1;
+        if (cl && c.emp.cfFails >= cl) { c.emp.cfFails = 0; delete db.sessions[c.token]; audit(c, 'CONFIRM_LOGOUT', c.emp.id, 'Wrong password ' + cl + ' times'); save(); throw E('CONFIRM_LOGOUT', 'Wrong password ' + cl + ' times. You were signed out'); }
+        throw E('BAD_PIN', 'Current password is wrong', cl ? { left: cl - c.emp.cfFails } : null);
+      }
       var n = String(d.newPin || '');
-      var pk = pwProblem(n, c.emp.id);
-      if (pk === 'SHORT') throw E('WEAK_PIN', 'Password must be at least 6 characters with no spaces');
+      var pk = pwProblem(n, c.emp.id, c.role, c.emp.name);
+      if (pk === 'SHORT') throw E('WEAK_PIN', 'Password must be ' + pwMin(c.role) + '–' + PW_MAX + ' characters with no spaces');
       if (pk === 'MIX') throw E('PW_MIX', 'Password must mix letters and numbers');
       if (pk === 'WEAK') throw E('WEAK_PIN', 'This password is too easy to guess. Choose another one');
       if (n === String(d.oldPin)) throw E('WEAK_PIN', 'The new password must be different from the old one');
       c.emp.pin = n; c.emp.must = false; c.emp.tv = (c.emp.tv || 0) + 1; delete db.sessions[c.token];
       audit(c, 'CHANGE_PIN', c.emp.id, 'Other phones were signed out');
-      return { token: newSession(c.emp, 30, d.device || c.emp.snDev), profile: profile(c.emp) };
+      return { token: newSession(c.emp, 30, d.device || c.emp.snDev), profile: profile(c.emp), mustMfa: mfaMustD(c.emp) };
+    },
+    mfaStart: function (c) { if (c.emp.must) throw E('MUST_CHANGE_PIN', 'Please change your password first'); if (c.emp.mfa) throw E('MFA_ALREADY', 'Two-step sign-in is already on'); c.emp.mfaNew = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'; return { secret: c.emp.mfaNew, uri: 'otpauth://totp/' + encodeURIComponent('GO7 Demo:' + c.emp.id) + '?secret=' + c.emp.mfaNew + '&issuer=' + encodeURIComponent('GO7 Demo') }; },
+    mfaOn: function (c, d) {
+      if (!c.emp.mfaNew) throw E('MFA_START', 'Please start again: Account → Two-step sign-in');
+      if (String(d.code) !== '123456') throw E('MFA_BAD', 'Wrong code. Check that the time on your phone is automatic, then type the newest code');
+      c.emp.mfa = { codes: mfaCodesD() }; c.emp.mfaNew = ''; audit(c, 'MFA_ON', c.emp.id, 'Two-step sign-in turned on');
+      return { codes: c.emp.mfa.codes, profile: profile(c.emp) };
+    },
+    mfaOff: function (c, d) {
+      if (mfaRolesD().indexOf(c.role) !== -1) throw E('MFA_REQUIRED', 'Your role must use two-step sign-in');
+      if (c.emp.mfa) { mfaCheckD(c.emp, d.code); c.emp.mfa = null; audit(c, 'MFA_OFF', c.emp.id, 'Two-step sign-in turned off'); }
+      return { profile: profile(c.emp) };
+    },
+    mfaCodes: function (c, d) { if (!c.emp.mfa) throw E('MFA_START', 'Two-step sign-in is off'); mfaCheckD(c.emp, d.code); c.emp.mfa.codes = mfaCodesD(); audit(c, 'MFA_CODES', c.emp.id, 'New recovery codes · the old ones no longer work'); return { codes: c.emp.mfa.codes }; },
+    secCheck: function () {
+      var act = db.emps.filter(function (e) { return e.status === 'Active'; }), items = [], cnt = function (fn) { return act.filter(fn).length; }, bk = bkInfo();
+      var add = function (key, ok, level, n, total) { items.push({ key: key, ok: !!ok, level: ok ? 'ok' : level, n: n || 0, total: total || 0 }); };
+      var isRole = function (l) { return function (e) { return l.indexOf(roleOf(e)) !== -1; }; }, lead = act.filter(isRole(['MANAGER', 'HR'])), no = lead.filter(function (e) { return !e.mfa; }).length;
+      add('saMfa', !act.some(function (e) { return roleOf(e) === 'SUPER_ADMIN' && !e.mfa; }), 'bad'); add('roleMfa', !no, 'warn', no, lead.length); add('setupKey', true, 'bad');
+      add('backup', !!bk.last && bk.fresh, 'warn', bk.last ? Math.floor((Date.now() - Date.parse(bk.last)) / 86400000) : -1);
+      add('loginLimit', +st().LOGIN_FAIL_LIMIT > 0, 'warn'); add('confirmLimit', +st().CONFIRM_FAIL_LIMIT > 0, 'warn'); add('oneSignin', on('ONE_SIGNIN'), 'warn'); add('deviceLock', on('DEVICE_LOCK'), 'warn'); add('idle', +st().ADMIN_IDLE_MIN > 0, 'warn');
+      var tp = cnt(function (e) { return e.must; }), of = cnt(function (e) { return e.lockedUntil === 'OFF'; });
+      add('tempPw', !tp, 'info', tp, act.length); add('oldHash', true, 'info'); add('quiet', true, 'warn'); add('turnedOff', !of, 'info', of, act.length); add('attack', true, 'bad'); add('rights', true, 'bad');
+      return { items: items, at: new Date().toISOString() };
     },
     logoutAll: function (c) { c.emp.tv = (c.emp.tv || 0) + 1; delete db.sessions[c.token]; audit(c, 'LOGOUT_ALL', c.emp.id, ''); return { done: true }; },
     saveAvatar: function (c, d) {
@@ -8389,7 +8489,7 @@ var Mock = (function () {
         can: { edit: c.perms.indexOf('manageUsers') !== -1 && !self && (c.role === 'SUPER_ADMIN' || PROTECTED.indexOf(roleOf(e)) === -1), notes: on('notes') && work && !self && c.perms.indexOf('staffNotes') !== -1 } };
       if (c.role === 'SUPER_ADMIN' && roleOf(e) !== 'SUPER_ADMIN') out.access = uaViewD(e); // v4.8
       if (on('account')) out.account = { phone: e.phone || '', sex: e.sex || '', joined: e.joined || '', reportsTo: boss ? { id: boss.id, name: boss.name } : null, telegram: !!e.tg, mustChangePin: !!e.must };
-      if (on('signin')) out.signin = { lastLogin: e.lastLogin || '', locked: e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(), blocked: e.lockedUntil === 'OFF', deviceLock: devLocked(e),
+      if (on('signin')) out.signin = { mfa: !!e.mfa, lastLogin: e.lastLogin || '', locked: e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(), blocked: e.lockedUntil === 'OFF', deviceLock: devLocked(e),
         device: e.dev ? { at: e.devAt || '', info: e.devInfo || '' } : null, quick: '', onDuty: !!(db.state[e.id] && db.state[e.id].active), home: homeStatus(e) };
       if (on('attend') && work) {
         var L = db.logs.filter(function (l) { return live(l) && l.empId === e.id && l.date.slice(0, 7) === m; }), sm = { days: 0, late: 0, lateMin: 0, early: 0, missed: 0, workMin: 0 };
@@ -8454,7 +8554,7 @@ var Mock = (function () {
     adminEmployees: function (c) {
       return { list: scope(c).map(function (e) {
         var see = c.perms.indexOf('manageUsers') !== -1 || canApprove(c.emp, fakeReq(e));
-        return { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team, site: e.site || '', role: roleOf(e), reportsTo: e.reportsTo, phone: e.phone, telegram: !!e.tg, status: e.status, mustChangePin: e.must, locked: e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(), blocked: e.lockedUntil === 'OFF', quick: e.quick && e.quick.tv === (e.tv || 0) ? e.quick.type : '',
+        return { id: e.id, staffId: e.staffId || '', name: e.name, position: e.position, team: e.team, site: e.site || '', role: roleOf(e), reportsTo: e.reportsTo, phone: e.phone, telegram: !!e.tg, mfa: !!e.mfa, status: e.status, mustChangePin: e.must, locked: e.lockedUntil === 'OFF' || e.lockedUntil > Date.now(), blocked: e.lockedUntil === 'OFF', quick: e.quick && e.quick.tv === (e.tv || 0) ? e.quick.type : '',
           homeLat: see ? e.homeLat : '', homeLng: see ? e.homeLng : '', lastLogin: e.lastLogin, active: !!(db.state[e.id] && db.state[e.id].active), sex: e.sex || '', joined: e.joined || '', home: homeStatus(e), homePend: see && e.homePend ? e.homePend : null,
           avatar: e.avatar || '', deviceLock: devLocked(e), device: e.dev ? { at: e.devAt || '', info: e.devInfo || '' } : null };
       }),
@@ -8507,6 +8607,7 @@ var Mock = (function () {
       else if (op === 'unlinkTelegram') e.tg = '';
       else if (op === 'unbind') { if (!e.dev) throw E('NOT_BOUND', 'This account is not linked to a phone'); detail = e.devInfo || ''; e.dev = e.devAt = e.devInfo = ''; e.tv = (e.tv || 0) + 1; }
       else if (op === 'kick') e.tv = (e.tv || 0) + 1;
+      else if (op === 'mfaOff') { if (c.role !== 'SUPER_ADMIN') throw E('NO_PERMISSION', 'Only the System Admin can do this'); e.mfa = null; e.tv = (e.tv || 0) + 1; }
       else if (op === 'removeAvatar') e.avatar = '';
       else if (op === 'disable' || op === 'enable') { e.status = op === 'disable' ? 'Inactive' : 'Active'; if (op === 'disable') e.tv = (e.tv || 0) + 1; }
       else throw E('BAD_OP', 'Unknown action');
@@ -8845,7 +8946,7 @@ var Mock = (function () {
       }
       q.fails = 0; e.lastLogin = new Date().toISOString();
       audit({ emp: e }, 'LOGIN', e.id, (q.type === 'pattern' ? 'Pattern' : 'PIN') + ' · This phone · Demo');
-      return { token: newSession(e, +st().REMEMBER_DAYS || 30, d.device), profile: profile(e), mustChangePin: e.must };
+      return { token: newSession(e, +st().REMEMBER_DAYS || 30, d.device), profile: profile(e), mustChangePin: e.must, mustMfa: mfaMustD(e) };
     },
     notesList: function (c, d) {
       if (d.empId) return noteList(d.empId);
@@ -9489,10 +9590,11 @@ var Mock = (function () {
       }
       c.role = roleOf(c.emp); c.perms = permsOfE(c.emp);
       if (a !== 'any' && c.emp.must) throw E('MUST_CHANGE_PIN', 'Please change your password first');
+      if (a !== 'any' && mfaMustD(c.emp)) throw E('MFA_SETUP', 'Please turn on two-step sign-in first');
       if (a !== 'any' && !on('SYSTEM_OPEN') && c.perms.indexOf('settings') === -1) throw E('SYSTEM_CLOSED', st().MAINTENANCE_MSG);
       if (a && a !== 'any' && c.perms.indexOf(a) === -1) throw E('NO_PERMISSION', 'You do not have permission to do this');
       if (CONFIRM[action]) {
-        var pw = String((data && data.__pw) || ''), always = action === 'systemReset' || action === 'quickSet';
+        var pw = String((data && data.__pw) || ''), always = /^(systemReset|quickSet|mfaStart|mfaOff|mfaCodes)$/.test(action);
         db.cfOk = db.cfOk || {};
         if (pw || always || !(db.cfOk[token] > Date.now())) {
           if (!pw) throw E('CONFIRM_NEEDED', 'Please enter your password to confirm this change');
@@ -9599,6 +9701,7 @@ async function start() {
   var onHomeErr = function (err, boot) {
     var c = err.code;
     if (c === 'MUST_CHANGE_PIN') { showChangePin(true); return; }
+    if (c === 'MFA_SETUP') { showMfaSetup(); return; }
     if (c === 'SYSTEM_CLOSED') { showClosed(err.msg || (boot && boot.maintenanceMsg)); return; }
     if (c === 'NETWORK' && cachedHome) { toast(t('offline_cached'), 'warn'); return; }
     if (c === 'SIGNED_ELSEWHERE' && Quick.get()) { Lock.show(errText(err)); return; }
@@ -9695,11 +9798,11 @@ L.en = {
   pin_sub: "For your security, change the temporary password before using the app",
   pin_temp: "Temporary password (from HR)",
   pin_current: "Current password",
-  pin_new: "New password (at least 6 characters)",
+  pin_new: "New password (at least {n} characters)",
   pin_confirm: "Confirm new password",
-  pin_rule1: "At least 6 characters, no spaces",
-  pin_rule2: "Mix letters and numbers, for example sok2026",
-  pin_rule3: "Not easy to guess (not 123456, abc123 or your User)",
+  pin_rule1: "At least {n} characters, no spaces",
+  pin_rule2: "Mix letters and numbers, for example river48stone",
+  pin_rule3: "Not easy to guess (no common words, not your User or your name)",
   pin_save: "Save password",
   pin_saved: "Password changed",
   pin_change: "Change password",
@@ -10042,7 +10145,7 @@ L.en = {
   disable: "Inactive (disable account)",
   enable_acct: "Active (enable account)",
   temp_pin_title: "Temporary password",
-  temp_pin_note: "Give this password to the employee in person. They must change it at first login. It won't be shown again.",
+  temp_pin_note: "Give this password to the employee in person. They must change it at first login, within 7 days. It won't be shown again.",
   copy_pin_text: "GO/7 Attendance — User: {id}  Temporary password: {pin}",
   q_reset_pin: "Reset the password for {n}?",
   q_unlock: "Unlock the account of {n}?",
@@ -10266,7 +10369,7 @@ L.en = {
   e_NETWORK: "Can't reach the system. Check your internet and try again.",
   e_SERVER: "Something went wrong. Please try again.",
   e_MISSING: "Please fill in all fields",
-  e_PIN6: "Password must be at least 6 characters with no spaces",
+  e_PIN6: "Password must be at least {n} characters with no spaces",
   e_WEAK_PIN: "This password is too easy to guess. Choose another one.",
   e_PIN_MATCH: "The two new passwords don't match",
   e_PIN_SAME: "The new password must be different from the old one",
@@ -10576,7 +10679,7 @@ L.en = {
   e_DEVICE_TAKEN: "This phone is already linked to another staff account. Each phone can be used by one person only.",
   e_DEVICE_MISSING: "This phone could not be identified. Please reload the app and try again.",
   e_BAD_PHOTO: "The photo could not be read. Please take it again.",
-  e_PW_MIX: "Password must mix letters and numbers, for example sok2026",
+  e_PW_MIX: "Password must mix letters and numbers, for example river48stone",
   e_NOT_BOUND: "This account is not linked to a phone",
   e_BAD_SETUP_KEY: "Wrong Setup Key",
   e_NO_SETUP_KEY: "The Setup Key is not set yet. Add SETUP_KEY in Cloudflare first.",
@@ -10801,7 +10904,7 @@ L.vi = {
   login_title: 'User Login', login_sub: 'Dùng User và mật khẩu của bạn', emp_id: 'User', show_pin: 'Hiện mật khẩu',
   remember: 'Ghi nhớ trên thiết bị này', login_btn: 'Đăng nhập', forgot_pin: 'Quên mật khẩu? Liên hệ HR để đặt lại.', demo_hint: 'Demo: bấm để điền tài khoản thử', role_staff: 'Nhân viên',
   pin_title: 'Tạo mật khẩu mới', pin_sub: 'Để bảo mật, vui lòng đổi mật khẩu tạm trước khi dùng ứng dụng', pin_temp: 'Mật khẩu tạm (từ HR)', pin_current: 'Mật khẩu hiện tại',
-  pin_new: 'Mật khẩu mới (ít nhất 6 ký tự)', pin_confirm: 'Nhập lại mật khẩu mới', pin_rule1: 'Ít nhất 6 ký tự, không có khoảng trắng', pin_rule2: 'Có cả chữ và số, ví dụ sok2026', pin_rule3: 'Không dễ đoán (không phải 123456, abc123 hoặc User của bạn)', pin_save: 'Lưu mật khẩu',
+  pin_new: 'Mật khẩu mới (ít nhất {n} ký tự)', pin_confirm: 'Nhập lại mật khẩu mới', pin_rule1: 'Ít nhất {n} ký tự, không có khoảng trắng', pin_rule2: 'Có cả chữ và số, ví dụ river48stone', pin_rule3: 'Không dễ đoán (không dùng từ phổ biến, User hoặc tên của bạn)', pin_save: 'Lưu mật khẩu',
   pin_saved: 'Đã đổi mật khẩu', pin_change: 'Đổi mật khẩu', pin_change_sub: 'Nên đổi mật khẩu định kỳ để bảo mật',
   logout: 'Đăng xuất', closed_title: 'Hệ thống tạm đóng', closed_default: 'Hệ thống đang bảo trì, vui lòng thử lại sau.', closed_auto: 'Ứng dụng sẽ tự kiểm tra lại mỗi 1 phút.', still_closed: 'Hệ thống vẫn đang đóng',
   nav_home: 'Trang chủ', nav_leave: 'Xin nghỉ', nav_history: 'Lịch sử', nav_me: 'Tài khoản', nav_admin: 'Quản lý', nav_manage: 'Quản lý',
@@ -10897,7 +11000,7 @@ L.vi = {
   phone: 'Số điện thoại', home_loc: 'Vị trí nhà (lat, lng)', home_loc_hint: 'Sao chép từ Google Maps (nhấn giữ trên bản đồ). Có thể để trống.',
   e_home: 'Vị trí phải có dạng «lat, lng», VD 11.5564, 104.9282', create_account: 'Tạo User', account_actions: 'Thao tác tài khoản', reset_pin: 'Đặt lại mật khẩu', unlock: 'Mở khóa',
   force_out: 'Buộc Check-out', tg_unlink: 'Gỡ Telegram', disable: 'Inactive (khóa tài khoản)', enable_acct: 'Active (mở lại tài khoản)',
-  temp_pin_title: 'Mật khẩu tạm', temp_pin_note: 'Đưa mật khẩu này trực tiếp cho nhân viên. Họ phải đổi mật khẩu khi đăng nhập lần đầu. Mật khẩu sẽ không hiển thị lại.',
+  temp_pin_title: 'Mật khẩu tạm', temp_pin_note: 'Đưa mật khẩu này trực tiếp cho nhân viên. Họ phải đổi mật khẩu khi đăng nhập lần đầu, trong vòng 7 ngày. Mật khẩu sẽ không hiển thị lại.',
   copy_pin_text: 'GO/7 Attendance — User: {id}  Mật khẩu tạm: {pin}',
   q_reset_pin: 'Đặt lại mật khẩu của {n}?', q_unlock: 'Mở khóa tài khoản {n}?', q_disable: 'Chuyển {n} sang Inactive? (sẽ bị đăng xuất ngay và không đăng nhập được)', q_enable: 'Chuyển {n} về Active?', q_unlink: 'Gỡ Telegram của {n}?',
   q_force_out: 'Buộc {n} Check-out ngay?', force_out_ph: 'VD: quên Check-out',
@@ -10952,7 +11055,7 @@ L.vi = {
   dt_delete_q: 'Xóa bản ghi này?', dt_delete_txt: 'Bản ghi sẽ không tính vào báo cáo nhưng có thể khôi phục.', dt_restore_q: 'Khôi phục bản ghi này?',
   dt_req_hint: 'Khi đổi sang hoặc từ «Đã duyệt», hệ thống tự thêm/bỏ P trong lịch ca.',
   e_AUTH: 'Phiên đã hết hạn, vui lòng đăng nhập lại', e_NETWORK: 'Không kết nối được hệ thống. Kiểm tra Internet rồi thử lại.', e_SERVER: 'Hệ thống gặp lỗi, vui lòng thử lại',
-  e_MISSING: 'Vui lòng điền đầy đủ thông tin', e_PIN6: 'Mật khẩu phải có ít nhất 6 ký tự và không có khoảng trắng', e_WEAK_PIN: 'Mật khẩu quá dễ đoán, hãy chọn mật khẩu khác', e_PIN_MATCH: 'Hai mật khẩu mới không khớp', e_PIN_SAME: 'Mật khẩu mới phải khác mật khẩu cũ',
+  e_MISSING: 'Vui lòng điền đầy đủ thông tin', e_PIN6: 'Mật khẩu phải có ít nhất {n} ký tự và không có khoảng trắng', e_WEAK_PIN: 'Mật khẩu quá dễ đoán, hãy chọn mật khẩu khác', e_PIN_MATCH: 'Hai mật khẩu mới không khớp', e_PIN_SAME: 'Mật khẩu mới phải khác mật khẩu cũ',
   e_LEAVE_OFF: 'Chức năng xin nghỉ đang tạm tắt', e_BAD_TYPE: 'Vui lòng chọn loại nghỉ', e_BAD_DATE: 'Ngày không hợp lệ',
   e_MUST_CHANGE_PIN: 'Vui lòng đổi mật khẩu trước', e_SYSTEM_CLOSED: 'Hệ thống đang đóng', e_NO_PERMISSION: 'Bạn không có quyền thực hiện thao tác này',
   e_BAD_LOGIN: 'User hoặc mật khẩu không đúng', e_LOCKED: 'Tài khoản tạm khóa. Vui lòng thử lại sau hoặc liên hệ HR', e_INACTIVE: 'Tài khoản đã bị khóa. Liên hệ HR',
@@ -11217,7 +11320,7 @@ L.vi = {
   e_DEVICE_TAKEN: "Điện thoại này đã gắn với tài khoản nhân viên khác. Mỗi điện thoại chỉ dùng cho một người.",
   e_DEVICE_MISSING: "Không nhận diện được điện thoại. Vui lòng tải lại ứng dụng rồi thử lại.",
   e_BAD_PHOTO: "Không đọc được ảnh. Vui lòng chụp lại.",
-  e_PW_MIX: "Mật khẩu phải có cả chữ và số, ví dụ sok2026",
+  e_PW_MIX: "Mật khẩu phải có cả chữ và số, ví dụ river48stone",
   e_NOT_BOUND: "Tài khoản này chưa gắn với điện thoại nào",
   e_BAD_SETUP_KEY: "Sai Setup Key",
   e_NO_SETUP_KEY: "Chưa có Setup Key. Hãy thêm SETUP_KEY trong Cloudflare trước.",
@@ -12201,7 +12304,7 @@ Object.assign(L.en, {
   au_NOTE_DELETE: "Note deleted",
   au_PAY_PAID: "Payroll marked as paid",
   au_PAY_UNPAID: "Paid mark removed",
-  e_ACCOUNT_OFF: "This account was turned off after too many wrong passwords. Please ask HR to turn it on again",
+  e_ACCOUNT_OFF: "Sign-in for this User is turned off after too many wrong passwords. Check the User is typed right, or ask HR to turn it on again",
   e_CONFIRM_LOGOUT: "Wrong password too many times. You have been signed out. Please sign in again with your password",
   e_QUICK_BAD: "Wrong PIN or pattern",
   e_QUICK_BAD_n: "Wrong PIN or pattern. Tries left: {left}",
@@ -12378,7 +12481,7 @@ Object.assign(L.vi, {
   au_NOTE_DELETE: "Xóa ghi chú",
   au_PAY_PAID: "Đánh dấu đã trả lương",
   au_PAY_UNPAID: "Bỏ đánh dấu đã trả lương",
-  e_ACCOUNT_OFF: "Tài khoản đã bị tắt vì nhập sai mật khẩu quá nhiều lần. Vui lòng nhờ HR bật lại",
+  e_ACCOUNT_OFF: "Đăng nhập cho User này đã bị tắt vì nhập sai mật khẩu quá nhiều lần. Hãy kiểm tra User đã gõ đúng, hoặc nhờ HR bật lại",
   e_CONFIRM_LOGOUT: "Nhập sai mật khẩu quá nhiều lần. Bạn đã bị đăng xuất. Vui lòng đăng nhập lại bằng mật khẩu",
   e_QUICK_BAD: "Sai PIN hoặc hình vẽ",
   e_QUICK_BAD_n: "Sai PIN hoặc hình vẽ. Còn {left} lần thử",
@@ -12812,7 +12915,7 @@ IC.rotate = '<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M8 4.5A8 
 
 function sameId(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); }
 /** កំហុសដែលត្រូវចាកចេញ/ចាក់សោ → handleErr · ផ្សេងទៀត → បង្ហាញក្នុងទម្រង់ */
-function sessionErr(e) { return !!e && ['AUTH', 'IDLE', 'DEVICE_LOCKED', 'ACCOUNT_OFF', 'INACTIVE', 'SYSTEM_CLOSED', 'MUST_CHANGE_PIN', 'QUICK_OFF', 'SIGNED_ELSEWHERE'].indexOf(e.code) !== -1; }
+function sessionErr(e) { return !!e && ['AUTH', 'IDLE', 'DEVICE_LOCKED', 'ACCOUNT_OFF', 'INACTIVE', 'SYSTEM_CLOSED', 'MUST_CHANGE_PIN', 'MFA_SETUP', 'QUICK_OFF', 'SIGNED_ELSEWHERE'].indexOf(e.code) !== -1; }
 
 /* ---------- PIN / Pattern លើទូរស័ព្ទនេះ (localStorage: go7_q) ---------- */
 var QK_LEN = { pin4: 4, pin6: 6, pattern: 0 };
@@ -13089,8 +13192,7 @@ var Lock = {
       setToken(r.token, true);
       S.profile = r.profile; S.home = null;
       Quick.sync(r.profile); Quick.touch();
-      if (r.mustChangePin) { S.tempPin = null; showChangePin(true); return; }
-      enterApp();
+      afterSignIn(r, null);
     } catch (e) {
       if (S.screen !== 'lock') return;
       pad.busy(false);
@@ -15329,6 +15431,355 @@ Object.assign(L.vi, {
   net_retry: "Kiểm tra lại", net_checking: "Đang kiểm tra kết nối…", net_still: "Vẫn mất mạng. Hãy kiểm tra Wi-Fi hoặc dữ liệu di động.",
   net_lost: "Bạn đang mất mạng. Tạm dừng chấm công cho đến khi có internet.", net_back: "Đã có mạng trở lại"
 });
+/* =====================================================================
+ *  v4.9 សុវត្ថិភាព៖ Two-step sign-in (Password + លេខកូដ ៦ ខ្ទង់) · Security check
+ *  លេខកូដមកពី App ដូចជា Google Authenticator, Microsoft Authenticator ឬ Passwords លើ iPhone
+ * ===================================================================== */
+/** QR code (byte mode, EC level M, version 1–10) → SVG · គូរក្នុងទូរស័ព្ទនេះ មិនផ្ញើលេខសម្ងាត់ទៅណាទេ */
+var QR = (function () {
+  var BLK = [null, [10, [16]], [16, [28]], [26, [44]], [18, [32, 32]], [24, [43, 43]], [16, [27, 27, 27, 27]], [18, [31, 31, 31, 31]], [22, [38, 38, 39, 39]], [22, [36, 36, 36, 37, 37]], [26, [43, 43, 43, 43, 44]]];
+  var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+  var EXP = [], LOG = [], x = 1, i;
+  for (i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11D; }
+  function mul(a, b) { return a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0; }
+  function ecc(data, n) {
+    var g = [1], k, j;
+    for (k = 0; k < n; k++) { var ng = g.concat(0); for (j = 0; j < g.length; j++) ng[j + 1] ^= mul(g[j], EXP[k]); g = ng; }
+    var r = data.slice(); for (k = 0; k < n; k++) r.push(0);
+    for (k = 0; k < data.length; k++) { var c = r[k]; if (c) for (j = 0; j < g.length; j++) r[k + j] ^= mul(g[j], c); }
+    return r.slice(data.length);
+  }
+  function bch(v, poly, len) { var d = v << len, top = poly.toString(2).length; while (d.toString(2).length >= top && d) d ^= poly << (d.toString(2).length - top); return (v << len) | d; }
+  function words(bytes) {
+    for (var v = 1; v <= 10; v++) {
+      var ec = BLK[v][0], bl = BLK[v][1], cap = bl.reduce(function (a, b) { return a + b; }, 0), lenBits = v < 10 ? 8 : 16;
+      if (bytes.length * 8 + 4 + lenBits > cap * 8) continue;
+      var bits = '0100' + ('0'.repeat(lenBits) + bytes.length.toString(2)).slice(-lenBits) + bytes.map(function (b) { return ('0000000' + b.toString(2)).slice(-8); }).join('');
+      bits += '0000'.slice(0, cap * 8 - bits.length); while (bits.length % 8) bits += '0';
+      var data = bits.match(/.{8}/g).map(function (b) { return parseInt(b, 2); }), pad = [0xEC, 0x11], p = 0;
+      while (data.length < cap) data.push(pad[p++ % 2]);
+      var at0 = 0, D = bl.map(function (n) { var s = data.slice(at0, at0 + n); at0 += n; return s; }), C = D.map(function (d) { return ecc(d, ec); }), out = [], a, b;
+      for (a = 0; a < bl[bl.length - 1]; a++) for (b = 0; b < D.length; b++) if (a < D[b].length) out.push(D[b][a]);
+      for (a = 0; a < ec; a++) for (b = 0; b < C.length; b++) out.push(C[b][a]);
+      return { v: v, w: out };
+    }
+    throw new Error('QR: text too long');
+  }
+  var MASK = [function (r, c) { return (r + c) % 2; }, function (r) { return r % 2; }, function (r, c) { return c % 3; }, function (r, c) { return (r + c) % 3; }, function (r, c) { return ((r >> 1) + Math.floor(c / 3)) % 2; },
+    function (r, c) { return (r * c) % 2 + (r * c) % 3; }, function (r, c) { return ((r * c) % 2 + (r * c) % 3) % 2; }, function (r, c) { return ((r + c) % 2 + (r * c) % 3) % 2; }];
+  function build(q, mask) {
+    var n = q.v * 4 + 17, M = [], F = [], r, c, k;
+    for (r = 0; r < n; r++) { M.push(new Array(n).fill(0)); F.push(new Array(n).fill(0)); }
+    var set = function (r, c, on) { if (r < 0 || c < 0 || r >= n || c >= n) return; M[r][c] = on ? 1 : 0; F[r][c] = 1; };
+    [[0, 0], [0, n - 7], [n - 7, 0]].forEach(function (o) {
+      for (var a = -1; a <= 7; a++) for (var b = -1; b <= 7; b++) set(o[0] + a, o[1] + b, a >= 0 && a <= 6 && b >= 0 && b <= 6 && (a === 0 || a === 6 || b === 0 || b === 6 || (a > 1 && a < 5 && b > 1 && b < 5)));
+    });
+    for (k = 8; k < n - 8; k++) { set(6, k, k % 2 === 0); set(k, 6, k % 2 === 0); }
+    var A = ALIGN[q.v];
+    A.forEach(function (ar) { A.forEach(function (ac) { if (F[ar][ac] && !(ar === 6 || ac === 6)) return; if ((ar === 6 && (ac === 6 || ac === n - 7)) || (ac === 6 && ar === n - 7)) return;
+      for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) set(ar + a, ac + b, Math.max(Math.abs(a), Math.abs(b)) !== 1); }); });
+    var f = bch(mask, 0x537, 10) ^ 0x5412; // level M = 00
+    for (k = 0; k < 15; k++) {
+      var on = (f >> k) & 1;
+      if (k < 6) set(k, 8, on); else if (k < 8) set(k + 1, 8, on); else set(n - 15 + k, 8, on);
+      if (k < 8) set(8, n - 1 - k, on); else if (k < 9) set(8, 7, on); else set(8, 14 - k, on);
+    }
+    set(n - 8, 8, 1);
+    if (q.v >= 7) { var vi = bch(q.v, 0x1F25, 12); for (k = 0; k < 18; k++) { var o1 = Math.floor(k / 3), o2 = k % 3 + n - 11; set(o1, o2, (vi >> k) & 1); set(o2, o1, (vi >> k) & 1); } }
+    var bit = 0, up = true, total = q.w.length * 8;
+    for (c = n - 1; c > 0; c -= 2) {
+      if (c === 6) c--;
+      for (var s = 0; s < n; s++) { r = up ? n - 1 - s : s;
+        for (var j = 0; j < 2; j++) { var cc = c - j; if (F[r][cc]) continue;
+          var d = bit < total ? (q.w[bit >> 3] >> (7 - bit % 8)) & 1 : 0; bit++;
+          M[r][cc] = MASK[mask](r, cc) === 0 ? d ^ 1 : d; } }
+      up = !up;
+    }
+    return M;
+  }
+  function score(M) {
+    var n = M.length, s = 0, dark = 0, r, c;
+    var line = function (g) { var run = 1; for (var k = 1; k <= n; k++) { if (k < n && g(k) === g(k - 1)) run++; else { if (run >= 5) s += run - 2; run = 1; } } var t = ''; for (k = 0; k < n; k++) t += g(k); s += 40 * (t.split('10111010000').length + t.split('00001011101').length - 2); };
+    for (r = 0; r < n; r++) { line(function (k) { return M[r][k]; }); line(function (k) { return M[k][r]; }); for (c = 0; c < n; c++) { dark += M[r][c]; if (r && c && M[r][c] === M[r - 1][c] && M[r][c] === M[r][c - 1] && M[r][c] === M[r - 1][c - 1]) s += 3; } }
+    return s + 10 * Math.floor(Math.abs(dark * 100 / (n * n) - 50) / 5);
+  }
+  return {
+    matrix: function (text) {
+      var q = words(Array.prototype.slice.call(new TextEncoder().encode(text))), best = null, bs = Infinity;
+      for (var m = 0; m < 8; m++) { var M = build(q, m), s = score(M); if (s < bs) { bs = s; best = M; } }
+      return best;
+    },
+    svg: function (text) {
+      var M = QR.matrix(text), n = M.length, p = '';
+      M.forEach(function (row, r) { row.forEach(function (on, c) { if (on) p += 'M' + (c + 4) + ' ' + (r + 4) + 'h1v1h-1z'; }); });
+      return '<svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="100%" height="100%" fill="#fff"/><path d="' + p + '" fill="#000"/></svg>';
+    }
+  };
+})();
+
+function otpInput(id) {
+  return '<input class="input otp" id="' + id + '" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="000 000" autocapitalize="none" autocorrect="off" spellcheck="false" required>';
+}
+/** ក្រោយ Password ត្រឹមត្រូវ → សួរលេខកូដ (rec = Recovery code) */
+function showOtp(cred, err, rec) {
+  if (!cred) { showLogin(err); return; }
+  S.screen = 'otp'; S.cred = cred; S.otpRec = !!rec; stopTimers();
+  $('#app').innerHTML = '<div class="auth"><div class="auth-top">' + logo(true) + langSwitch() + '</div>' +
+    '<div class="auth-hero"><h1>' + esc(t('mf_title')) + '</h1><p>' + esc(t(rec ? 'mf_rec_sub' : 'mf_code_sub')) + '</p></div>' +
+    '<form class="auth-card" id="otpForm" novalidate autocomplete="off">' +
+      '<label class="field"><span>' + esc(t(rec ? 'mf_rec_l' : 'mf_code_l')) + '</span>' + (rec
+        ? '<input class="input otp rec" id="otpIn" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="14" placeholder="XXXXX-XXXXX" required>' : otpInput('otpIn')) + '</label>' +
+      (MODE === 'demo' && !rec ? '<p class="hint" style="margin-top:-6px">' + esc(t('mf_demo')) + '</p>' : '') +
+      '<div class="form-err" id="otpErr" role="alert">' + esc(err || '') + '</div>' +
+      '<button class="btn primary block lg" type="submit" id="otpBtn">' + icon('login') + esc(t('login_btn')) + '</button>' +
+      '<p class="auth-help"><button type="button" class="linkish" data-act="otpSwap">' + esc(t(rec ? 'mf_use_code' : 'mf_use_rec')) + '</button></p>' +
+      '<p class="auth-help"><button type="button" class="linkish" data-act="otpBack">' + esc(t('mf_back')) + '</button></p>' +
+    '</form><div class="auth-foot">GO/7 Attendance v' + VERSION + (MODE === 'demo' ? ' · DEMO' : '') + '</div></div>';
+  setTimeout(function () { try { $('#otpIn').focus(); } catch (e) {} }, 60);
+  var f = $('#otpForm');
+  if (!rec) $('#otpIn').addEventListener('input', function () { if (this.value.replace(/\D/g, '').length === 6) f.requestSubmit ? f.requestSubmit() : $('#otpBtn').click(); });
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var code = $('#otpIn').value.trim();
+    if (!code) { $('#otpErr').textContent = t('e_MISSING'); return; }
+    withBtn($('#otpBtn'), async function () {
+      $('#otpErr').textContent = '';
+      try { await signIn(cred, code); }
+      catch (e) {
+        if (S.screen !== 'otp') return;
+        if (e.code === 'SYSTEM_CLOSED') { S.cred = null; showLogin(null, e.msg); return; }
+        if (e.code !== 'MFA_BAD' && e.code !== 'MFA_NEEDED' && e.code !== 'NETWORK' && e.code !== 'SLOW_DOWN') { S.cred = null; showLogin(errText(e)); return; }
+        $('#otpErr').textContent = errText(e); $('#otpIn').value = ''; $('#otpIn').focus();
+      }
+    });
+  });
+}
+ACT.otpSwap = function () { showOtp(S.cred, '', !S.otpRec); };
+ACT.otpBack = function () { S.cred = null; showLogin(); };
+
+/** Role ត្រូវការ Two-step តែមិនទាន់បើក → ទំព័រនេះ (ចូល App មិនបានទេ រហូតដល់បើករួច) */
+function showMfaSetup(keep) {
+  S.screen = 'mfa'; stopTimers();
+  if (!keep || !S.mfa) S.mfa = { step: 'intro', forced: true };
+  $('#app').innerHTML = '<div class="auth"><div class="auth-top">' + logo(true) + langSwitch() + '</div>' +
+    '<div class="auth-hero"><h1>' + esc(t('mf_setup_t')) + '</h1><p>' + esc(t('mf_must')) + '</p></div>' +
+    '<div class="auth-card" id="mfaBox"></div>' +
+    '<p class="auth-help"><button class="linkish" data-act="logout">' + esc(t('logout')) + '</button></p>' +
+    '<div class="auth-foot">GO/7 Attendance v' + VERSION + '</div></div>';
+  Mfa.draw();
+}
+var Mfa = {
+  /** Account → Security */
+  row: function (p) {
+    if (!p) return '';
+    var on = !!p.mfa;
+    return '<li class="row" id="meMfa"><span class="mini-av">' + icon('shield', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('mf_title')) + ' <span class="pill' + (on ? ' ok' : PW_LONG_ROLES.indexOf(p.role) !== -1 ? ' warn' : '') + '">' + esc(t(on ? 'mf_on' : 'mf_off')) + '</span></div><div class="t2">' + esc(t(on ? 'mf_on_sub' : 'mf_off_sub')) + '</div></div>' +
+      (on ? '<div class="acts row-acts"><button class="btn ghost sm" data-act="mfaCodesSheet">' + esc(t('mf_codes_btn')) + '</button><button class="btn ghost sm" data-act="mfaOffSheet" style="color:var(--bad)">' + esc(t('mf_turn_off')) + '</button></div>'
+        : '<button class="btn ' + (PW_LONG_ROLES.indexOf(p.role) !== -1 ? 'primary' : 'ghost') + ' sm" data-act="mfaSheet">' + esc(t('mf_turn_on')) + '</button>') + '</li>';
+  },
+  draw: function () {
+    var box = $('#mfaBox'), m = S.mfa; if (!box || !m) return;
+    if (m.step === 'intro') {
+      box.innerHTML = '<ol class="steps mfa-steps">' + t('mf_steps').split('|').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+        '<div class="form-err" id="mfaErr" role="alert"></div><button class="btn primary block lg" data-act="mfaGo">' + icon('shield') + esc(t('mf_start')) + '</button>';
+      return;
+    }
+    if (m.step === 'scan') {
+      var phone = deviceKind() === 'phone';
+      var qr = '<div class="mfa-qr">' + QR.svg(m.uri) + '</div>', link = '<a class="btn ghost block" href="' + esc(m.uri) + '">' + icon('phone') + esc(t('mf_open_app')) + '</a>';
+      box.innerHTML = '<p class="mfa-n"><b>1</b>' + esc(t(phone ? 'mf_add_phone' : 'mf_add_scan')) + '</p>' + (phone ? link : qr) +
+        '<details class="mfa-key"><summary>' + esc(t(phone ? 'mf_other' : 'mf_key_t')) + '</summary>' + (phone ? qr : '') + '<p class="small muted">' + esc(t('mf_key_d')) + '</p><div class="mfa-sec"><code>' + esc(m.secret.replace(/(.{4})(?=.)/g, '$1 ')) + '</code><button type="button" class="btn ghost sm" data-act="mfaCopyKey">' + icon('copy', 'i-sm') + esc(t('copy')) + '</button></div></details>' +
+        '<form id="mfaForm" novalidate autocomplete="off"><p class="mfa-n"><b>2</b>' + esc(t('mf_type')) + '</p>' + otpInput('mfaIn') +
+        (MODE === 'demo' ? '<p class="hint">' + esc(t('mf_demo')) + '</p>' : '') +
+        '<div class="form-err" id="mfaErr" role="alert"></div><button class="btn primary block lg" type="submit" id="mfaOk">' + icon('check') + esc(t('mf_turn_on')) + '</button></form>';
+      $('#mfaForm').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var code = $('#mfaIn').value.replace(/\D/g, '');
+        if (code.length !== 6) { $('#mfaErr').textContent = t('mf_six'); return; }
+        withBtn($('#mfaOk'), async function () {
+          $('#mfaErr').textContent = '';
+          try {
+            var r = await call('mfaOn', { code: code });
+            S.profile = r.profile; if (S.home) S.home.profile = r.profile;
+            m.step = 'codes'; m.codes = r.codes; m.secret = m.uri = ''; Mfa.draw();
+          } catch (e) { if (sessionErr(e)) { closeSheet(true); handleErr(e); return; } if ($('#mfaErr')) { $('#mfaErr').textContent = errText(e); $('#mfaIn').value = ''; $('#mfaIn').focus(); } }
+        });
+      });
+      return;
+    }
+    if (S.sheet) { S.sheet.noClose = true; var sx = $('.sheet-x', S.sheet.root); if (sx) sx.hidden = true; } // កុំឱ្យបិទមុនរក្សាទុក Recovery codes
+    box.innerHTML = '<div class="note ok" style="margin-bottom:12px">' + icon('check') + '<div><b>' + esc(t(m.fresh ? 'mf_new_t' : 'mf_done_t')) + '</b></div></div>' +
+      '<p style="font-weight:600">' + esc(t('mf_codes_t')) + '</p><p class="small muted">' + esc(t('mf_codes_d')) + '</p>' +
+      '<ol class="mfa-codes">' + m.codes.map(function (c) { return '<li><code>' + esc(c) + '</code></li>'; }).join('') + '</ol>' +
+      '<button class="btn ghost block" data-act="mfaCopyCodes">' + icon('copy') + esc(t('mf_codes_copy')) + '</button>' +
+      '<label class="check" style="margin:14px 0"><input type="checkbox" id="mfaSaved"> ' + esc(t('mf_saved')) + '</label>' +
+      '<button class="btn primary block lg" data-act="mfaDone" id="mfaDoneBtn" disabled>' + esc(t('done')) + '</button>';
+    $('#mfaSaved').addEventListener('change', function () { $('#mfaDoneBtn').disabled = !this.checked; });
+  },
+  /** សួរលេខកូដម្តងទៀត មុនបិទ ឬយក Recovery code ថ្មី */
+  askCode: function (title, sub, btn, danger, go) {
+    openSheet('<h3>' + esc(title) + '</h3><p class="sub">' + esc(sub) + '</p><form id="mcForm" novalidate autocomplete="off"><label class="field"><span>' + esc(t('mf_code_or_rec')) + '</span>' +
+      '<input class="input otp" id="mcIn" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="14" autofocus required></label>' + (MODE === 'demo' ? '<p class="hint" style="margin-top:-6px">' + esc(t('mf_demo')) + '</p>' : '') +
+      '<div class="form-err" id="mcErr" role="alert"></div><button class="btn ' + (danger ? 'danger' : 'primary') + ' block lg" type="submit" id="mcBtn">' + esc(btn) + '</button></form>');
+    $('#mcForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var code = $('#mcIn').value.trim(); if (!code) { $('#mcErr').textContent = t('e_MISSING'); return; }
+      withBtn($('#mcBtn'), async function () {
+        try { await go(code); }
+        catch (e) { if (sessionErr(e) || e.code === 'LOCKED') { closeSheet(true); handleErr(e); return; } if ($('#mcErr')) { $('#mcErr').textContent = errText(e); $('#mcIn').value = ''; } }
+      });
+    });
+  },
+  redraw: function () { var li = $('#meMfa'); if (li && S.profile) li.outerHTML = Mfa.row(S.profile); }
+};
+ACT.mfaSheet = function () {
+  S.mfa = { step: 'intro' };
+  openSheet('<h3>' + esc(t('mf_setup_t')) + '</h3><p class="sub">' + esc(t('mf_why')) + '</p><div id="mfaBox"></div>', { onClose: function () { if (S.mfa && S.mfa.step !== 'codes') S.mfa = null; Mfa.redraw(); } });
+  Mfa.draw();
+};
+ACT.mfaGo = function (btn) {
+  withBtn(btn, async function () {
+    try { var r = await call('mfaStart'); if (!S.mfa) return; S.mfa.step = 'scan'; S.mfa.secret = r.secret; S.mfa.uri = r.uri; Mfa.draw(); }
+    catch (e) { if (e.code === 'CANCELLED') return; if (sessionErr(e)) { closeSheet(true); handleErr(e); return; } if ($('#mfaErr')) $('#mfaErr').textContent = errText(e); }
+  });
+};
+ACT.mfaCopyKey = function () { if (S.mfa && S.mfa.secret) copyText(S.mfa.secret); };
+ACT.mfaCopyCodes = function () { if (S.mfa && S.mfa.codes) copyText('GO/7 Attendance · ' + ((S.profile && S.profile.id) || '') + '\n' + t('mf_codes_t') + '\n' + S.mfa.codes.join('\n')); };
+ACT.mfaDone = function () {
+  var forced = S.mfa && S.mfa.forced; S.mfa = null;
+  if (forced) { S.home = null; enterApp(); return; }
+  closeSheet(true); Mfa.redraw(); toast(t('mf_done_t'));
+};
+ACT.mfaOffSheet = function () {
+  Mfa.askCode(t('mf_off_q'), t('mf_off_d'), t('mf_turn_off'), true, async function (code) {
+    var r = await call('mfaOff', { code: code });
+    S.profile = r.profile; if (S.home) S.home.profile = r.profile;
+    closeSheet(true); Mfa.redraw(); toast(t('mf_off_done'));
+  });
+};
+ACT.mfaCodesSheet = function () {
+  Mfa.askCode(t('mf_codes_btn'), t('mf_codes_new_d'), t('mf_codes_new'), false, async function (code) {
+    var r = await call('mfaCodes', { code: code });
+    S.mfa = { step: 'codes', codes: r.codes, fresh: true };
+    openSheet('<h3>' + esc(t('mf_codes_btn')) + '</h3><div id="mfaBox"></div>', { noClose: true });
+    Mfa.draw();
+  });
+};
+
+/* ---------- Settings → Security៖ Security check + Role ដែលត្រូវប្រើ Two-step ---------- */
+function mfaRolesPanel(val) {
+  return val.MFA_ROLES === undefined ? '' : '<section class="panel">' + roleChipsRow('MFA_ROLES', val) + '</section>';
+}
+/** កន្លែងដោះស្រាយ (បើមាន) */
+var SC_GO = { saMfa: '/me', backup: '/admin/settings/backup', tempPw: '/admin/staff', quiet: '/admin/staff', turnedOff: '/admin/staff', attack: '/admin/audit', rights: '/admin/users' };
+function secPanel() {
+  var d = S.sc;
+  if (!d) return '<section class="panel"><div class="panel-h"><h2>' + icon('shield', 'i-sm') + ' ' + esc(t('sc_title')) + '</h2></div>' + skel(3) + '</section>';
+  var bad = d.items.filter(function (x) { return !x.ok; }), rank = { bad: 0, warn: 1, info: 2 }, good = d.items.filter(function (x) { return x.ok; });
+  bad.sort(function (a, b) { return rank[a.level] - rank[b.level]; });
+  var row = function (x) {
+    var v = { n: x.n, m: x.total }, k = 'sc_' + x.key + (x.ok ? '_ok' : x.key === 'backup' && x.n < 0 ? '_never' : '_no');
+    return '<li class="row sc-row"><span class="mini-av sc-' + (x.ok ? 'ok' : x.level) + '">' + icon(x.ok ? 'check' : x.level === 'info' ? 'info' : 'alert', 'i-sm') + '</span><div class="grow"><div class="t1">' + esc(t('sc_' + x.key)) + '</div><div class="t2">' + esc(t(k, v)) + '</div></div>' +
+      (!x.ok && SC_GO[x.key] ? '<a class="btn ghost sm" href="#' + SC_GO[x.key] + '">' + esc(t('open')) + '</a>' : '') + '</li>';
+  };
+  var need = bad.filter(function (x) { return x.level !== 'info'; }).length;
+  return '<section class="panel"><div class="panel-h"><h2>' + icon('shield', 'i-sm') + ' ' + esc(t('sc_title')) + '</h2><span class="pill ' + (need ? (bad[0].level === 'bad' ? 'bad' : 'warn') : 'ok') + '">' + esc(need ? t('sc_todo', { n: need }) : t('sc_all_ok')) + '</span></div>' +
+    (bad.length ? '<ul class="list">' + bad.map(row).join('') + '</ul>' : '') +
+    '<details class="sc-good"' + (bad.length ? '' : ' open') + '><summary>' + esc(t('sc_good', { n: good.length })) + '</summary><ul class="list">' + good.map(row).join('') + '</ul></details>' +
+    '<div class="btn-row" style="margin-top:10px"><button class="btn ghost sm" style="flex:none" data-act="scAgain">' + icon('refresh', 'i-sm') + esc(t('sc_again')) + '</button></div></section>';
+}
+async function scLoad() {
+  try { S.sc = await call('secCheck', {}, { quiet: true }); }
+  catch (e) { if ($('#scBox')) $('#scBox').innerHTML = '<div class="note bad" style="margin-bottom:14px">' + icon('alert') + '<div>' + esc(errText(e)) + '</div></div>'; return; }
+  if ($('#scBox')) $('#scBox').innerHTML = secPanel();
+}
+ACT.scAgain = function (btn) { withBtn(btn, scLoad); };
+
+Object.assign(L.en, {
+  mf_title: "Two-step sign-in", mf_setup_t: "Turn on two-step sign-in", mf_pill: "Two-step", mf_on: "On", mf_off: "Off",
+  mf_on_sub: "Signing in needs your password and a code from your phone.",
+  mf_off_sub: "Add a second lock: a 6-digit code from your phone, so a stolen password is not enough.",
+  mf_why: "Even if someone learns your password, they can't sign in without the code on your phone.",
+  mf_must: "Your role must use two-step sign-in. It takes about 2 minutes.",
+  mf_steps: "Install an authenticator app on your phone: Google Authenticator, Microsoft Authenticator, or Passwords on iPhone (already installed)|Tap Start and confirm with your password|Add GO/7 to the authenticator app, then type the 6-digit code it shows",
+  mf_start: "Start", mf_turn_on: "Turn on", mf_turn_off: "Turn off",
+  mf_add_scan: "Scan this QR code with the authenticator app on your phone.", mf_add_phone: "Add GO/7 to your authenticator app.",
+  mf_open_app: "Open authenticator app", mf_other: "It didn't open? Use the QR code or the key", mf_key_t: "Can't scan? Type the key", mf_key_d: "In the app choose “Enter a setup key”, account name GO/7, type “Time based”.",
+  mf_type: "Type the 6-digit code from the app.", mf_six: "The code has 6 digits",
+  mf_done_t: "Two-step sign-in is on", mf_new_t: "New recovery codes are ready. The old ones no longer work", mf_codes_t: "Recovery codes",
+  mf_codes_d: "If you lose your phone, each code signs you in once. Keep them somewhere safe, not on this phone only. They won't be shown again.",
+  mf_codes_copy: "Copy all codes", mf_saved: "I saved these codes", mf_codes_btn: "Recovery codes", mf_codes_new: "Make new codes", mf_codes_new_d: "You get 8 new codes and the old ones stop working.",
+  mf_code_or_rec: "6-digit code (or a recovery code)", mf_off_q: "Turn off two-step sign-in?", mf_off_d: "Your account is then protected by the password only.", mf_off_done: "Two-step sign-in is off",
+  mf_code_sub: "Open your authenticator app and type the 6-digit code for GO/7.", mf_code_l: "6-digit code", mf_rec_sub: "Type one of the recovery codes you saved. Each code works once.", mf_rec_l: "Recovery code",
+  mf_use_rec: "Lost your phone? Use a recovery code", mf_use_code: "Use the 6-digit code", mf_back: "Back to sign in", mf_demo: "Demo: the code is 123456",
+  mf_reset: "Turn off two-step", q_mfaOff: "Turn off two-step sign-in for {n}?", q_mfaOff_txt: "Use this only when the person lost their phone and recovery codes. Make sure it is really them. They are signed out everywhere.", done_mfaOff: "Two-step sign-in turned off for {n}",
+  s_MFA_ROLES: "Roles that must use two-step sign-in", sd_MFA_ROLES: "At the next sign-in these roles set up a code on their phone before they can use the app. Recommended: System Admin, Manager and HR. Everyone else can turn it on in Account",
+  sc_title: "Security check", sc_all_ok: "All good", sc_todo: "{n} to fix", sc_todo_1: "1 to fix", sc_good: "{n} checks passed", sc_good_1: "1 check passed", sc_again: "Check again",
+  sc_saMfa: "System Admin two-step sign-in", sc_saMfa_ok: "On for every System Admin.", sc_saMfa_no: "A System Admin account is protected by the password only. Turn it on in Account.",
+  sc_roleMfa: "Manager and HR two-step sign-in", sc_roleMfa_ok: "On for every Manager and HR.", sc_roleMfa_no: "{n} of {m} Manager and HR accounts don't use it. Tick these roles below.",
+  sc_setupKey: "Setup Key", sc_setupKey_ok: "Long enough.", sc_setupKey_no: "Shorter than 16 characters. In Cloudflare change the secret SETUP_KEY to a long random one.",
+  sc_backup: "Backup", sc_backup_ok: "The last backup is recent.", sc_backup_no: "The last backup is {n} days old.", sc_backup_never: "No backup yet.",
+  sc_loginLimit: "Wrong password limit at sign-in", sc_loginLimit_ok: "On.", sc_loginLimit_no: "Off. Set “Wrong passwords before the account is turned off” to 3.",
+  sc_confirmLimit: "Wrong password limit when confirming", sc_confirmLimit_ok: "On.", sc_confirmLimit_no: "Off. Set “Wrong confirm passwords before sign-out” to 3.",
+  sc_oneSignin: "One sign-in at a time", sc_oneSignin_ok: "On.", sc_oneSignin_no: "Off. One account can stay signed in on many devices.",
+  sc_deviceLock: "One phone per account", sc_deviceLock_ok: "On.", sc_deviceLock_no: "Off. Staff can check in from any phone.",
+  sc_idle: "Automatic sign-out on computers", sc_idle_ok: "On.", sc_idle_no: "Off. A computer left open stays signed in.",
+  sc_tempPw: "Temporary passwords", sc_tempPw_ok: "Nobody still uses a temporary password.", sc_tempPw_no: "{n} of {m} accounts still have a temporary password. It stops working after 7 days.",
+  sc_oldHash: "Password storage", sc_oldHash_ok: "All passwords use the new strong storage.", sc_oldHash_no: "{n} of {m} accounts move to the stronger storage at their next password sign-in.",
+  sc_quiet: "Accounts not used", sc_quiet_ok: "Every account signed in during the last 60 days.", sc_quiet_no: "{n} accounts have not signed in for 60 days. Set people who left to Inactive.",
+  sc_turnedOff: "Accounts turned off", sc_turnedOff_ok: "None.", sc_turnedOff_no: "{n} accounts are turned off after wrong passwords. Ask the person before you turn them on.",
+  sc_attack: "Attack on sign-in", sc_attack_ok: "No sign of an attack.", sc_attack_no: "Many accounts got wrong passwords in the last hour. See the Audit Logs.",
+  sc_rights: "Access per person", sc_rights_ok: "Saved rights are readable.", sc_rights_no: "The saved rights are damaged, so everyone with own access has the least rights. Save them again.",
+  e_MFA_NEEDED: "Enter the 6-digit code from your authenticator app", e_MFA_BAD: "Wrong or used code. Wait for the next code and try again", e_MFA_BAD_n: "Wrong or used code. Wait for the next code and try again. Tries left: {left}",
+  e_MFA_SETUP: "Please turn on two-step sign-in first", e_MFA_REQUIRED: "Your role must use two-step sign-in", e_MFA_ALREADY: "Two-step sign-in is already on", e_MFA_START: "Please start again: Account → Two-step sign-in",
+  e_TEMP_EXPIRED: "This temporary password has expired. Please ask HR for a new one", e_SLOW_DOWN: "Too many requests from this network. Please wait a minute and try again", e_TOO_LONG: "This text is too long",
+  e_BAD_PIN_n: "Current password is wrong. Tries left before you are signed out: {left}",
+  au_MFA_ON: "Two-step sign-in turned on", au_MFA_OFF: "Two-step sign-in turned off", au_MFA_CODES: "New recovery codes", au_MFA_RECOVERY: "Signed in with a recovery code", au_MFA_FAIL: "Wrong two-step code",
+  au_USER_MFAOFF: "Two-step sign-in turned off by the System Admin", au_LOGIN_ATTACK: "Possible attack on sign-in", au_QUICK_FAIL: "Wrong PIN or pattern", au_QUICK_LOCKED: "PIN sign-in locked (too many wrong tries)", au_TELEGRAM_UNLINK: "Telegram unlinked"
+});
+Object.assign(L.vi, {
+  mf_title: "Đăng nhập hai bước", mf_setup_t: "Bật đăng nhập hai bước", mf_pill: "Hai bước", mf_on: "Bật", mf_off: "Tắt",
+  mf_on_sub: "Đăng nhập cần mật khẩu và mã trên điện thoại của bạn.",
+  mf_off_sub: "Thêm lớp khóa thứ hai: mã 6 số trên điện thoại, để mật khẩu bị lộ cũng chưa đủ.",
+  mf_why: "Dù ai đó biết mật khẩu của bạn, họ cũng không đăng nhập được nếu không có mã trên điện thoại.",
+  mf_must: "Role của bạn phải dùng đăng nhập hai bước. Mất khoảng 2 phút.",
+  mf_steps: "Cài ứng dụng xác thực trên điện thoại: Google Authenticator, Microsoft Authenticator, hoặc Mật khẩu trên iPhone (có sẵn)|Bấm Bắt đầu và xác nhận bằng mật khẩu|Thêm GO/7 vào ứng dụng xác thực, rồi nhập mã 6 số hiện ra",
+  mf_start: "Bắt đầu", mf_turn_on: "Bật", mf_turn_off: "Tắt",
+  mf_add_scan: "Quét mã QR này bằng ứng dụng xác thực trên điện thoại.", mf_add_phone: "Thêm GO/7 vào ứng dụng xác thực.",
+  mf_open_app: "Mở ứng dụng xác thực", mf_other: "Không mở được? Dùng mã QR hoặc khóa", mf_key_t: "Không quét được? Nhập khóa", mf_key_d: "Trong ứng dụng chọn “Nhập khóa thiết lập”, tên tài khoản GO/7, loại “Dựa trên thời gian”.",
+  mf_type: "Nhập mã 6 số trong ứng dụng.", mf_six: "Mã có 6 chữ số",
+  mf_done_t: "Đã bật đăng nhập hai bước", mf_new_t: "Đã có mã khôi phục mới. Mã cũ không còn dùng được", mf_codes_t: "Mã khôi phục",
+  mf_codes_d: "Nếu mất điện thoại, mỗi mã đăng nhập được một lần. Hãy cất ở nơi an toàn, không chỉ trên điện thoại này. Mã sẽ không hiển thị lại.",
+  mf_codes_copy: "Sao chép tất cả mã", mf_saved: "Tôi đã lưu các mã này", mf_codes_btn: "Mã khôi phục", mf_codes_new: "Tạo mã mới", mf_codes_new_d: "Bạn nhận 8 mã mới và mã cũ không còn dùng được.",
+  mf_code_or_rec: "Mã 6 số (hoặc mã khôi phục)", mf_off_q: "Tắt đăng nhập hai bước?", mf_off_d: "Tài khoản khi đó chỉ được bảo vệ bằng mật khẩu.", mf_off_done: "Đã tắt đăng nhập hai bước",
+  mf_code_sub: "Mở ứng dụng xác thực và nhập mã 6 số của GO/7.", mf_code_l: "Mã 6 số", mf_rec_sub: "Nhập một mã khôi phục bạn đã lưu. Mỗi mã dùng một lần.", mf_rec_l: "Mã khôi phục",
+  mf_use_rec: "Mất điện thoại? Dùng mã khôi phục", mf_use_code: "Dùng mã 6 số", mf_back: "Quay lại đăng nhập", mf_demo: "Demo: mã là 123456",
+  mf_reset: "Tắt hai bước", q_mfaOff: "Tắt đăng nhập hai bước của {n}?", q_mfaOff_txt: "Chỉ dùng khi người này mất điện thoại và mã khôi phục. Hãy chắc chắn đúng là họ. Họ sẽ bị đăng xuất ở mọi nơi.", done_mfaOff: "Đã tắt đăng nhập hai bước của {n}",
+  s_MFA_ROLES: "Role phải dùng đăng nhập hai bước", sd_MFA_ROLES: "Ở lần đăng nhập tới, các Role này phải thiết lập mã trên điện thoại trước khi dùng ứng dụng. Nên chọn: System Admin, Manager và HR. Người khác có thể tự bật trong Tài khoản",
+  sc_title: "Kiểm tra bảo mật", sc_all_ok: "Tất cả đều tốt", sc_todo: "Cần sửa {n} mục", sc_good: "{n} mục đã đạt", sc_again: "Kiểm tra lại",
+  sc_saMfa: "Đăng nhập hai bước của System Admin", sc_saMfa_ok: "Đã bật cho mọi System Admin.", sc_saMfa_no: "Có tài khoản System Admin chỉ được bảo vệ bằng mật khẩu. Hãy bật trong Tài khoản.",
+  sc_roleMfa: "Đăng nhập hai bước của Manager và HR", sc_roleMfa_ok: "Đã bật cho mọi Manager và HR.", sc_roleMfa_no: "{n}/{m} tài khoản Manager và HR chưa dùng. Hãy chọn các Role này bên dưới.",
+  sc_setupKey: "Setup Key", sc_setupKey_ok: "Đủ dài.", sc_setupKey_no: "Ngắn hơn 16 ký tự. Trong Cloudflare hãy đổi secret SETUP_KEY thành chuỗi dài ngẫu nhiên.",
+  sc_backup: "Sao lưu", sc_backup_ok: "Bản sao lưu gần đây.", sc_backup_no: "Bản sao lưu cuối đã {n} ngày.", sc_backup_never: "Chưa có bản sao lưu.",
+  sc_loginLimit: "Giới hạn sai mật khẩu khi đăng nhập", sc_loginLimit_ok: "Đang bật.", sc_loginLimit_no: "Đang tắt. Hãy đặt giới hạn thành 3.",
+  sc_confirmLimit: "Giới hạn sai mật khẩu khi xác nhận", sc_confirmLimit_ok: "Đang bật.", sc_confirmLimit_no: "Đang tắt. Hãy đặt giới hạn thành 3.",
+  sc_oneSignin: "Mỗi lúc một nơi đăng nhập", sc_oneSignin_ok: "Đang bật.", sc_oneSignin_no: "Đang tắt. Một tài khoản có thể đăng nhập trên nhiều thiết bị.",
+  sc_deviceLock: "Mỗi tài khoản một điện thoại", sc_deviceLock_ok: "Đang bật.", sc_deviceLock_no: "Đang tắt. Nhân viên có thể Check-in từ bất kỳ điện thoại nào.",
+  sc_idle: "Tự đăng xuất trên máy tính", sc_idle_ok: "Đang bật.", sc_idle_no: "Đang tắt. Máy tính bỏ mở vẫn còn đăng nhập.",
+  sc_tempPw: "Mật khẩu tạm", sc_tempPw_ok: "Không còn ai dùng mật khẩu tạm.", sc_tempPw_no: "{n}/{m} tài khoản còn mật khẩu tạm. Mật khẩu tạm hết hạn sau 7 ngày.",
+  sc_oldHash: "Cách lưu mật khẩu", sc_oldHash_ok: "Mọi mật khẩu đã dùng cách lưu mạnh mới.", sc_oldHash_no: "{n}/{m} tài khoản sẽ chuyển sang cách lưu mạnh hơn ở lần đăng nhập bằng mật khẩu tới.",
+  sc_quiet: "Tài khoản không dùng", sc_quiet_ok: "Mọi tài khoản đều đăng nhập trong 60 ngày qua.", sc_quiet_no: "{n} tài khoản không đăng nhập 60 ngày. Hãy chuyển người đã nghỉ sang Ngưng.",
+  sc_turnedOff: "Tài khoản bị tắt", sc_turnedOff_ok: "Không có.", sc_turnedOff_no: "{n} tài khoản bị tắt vì sai mật khẩu. Hãy hỏi người đó trước khi bật lại.",
+  sc_attack: "Tấn công đăng nhập", sc_attack_ok: "Không có dấu hiệu tấn công.", sc_attack_no: "Nhiều tài khoản bị nhập sai mật khẩu trong giờ qua. Xem Audit Logs.",
+  sc_rights: "Quyền theo từng người", sc_rights_ok: "Quyền đã lưu đọc được.", sc_rights_no: "Quyền đã lưu bị hỏng nên người có quyền riêng chỉ còn quyền thấp nhất. Hãy lưu lại.",
+  e_MFA_NEEDED: "Nhập mã 6 số trong ứng dụng xác thực", e_MFA_BAD: "Mã sai hoặc đã dùng. Chờ mã tiếp theo rồi thử lại", e_MFA_BAD_n: "Mã sai hoặc đã dùng. Chờ mã tiếp theo rồi thử lại. Còn {left} lần thử",
+  e_MFA_SETUP: "Vui lòng bật đăng nhập hai bước trước", e_MFA_REQUIRED: "Role của bạn phải dùng đăng nhập hai bước", e_MFA_ALREADY: "Đăng nhập hai bước đã bật", e_MFA_START: "Vui lòng bắt đầu lại: Tài khoản → Đăng nhập hai bước",
+  e_TEMP_EXPIRED: "Mật khẩu tạm đã hết hạn. Vui lòng xin HR mật khẩu mới", e_SLOW_DOWN: "Có quá nhiều yêu cầu từ mạng này. Vui lòng chờ một phút rồi thử lại", e_TOO_LONG: "Nội dung quá dài",
+  e_BAD_PIN_n: "Mật khẩu hiện tại không đúng. Còn {left} lần thử trước khi bị đăng xuất",
+  au_MFA_ON: "Bật đăng nhập hai bước", au_MFA_OFF: "Tắt đăng nhập hai bước", au_MFA_CODES: "Tạo mã khôi phục mới", au_MFA_RECOVERY: "Đăng nhập bằng mã khôi phục", au_MFA_FAIL: "Sai mã hai bước",
+  au_USER_MFAOFF: "System Admin tắt đăng nhập hai bước", au_LOGIN_ATTACK: "Có thể đang bị tấn công đăng nhập", au_QUICK_FAIL: "Sai PIN hoặc hình vẽ", au_QUICK_LOCKED: "Khóa đăng nhập PIN (sai quá nhiều lần)", au_TELEGRAM_UNLINK: "Gỡ liên kết Telegram"
+});
+
 /* ---------- v4.4: ការពារកុំឱ្យគេដាក់ App ក្នុង iframe គេហទំព័រផ្សេង (clickjacking) ---------- */
 if (MODE === 'http') {
   try {
