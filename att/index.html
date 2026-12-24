@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PnSrYz9eUvGezoSZCFMX+WbvwP+sNG75+siufXS6gvk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jEjOJT9IX/frLeeorE4SoJLqDzqDJb5cg6eZeGvqRYU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1330">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -268,13 +268,13 @@ button.avatar{padding:0}
 .rc-d{flex:none;width:48px;min-height:64px;padding:6px 0;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;cursor:pointer}
 .rc-d small{font-size:11px;color:var(--muted);line-height:1.2}
 .rc-d b{font-size:17px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
-.rc-d i{font-style:normal;font-size:10px;font-weight:700;line-height:1;padding:2px 5px;border-radius:6px;margin-top:2px}
+.rc-d i{font-style:normal;font-size:11px;font-weight:700;line-height:1;padding:2px 5px;border-radius:6px;margin-top:2px}
 .rc-d.sun small{color:var(--bad)}
 .rc-d.today{border:2px solid var(--amber)}
 .rc-d.on{background:var(--navy);border-color:var(--navy);color:#fff}
 :root[data-theme="dark"] .rc-d.on{background:#2A3A72;border-color:#2A3A72}
 .rc-d.on small{color:rgba(255,255,255,.78)}
-:root:not([data-theme="dark"]) .rc-d.on i{background:#fff!important}
+.rc-d.on i{box-shadow:0 0 0 1.5px #fff}
 .rc-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px 14px 6px;touch-action:pan-y}
 .rc-card.in-r{animation:rcInR .22s ease-out}.rc-card.in-l{animation:rcInL .22s ease-out}
 @keyframes rcInR{from{opacity:.35;transform:translateX(18px)}to{opacity:1;transform:none}}
@@ -389,10 +389,11 @@ button.avatar{padding:0}
 .rm b{font-size:16px;font-weight:600}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .wk-d{border-radius:12px;padding:7px 2px 6px;text-align:center;background:var(--surface-2);color:var(--muted);min-width:0}
-.wk-d span{display:block;font-size:11.5px;font-weight:500;opacity:.85}
+.wk-d span{display:block;font-size:11.5px;font-weight:600}
 .wk-d b{display:block;font-size:15px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wk-d small{display:block;font-size:11px;opacity:.75;font-variant-numeric:tabular-nums}
-.wk-d.today{box-shadow:inset 0 0 0 2px var(--amber)}
+.wk-d small{display:block;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
+.wk-d.today{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--amber)}
+.rm[class*=" c-"]:not(.c-x) span{color:inherit}
 
 /* ---------- code colors (roster) ----------
    ពណ៌ពិតប្រាកដ = <style id="codeColors"> ដែល JavaScript បង្កើតពីការកំណត់របស់ Admin (applyCodeColors) */
@@ -475,7 +476,7 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .ro thead .nm{z-index:4;background:var(--surface-2)}
 .ro .nm small{display:block;color:var(--muted);font-size:11.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
 .ro .nm small.ro-notin{color:var(--warn);font-weight:600}
-.ro td.cell{font-weight:600}
+.ro td.cell{font-weight:700;font-size:13.5px}
 .ro.editing td.cell{cursor:pointer}
 .ro.editing td.cell:hover{outline:2px solid var(--amber);outline-offset:-2px}
 .ro.editing td.cell.own{cursor:not-allowed;opacity:.55}
@@ -495,13 +496,17 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .ro-edit-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 .ro-edit-bar .grow{flex:1;min-width:180px}
 .savebar .btn[disabled]{opacity:.5}
-.ro td.chg{box-shadow:inset 0 0 0 2px var(--amber)}
+.ro td.chg{box-shadow:inset 0 0 0 2.5px var(--amber),inset 0 0 0 4px #0B1430}
 .ro td.sun{background-image:linear-gradient(rgba(100,116,139,.06),rgba(100,116,139,.06))}
 .ro tfoot td{position:sticky;bottom:0;background:var(--surface-2);font-weight:600;color:var(--ink-2);z-index:2}
 .ro tfoot .nm{background:var(--surface-2);z-index:4}
 .savebar{position:sticky;bottom:calc(86px + var(--sb));z-index:20;display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--navy);color:#fff;border-radius:14px;padding:10px 12px 10px 16px;margin-top:12px;box-shadow:var(--pop)}
 @media (min-width:980px){.savebar{bottom:16px}}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--ink-2);margin-top:12px}
+.legend>span{display:inline-flex;align-items:center;gap:7px}
+.legend .code-chip{min-width:32px;height:22px;border-radius:6px;font-size:12px}
+.legend.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px 18px;font-size:14.5px;margin-top:0}
+.legend.big .code-chip{min-width:52px;height:34px;border-radius:10px;font-size:15px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
 .info-t{color:var(--info)}
 .sw-day{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:6px 0;font-size:13.5px}
@@ -553,15 +558,14 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .rchip.is-off{opacity:.45;cursor:not-allowed}
 @media (max-width:420px){.ci-seg button .i,.uc-find .btn .i{display:none}.uc-find .btn{padding:0 14px}}
 .a-LV{background:var(--vio-soft);color:var(--vio)}
-.a-OFF,.a-CS,.a-UPL{color:var(--muted)}
-.a-PLAN{color:var(--muted)}
+.a-OFF,.a-CS,.a-UPL,.a-PLAN{color:var(--ink-2)}
 .legend i.ac{display:inline-grid;place-items:center;width:auto;min-width:26px;height:20px;padding:0 4px;font-style:normal;font-size:11.5px;font-weight:700;border-radius:5px;vertical-align:-5px;margin-right:6px;box-shadow:inset 0 -3px 0 var(--pc,transparent)}
 .at-sum{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .at-sum .pill b{font-size:14px}
 .at-det .row{padding:10px 0}
 .at-v{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;text-align:right}
 .at-det .row>.grow{flex:0 0 auto;white-space:nowrap}.at-det .at-v{flex:1 1 0;min-width:0}
-.code-chip{display:inline-grid;place-items:center;min-width:34px;height:26px;padding:0 6px;border-radius:8px;font-weight:700;font-size:12.5px;background:var(--surface-2);color:var(--ink-2);flex:none}
+.code-chip{display:inline-grid;place-items:center;min-width:36px;height:26px;padding:0 7px;border-radius:8px;font-weight:700;font-size:13px;background:var(--surface-2);color:var(--ink-2);flex:none}
 .at-day{cursor:pointer;border-radius:12px;transition:background .12s}
 .at-day:active{background:var(--surface-2)}
 .at-day .at-go{color:var(--muted);flex:none;display:grid;place-items:center;margin-left:-4px}
@@ -574,8 +578,9 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .tr-head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .tr-head b{font-size:17px}
 .trv td{font-weight:600}
-.trv tr.me td{box-shadow:inset 0 2px 0 var(--amber),inset 0 -2px 0 var(--amber)}
-.trv tr.me td.nm{box-shadow:inset 4px 0 0 var(--amber),inset 0 2px 0 var(--amber),inset 0 -2px 0 var(--amber)}
+.trv tbody td:not(.nm){font-weight:700;font-size:13.5px}
+.trv tr.me td{box-shadow:inset 0 2.5px 0 var(--ink),inset 0 -2.5px 0 var(--ink)}
+.trv tr.me td.nm{box-shadow:inset 5px 0 0 var(--amber),inset 0 2.5px 0 var(--ink),inset 0 -2.5px 0 var(--ink)}
 @media (max-width:639px){.ro .nm{min-width:128px;max-width:150px;padding:4px 8px}}
 
 /* calendar (history) */
@@ -584,8 +589,8 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .cal .d{border-radius:10px;min-height:52px;padding:4px 6px;font-size:12px;position:relative;background:var(--surface-2)}
 .cal .d b{font-size:13px;font-weight:600}
 .cal .d span{display:block;font-weight:700;font-size:12.5px}
-.cal .d.today{box-shadow:inset 0 0 0 2px var(--amber)}
-.cal .d .mk{position:absolute;right:5px;top:6px;width:8px;height:8px;border-radius:50%}
+.cal .d.today{box-shadow:0 0 0 1.5px var(--surface),0 0 0 3.5px var(--amber);z-index:1}
+.cal .d .mk{position:absolute;right:5px;top:6px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1.5px #fff}
 .cal .d .mk.ok{background:var(--ok)} .cal .d .mk.late{background:var(--bad)}
 .sumline{display:flex;flex-wrap:wrap;gap:8px 22px;margin:2px 0 14px}
 .sumline div b{display:block;font-size:24px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -697,29 +702,28 @@ button.mcal:hover{border-color:var(--amber)}
 .mcal h4 span{font-weight:500;color:var(--muted);font-size:12px}
 .mcal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
 .mcal .g i{font-style:normal;font-size:10px;color:var(--muted);text-align:center;line-height:16px}
-.mcal .g b{display:block;aspect-ratio:1;border-radius:5px;font-size:10px;font-weight:600;display:grid;place-items:center;background:var(--surface-2);color:var(--muted);line-height:1}
-.mcal .g b.today{box-shadow:inset 0 0 0 2px var(--amber)}
+.mcal .g b{display:block;aspect-ratio:1;border-radius:5px;font-size:10.5px;font-weight:700;display:grid;place-items:center;background:var(--surface-2);color:var(--muted);line-height:1}
+.mcal .g b.today{box-shadow:0 0 0 1px var(--surface),0 0 0 3px var(--amber);position:relative;z-index:1}
 .mcal .none{font-size:12.5px;color:var(--muted);padding:28px 0;text-align:center}
 .mcal.empty{opacity:.75}
 .mcal.empty .none{padding:6px 0 2px;text-align:left}
-@media (max-width:639px){.ysum span{padding:4px 10px;font-size:12.5px}.ysum b{font-size:15px}.yr .nm{min-width:128px;max-width:150px}}
+@media (max-width:639px){.ysum>span{padding:4px 10px;font-size:12.5px}.ysum b{font-size:15px}.yr .nm{min-width:128px;max-width:150px}}
 .ysum{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
-.ysum span{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 12px;font-size:13.5px;color:var(--ink-2)}
+.ysum>span{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 12px;font-size:13.5px;color:var(--ink-2)}
 .ysum b{font-size:18px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* ---------- color editor ---------- */
 .cl-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .cl-row:last-child{border-bottom:0}
-.cl-chip{min-width:52px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:14px}
+.cl-chip{min-width:54px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:15px}
 .cl-row .grow{flex:1;min-width:0}
 .cl-row .t1{font-weight:600;font-size:14.5px}
 .cl-sw{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .cl-sw button{width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line-2);padding:0}
 .cl-sw button.on{box-shadow:0 0 0 2px var(--ink)}
 .cl-pick{position:relative;width:40px;height:40px;border-radius:12px;overflow:hidden;border:1.5px solid var(--line-2);flex:none}
-.cl-pick input{position:absolute;inset:-8px;width:56px;height:56px;border:0;padding:0;cursor:pointer;background:none}
-.code-prev{display:flex;flex-wrap:wrap;gap:6px}
-.code-prev span{min-width:40px;height:30px;padding:0 8px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:13px}
+.cl-pick input{position:absolute;inset:-8px;width:56px;height:56px;border:0;padding:0;cursor:pointer;background:none;opacity:0}
+.cl-pick:focus-within{outline:3px solid var(--amber);outline-offset:2px}
 
 /* ---------- approval by role ---------- */
 .ap-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -1773,7 +1777,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.11.0';
+var VERSION = '4.11.1';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -2724,14 +2728,20 @@ var CODE_COLORS = Object.assign({}, DEF_CODE_COLORS);
 function hexRgb(h) { var n = parseInt(String(h).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function mixHex(h, to, a) { var c = hexRgb(h), d = hexRgb(to); return '#' + c.map(function (v, i) { var x = Math.round(v + (d[i] - v) * a); return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }
 function lum(h) { var c = hexRgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+/** v4.11.1: ពណ៌ដិតពេញ + អក្សរអានច្បាស់ (contrast ≥ 4.5)៖ ពណ៌ភ្លឺ = អក្សរខ្មៅ · ពណ៌ផ្សេង = អក្សរស (ពណ៌ដិតបន្តិចរហូតអានបាន) */
+function codeSolid(h) {
+  if (lum(h) > 0.36) return { bg: h, fg: '#0B1430' };
+  for (var i = 0; i < 30 && contrast(h, '#FFFFFF') < 4.6; i++) h = mixHex(h, '#000000', 0.04);
+  return { bg: h, fg: '#FFFFFF' };
+}
 function applyCodeColors(map) {
   if (map) Object.keys(DEF_CODE_COLORS).forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(map[k] || '')) CODE_COLORS[k] = map[k]; });
   var css = '';
   Object.keys(CODE_COLORS).forEach(function (k) {
-    var h = CODE_COLORS[k], rgb = hexRgb(h).join(',');
-    css += '.c-' + k + '{background:rgba(' + rgb + ',.2);color:' + mixHex(h, '#0F1B3D', 0.42) + '}' +
-      ':root[data-theme="dark"] .c-' + k + '{background:rgba(' + rgb + ',.3);color:' + mixHex(h, '#FFFFFF', 0.5) + '}' +
-      '.s-' + k + '{background:' + h + ';color:' + (lum(h) > 0.42 ? '#0F1B3D' : '#FFFFFF') + '}';
+    var c = codeSolid(CODE_COLORS[k]), cls = '.c-' + k + '.c-' + k;
+    css += ':root ' + cls + '{background-color:' + c.bg + ';color:' + c.fg + '}';
+    if (lum(c.bg) < 0.04) css += ':root[data-theme="dark"] ' + cls + '{background-color:' + mixHex(c.bg, '#FFFFFF', 0.24) + '}'; // ងងឹតពេក មើលមិនឃើញលើផ្ទៃខ្មៅ
   });
   var el = document.getElementById('codeColors');
   if (!el) { el = document.createElement('style'); el.id = 'codeColors'; document.head.appendChild(el); }
@@ -2739,11 +2749,13 @@ function applyCodeColors(map) {
 }
 applyCodeColors();
 function codeColor(c) { return CODE_COLORS[c] || '#94A3B8'; }
+function codeBg(c) { return codeSolid(codeColor(c)).bg; }
+function codeFg(c) { return codeSolid(codeColor(c)).fg; }
 /** v4.10: codes 8 / 13 បង្ហាញតែពេលមានអ្នកប្រើ (get = function (row, dayIndex)) */
 function usesExec(rows, days, get) { return rows.some(function (r) { if (r.exec) return true; for (var i = 0; i < days; i++) if (EXEC_CODES.indexOf(String(get(r, i) || '')) !== -1) return true; return false; }); }
 function legendCodes(codes, exec) { return (codes || ROSTER_CODES).filter(function (c) { return exec || EXEC_CODES.indexOf(String(c)) === -1; }); }
-function legendHtml(codes) {
-  return '<div class="legend">' + (codes || ROSTER_CODES).map(function (c) { return '<span><i style="background:' + codeColor(c) + '"></i>' + esc(c) + ' ' + esc(codeName(c)) + '</span>'; }).join('') + '</div>';
+function legendHtml(codes, big) {
+  return '<div class="legend' + (big ? ' big' : '') + '">' + (codes || ROSTER_CODES).map(function (c) { return '<span>' + swCode(c) + esc(codeName(c)) + '</span>'; }).join('') + '</div>';
 }
 function firstName(n) { var p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[p.length - 1] : p[0]; }
 function skel(n) {
@@ -3704,7 +3716,7 @@ PAGES['/history'] = { title: 'nav_history', render: async function (el, rid) {
     var y = S.histYear || +thisMonth().slice(0, 4);
     S.histYear = y;
     el.innerHTML = '<div class="page-head"><h1>' + esc(t('nav_history')) + '</h1><div class="tools">' + seg + yearNav(y, 'histYearNav') + '</div></div><div id="histBody">' + skel(6) + '</div>';
-    await swr('hy_' + y, 'rosterYear', { year: y }, rid, function (d) { if ($('#histBody') && S.histView === 'year') drawHistYear(d); });
+    await swr('hy_' + y, 'rosterYear', { year: y, empId: S.profile.id }, rid, function (d) { if ($('#histBody') && S.histView === 'year') drawHistYear(d); });
     return;
   }
   var m = S.histMonth || thisMonth();
@@ -3759,7 +3771,7 @@ function yearSummary(person) {
   var work = Object.keys(n).filter(function (c) { return CODE_SHIFT[c]; }).reduce(function (s0, c) { return s0 + n[c]; }, 0);
   var codes = ROSTER_CODES.filter(function (c) { return n[c]; }).concat(Object.keys(n).filter(function (c) { return ROSTER_CODES.indexOf(c) === -1; }));
   return '<div class="ysum"><span><b>' + work + '</b>' + esc(t('yr_work')) + '</span>' + codes.map(function (c) {
-    return '<span><i class="swatch" style="background:' + codeColor(c) + '"></i><b>' + n[c] + '</b>' + esc(c) + ' · ' + esc(codeName(c)) + '</span>';
+    return '<span>' + swCode(c) + '<b>' + n[c] + '</b>' + esc(codeName(c)) + '</span>';
   }).join('') + '</div>';
 }
 function yearCalendars(person, months, act) {
@@ -5263,7 +5275,7 @@ function shiftCounts(rows, days, get) {
 }
 function shiftCountRows(rows, days, get, extra) {
   return shiftCounts(rows, days, get).map(function (x) {
-    return '<tr><td class="nm"><i class="swatch" style="background:' + codeColor(x.code) + '"></i>' + esc(x.label) + '</td>' + x.n.map(function (v) { return '<td class="num">' + v + '</td>'; }).join('') + (extra || '') + '</tr>';
+    return '<tr><td class="nm"><i class="swatch" style="background:' + codeBg(x.code) + '"></i>' + esc(x.label) + '</td>' + x.n.map(function (v) { return '<td class="num">' + v + '</td>'; }).join('') + (extra || '') + '</tr>';
   }).join('');
 }
 function drawRosterYear() {
@@ -5282,7 +5294,7 @@ function drawRosterYear() {
       var segs = '', work = 0, tip = [];
       ROSTER_CODES.concat(Object.keys(c).filter(function (k) { return ROSTER_CODES.indexOf(k) === -1; })).forEach(function (k) {
         if (!c[k]) return;
-        segs += '<i style="width:' + (c[k] / mm.days * 100).toFixed(2) + '%;background:' + codeColor(k) + '"></i>';
+        segs += '<i style="width:' + (c[k] / mm.days * 100).toFixed(2) + '%;background:' + codeBg(k) + '"></i>';
         tip.push(k + ' ' + c[k]);
         if (CODE_SHIFT[k]) work += c[k];
       });
@@ -5508,8 +5520,6 @@ function roExportRows() {
   var d = S.ro.data, rows = placeFilter(d.rows);
   return { d: d, rows: rows, title: t('nav_roster') + ' · ' + monthLabel(d.month) + (S.roSite ? ' · ' + (S.roSite === '-' ? t('site_none') : S.roSite) : '') + (S.roTeam ? ' · ' + S.roTeam : '') };
 }
-function tint(h, a) { return mixHex(h, '#FFFFFF', a === undefined ? 0.62 : a); }
-function codeInk(h) { return mixHex(h, '#0F1B3D', 0.45); }
 ACT.roXlsx = function () {
   var x = roExportRows(), d = x.d, H = { font: { b: true, color: 'FFFFFF' }, fill: '0F1B3D', align: { h: 'center', v: 'center', wrap: true }, border: 'thin' };
   var head = [{ v: t('name'), s: Object.assign({}, H, { align: { h: 'left', v: 'center' } }) }, { v: t('position'), s: Object.assign({}, H, { align: { h: 'left', v: 'center' } }) }];
@@ -5522,7 +5532,7 @@ ACT.roXlsx = function () {
     if (!prev || (prev.site || '') !== (r.site || '') || (prev.team || '') !== (r.team || '')) out.push([{ v: placeTitle(r), s: { font: { b: true }, fill: 'E2E8F0' } }]);
     var line = [{ v: r.name, s: { border: 'thin' } }, { v: r.position, s: { border: 'thin', font: { color: '64748B' } } }];
     r.codes.forEach(function (c, j) {
-      line.push(c ? { v: c, s: { fill: tint(codeColor(c)).slice(1).toUpperCase(), font: { b: true, color: codeInk(codeColor(c)).slice(1).toUpperCase() }, align: { h: 'center' }, border: 'thin' } } : { v: '', s: { border: 'thin' } });
+      line.push(c ? { v: c, s: { fill: codeBg(c).slice(1).toUpperCase(), font: { b: true, color: codeFg(c).slice(1).toUpperCase() }, align: { h: 'center' }, border: 'thin' } } : { v: '', s: { border: 'thin' } });
     });
     var sm = roRowSum(r, r.codes, d);
     RO_SUM.forEach(function (c, j) { var v = sm[c[0]]; line.push({ v: v, s: { align: { h: 'center' }, border: 'thin', font: j >= 5 ? { b: true, color: v > 0 ? '15803D' : v < 0 ? 'B91C1C' : '334155' } : {} } }); });
@@ -5579,9 +5589,8 @@ function rosterCanvas(x) {
     g.textAlign = 'center';
     r.codes.forEach(function (cd, j) {
       if (!cd) return;
-      var col = codeColor(cd);
-      g.fillStyle = tint(col, 0.6); g.fillRect(x0 + j * cw + 1, y + 2, cw - 2, rh - 4);
-      g.fillStyle = codeInk(col); g.font = '700 ' + (cd.length > 2 ? 9 : 11) + 'px ' + F; g.fillText(cd, x0 + (j + 0.5) * cw, y + 17);
+      g.fillStyle = codeBg(cd); g.fillRect(x0 + j * cw + 1, y + 2, cw - 2, rh - 4);
+      g.fillStyle = codeFg(cd); g.font = '700 ' + (cd.length > 2 ? 9 : 11) + 'px ' + F; g.fillText(cd, x0 + (j + 0.5) * cw, y + 17);
     });
     var sm = roRowSum(r, r.codes, d);
     RO_SUM.forEach(function (s, j) {
@@ -5594,7 +5603,7 @@ function rosterCanvas(x) {
   });
   sums.forEach(function (z) {
     g.fillStyle = '#F1F5F9'; g.fillRect(pad, y, W - pad * 2, rh);
-    g.fillStyle = codeColor(z.code); g.fillRect(pad + 10, y + 8, 10, 10);
+    g.fillStyle = codeBg(z.code); g.fillRect(pad + 10, y + 8, 10, 10);
     g.fillStyle = '#0F1B3D'; g.font = '600 12px ' + F; g.textAlign = 'left'; g.fillText(z.label, pad + 26, y + 17);
     g.textAlign = 'center';
     z.n.forEach(function (v, j) { g.fillText(String(v), x0 + (j + 0.5) * cw, y + 17); });
@@ -5603,11 +5612,12 @@ function rosterCanvas(x) {
   g.strokeStyle = '#CBD2E0'; g.beginPath(); g.moveTo(x0 - 0.5, top); g.lineTo(x0 - 0.5, y); g.moveTo(sx0 - 0.5, top); g.lineTo(sx0 - 0.5, y); g.stroke();
   y += 22; g.textAlign = 'left'; var lx = pad;
   legendCodes(ROSTER_CODES, sums.length > 2).forEach(function (cd) {
-    var label = cd + ' ' + codeName(cd); g.font = '500 11px ' + F;
-    var w = g.measureText(label).width + 26;
+    var label = codeName(cd); g.font = '500 11px ' + F;
+    var w = g.measureText(label).width + 50;
     if (lx + w > W - pad) { lx = pad; y += 20; }
-    g.fillStyle = tint(codeColor(cd), 0.5); g.fillRect(lx, y - 10, 12, 12);
-    g.fillStyle = '#334155'; g.fillText(label, lx + 17, y); lx += w;
+    g.fillStyle = codeBg(cd); g.fillRect(lx, y - 12, 30, 16);
+    g.fillStyle = codeFg(cd); g.font = '700 10px ' + F; g.textAlign = 'center'; g.fillText(cd, lx + 15, y);
+    g.fillStyle = '#334155'; g.font = '500 11px ' + F; g.textAlign = 'left'; g.fillText(label, lx + 36, y); lx += w;
   });
   y += 20; g.fillStyle = '#64748B'; g.font = '400 11px ' + F; g.fillText(t('ro_sum_note', { n: d.allow || 0 }), pad, y);
   return c;
@@ -5683,7 +5693,7 @@ function attChips(rowsCells) {
 function attLegend() {
   return '<div class="legend at-leg">' + [['OK', '✓'], ['LATE', '+5'], ['EARLY', '−20'], ['MISS', '!'], ['ABS', '✕'], ['NOTIN', '?'], ['W', '●'], ['LV', 'L']].concat((S.ra && S.ra.rows || []).some(function (r) { return r.ro; }) ? [['RO', 'R']] : []).map(function (x) {
     return '<span><i class="ac a-' + x[0] + '">' + esc(x[1]) + '</i>' + esc(t(x[0] === 'LATE' ? 'at_LATE' : x[0] === 'EARLY' ? 'at_EARLY' : 'at_' + x[0])) + '</span>';
-  }).join('') + '<span><i class="ac a-PLAN" style="--pc:' + codeColor('7') + '">7</i>' + esc(t('at_bar')) + '</span></div>';
+  }).join('') + '<span><i class="ac a-PLAN" style="--pc:' + codeBg('7') + '">7</i>' + esc(t('at_bar')) + '</span></div>';
 }
 function drawAttend() {
   var d = S.ra, box = $('#roBody');
@@ -5698,7 +5708,7 @@ function drawAttend() {
       if (AT_ISSUE.indexOf(c.s) !== -1) bad++;
       var ds = d.month + '-' + p2(idx + 1), wd = pp(at(ds, '12:00')).wd;
       var tip = shortDate(ds) + ' · ' + (c.c ? c.c + ' ' + codeName(c.c) : t('at_no_plan')) + (c.in ? ' · ' + c.in + '→' + (c.out || '?') : '') + (c.s ? ' · ' + attText(c) : '');
-      return '<td class="ac a-' + (c.s || 'x') + (c.x ? ' xs' : '') + (wd === 0 ? ' sun' : '') + '" data-act="attCell" data-id="' + esc(r.id) + '" data-d="' + (idx + 1) + '" style="--pc:' + (c.c ? codeColor(c.c) : 'transparent') + '" title="' + esc(tip) + '">' + esc(attMark(c)) + '</td>';
+      return '<td class="ac a-' + (c.s || 'x') + (c.x ? ' xs' : '') + (wd === 0 ? ' sun' : '') + '" data-act="attCell" data-id="' + esc(r.id) + '" data-d="' + (idx + 1) + '" style="--pc:' + (c.c ? codeBg(c.c) : 'transparent') + '" title="' + esc(tip) + '">' + esc(attMark(c)) + '</td>';
     }).join('');
     var nt = Notes.sumOf(d.notes, r.id);
     return groupRow(r, rows[ri - 1], d.days + 1) + '<tr><td class="nm' + (nt ? ' has-nt' : '') + '"><button data-act="attPerson" data-id="' + esc(r.id) + '" title="' + esc(r.name) + '">' + esc(r.name) + '</button><small>' + esc(r.id) + ' · ' + esc(r.position) + (r.ro ? ' · ' + esc(t('rb_tag')) : '') + '</small>' + Notes.badge(nt) + '</td>' + cells +
@@ -5939,11 +5949,11 @@ function drawColorEditor() {
   box.innerHTML = ROSTER_CODES.map(function (c) {
     var cur = String(S.clEdit[c] || '').toLowerCase();
     return '<div class="cl-row"><span class="cl-chip c-' + c + '">' + esc(c) + '</span><div class="grow"><div class="t1">' + esc(codeName(c)) + '</div><div class="cl-sw">' +
-      SWATCHES.map(function (h) { return '<button type="button" data-act="clPick" data-c="' + c + '" data-h="' + h + '" style="background:' + h + '" class="' + (h.toLowerCase() === cur ? 'on' : '') + '" aria-label="' + esc(c + ' ' + h) + '"></button>'; }).join('') +
-      '</div></div><label class="cl-pick" style="background:' + cur + '" title="' + esc(t('cl_custom')) + '"><input type="color" value="' + cur + '" data-cl="' + c + '" aria-label="' + esc(t('cl_custom') + ' ' + c) + '"></label></div>';
+      SWATCHES.map(function (h) { return '<button type="button" data-act="clPick" data-c="' + c + '" data-h="' + h + '" style="background:' + codeSolid(h).bg + '" class="' + (h.toLowerCase() === cur ? 'on' : '') + '" aria-label="' + esc(c + ' ' + h) + '"></button>'; }).join('') +
+      '</div></div><label class="cl-pick" style="background:' + (cur ? codeSolid(cur).bg : '') + '" title="' + esc(t('cl_custom')) + '"><input type="color" value="' + cur + '" data-cl="' + c + '" aria-label="' + esc(t('cl_custom') + ' ' + c) + '"></label></div>';
   }).join('');
   $$('#clBody input[type=color]').forEach(function (inp) {
-    inp.addEventListener('input', function () { S.clEdit[inp.dataset.cl] = inp.value; inp.parentNode.style.background = inp.value; applyCodeColors(S.clEdit); });
+    inp.addEventListener('input', function () { S.clEdit[inp.dataset.cl] = inp.value; inp.parentNode.style.background = codeSolid(inp.value).bg; applyCodeColors(S.clEdit); });
     inp.addEventListener('change', function () { S.clEdit[inp.dataset.cl] = inp.value; applyCodeColors(S.clEdit); drawColorEditor(); });
   });
 }
@@ -6979,7 +6989,7 @@ function drawSettings() {
   if (id === 'photos') html += pmPanels();
   if (id === 'backup') html += backupPanels(d);
   if (id === 'colors') html += '<section class="panel"><div class="panel-h"><h2>' + esc(t('cl_title')) + '</h2><button class="btn ghost sm" data-act="roColors">' + icon('palette') + esc(t('cl_btn')) + '</button></div>' +
-    '<p class="small muted" style="margin-bottom:10px">' + esc(t('cl_sub')) + '</p><div class="code-prev">' + ROSTER_CODES.map(function (c) { return '<span class="c-' + c + '" title="' + esc(codeName(c)) + '">' + esc(c) + '</span>'; }).join('') + '</div>' + legendHtml() + '</section>';
+    '<p class="small muted" style="margin-bottom:10px">' + esc(t('cl_sub')) + '</p>' + legendHtml(null, true) + '</section>';
   if (id === 'reset') html += resetPanel(d);
   html += '<div class="savebar" id="setBar" hidden><span id="setCnt"></span><div class="btn-row" style="flex:none"><button class="btn ghost sm" style="color:#fff;border-color:rgba(255,255,255,.3)" data-act="setUndo">' + esc(t('undo_all')) + '</button><button class="btn primary sm" data-act="setSave">' + esc(t('save')) + '</button></div></div>';
   box.innerHTML = html;
@@ -8868,7 +8878,8 @@ var Mock = (function () {
     rosterYear: function (c, d) {
       var y = /^\d{4}$/.test(String(d.year || '')) ? String(d.year) : today().slice(0, 4), self = c.perms.indexOf('admin') === -1;
       var sc = self ? [c.emp] : workD(c), one = null;
-      if (d.empId) { one = sc.filter(function (e) { return e.id.toLowerCase() === String(d.empId).toLowerCase(); })[0]; if (!one) throw E('NOT_FOUND', 'Employee not found'); }
+      if (d.empId && String(d.empId).toLowerCase() === c.emp.id.toLowerCase()) one = c.emp;
+      else if (d.empId) { one = sc.filter(function (e) { return e.id.toLowerCase() === String(d.empId).toLowerCase(); })[0]; if (!one) throw E('NOT_FOUND', 'Employee not found'); }
       else if (self) one = c.emp;
       var months = [];
       var sh0 = seeHidden(c);
