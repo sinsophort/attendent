@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zEZK374rZpnKtTrDHh9px6//xmpG7ZjqdGdE4Mkijy4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-PnSrYz9eUvGezoSZCFMX+WbvwP+sNG75+siufXS6gvk='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1330">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1221,6 +1221,7 @@ button.pd:hover{filter:brightness(1.08)}
 .pv-track.anim{transition:transform .26s cubic-bezier(.2,.8,.2,1)}
 .pv-sl.anim,.pv-sl img.anim,.pv-bg.anim{transition:transform .22s ease,opacity .22s ease}
 body.pv-on{overflow:hidden}
+.sheet-wrap.over-pv{z-index:125}
 @media (prefers-reduced-motion:reduce){.pv-track.anim,.pv-sl.anim,.pv-sl img.anim,.pv-bg.anim{transition:none}}
 .ig-wrap .sheet{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 /* "new version" bar */
@@ -1655,6 +1656,33 @@ body.fs-on #page>.subnav-row{display:none}
 .wr-ic.sm{width:36px;height:36px;background:var(--surface-2);color:var(--accent)}
 .wr-prev{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .wr-row .grow{min-width:0}
+/* v4.11: photos and files in a report */
+.wf-add{display:flex;gap:10px;flex-wrap:wrap}
+.wf-add .btn{flex:1 1 140px}
+.wf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:10px;margin:10px 0 0}
+.wf-pic{position:relative;aspect-ratio:1}
+.wf-pic .ph-th{width:100%;height:100%;border-radius:14px}
+.wf-pic.up .ph-th img{opacity:.45}
+.wf-rm{position:absolute;top:-7px;right:-7px;width:30px;height:30px;border-radius:50%;border:2px solid var(--surface);background:var(--ink);color:var(--surface);display:grid;place-items:center;padding:0;cursor:pointer}
+.wf-rm::before{content:"";position:absolute;inset:-7px}
+.wf-rm .i{width:14px;height:14px}
+.wf-pct{position:absolute;left:8px;right:8px;bottom:8px;height:5px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden;pointer-events:none}
+.wf-pct i{display:block;height:100%;background:#fff;border-radius:3px;transition:width .2s}
+.wf-bad{position:absolute;inset:0;border-radius:14px;border:2px solid var(--bad);background:rgba(17,24,39,.86);color:#fff;font:inherit;font-size:12.5px;font-weight:600;display:grid;place-items:center;align-content:center;gap:4px;padding:4px;cursor:pointer}
+.wf-files{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wf-file{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.wf-file .grow{flex:1;min-width:0}
+.wf-file .t1{font-size:15px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wf-file .t2{font-size:13px;color:var(--muted)}
+.wf-file .t2.bad{color:var(--bad)}
+.wf-file.gone .t1{color:var(--muted);font-weight:500;text-decoration:line-through}
+.wf-ext{width:42px;height:42px;border-radius:11px;flex:none;display:grid;place-items:center;font-size:11.5px;font-weight:700;letter-spacing:.02em;color:#fff;background:#64748B}
+.wf-ext.pdf{background:#DC2626}.wf-ext.xls,.wf-ext.csv{background:#15803D}.wf-ext.doc{background:#1D4ED8}.wf-ext.ppt{background:#C2410C}
+.wf-bar{height:5px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.wf-bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .2s}
+.wf-file .btn{flex:none}
+@media (max-width:480px){.wf-file.sa [data-act=wfGet]{width:40px;min-height:40px;padding:0}.wf-file.sa [data-act=wfGet] span{display:none}}
+.wf-file .btn.icon{width:40px;min-height:40px;padding:0}
 .wr-who{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .wr-sec{margin:0 0 12px}
 .wr-sec h4,.th-h{font-size:13.5px;font-weight:600;color:var(--muted);margin:0 0 4px;display:flex;align-items:center;gap:5px}
@@ -1745,7 +1773,7 @@ var CONFIG = {
   API_URL: (typeof window.GO7_API_URL === 'string' && window.GO7_API_URL) || '',
   DEMO: false       // true = បង្ខំ Demo
 };
-var VERSION = '4.10.0';
+var VERSION = '4.11.0';
 
 /* ---------------- utils ---------------- */
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -1984,7 +2012,7 @@ function rawCall(action, data, opt) {
         google.script.run.withSuccessHandler(resolve).withFailureHandler(fail).api(action, data || {}, S.token || '');
       } else if (MODE === 'http') {
         var ctl = window.AbortController ? new AbortController() : null;
-        var to = setTimeout(function () { if (ctl) ctl.abort(); }, 30000);
+        var to = setTimeout(function () { if (ctl) ctl.abort(); }, opt.ms || 30000);
         fetch(CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, data: data || {}, token: S.token || '' }), signal: ctl ? ctl.signal : undefined })
           .then(function (r) { return r.json(); }).then(function (x) { clearTimeout(to); resolve(x); }, function (e) { clearTimeout(to); fail(e); });
       } else {
@@ -2060,6 +2088,7 @@ var IC = {
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   refresh: '<path d="M20 11A8 8 0 0 0 5.6 6.4L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.4 4.6L21 15"/><path d="M21 20v-5h-5"/>',
+  clip: '<path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
@@ -2248,7 +2277,7 @@ function ask(o) {
       (o.input ? '<label class="field"><span>' + esc(o.inputLabel || '') + '</span><textarea class="input" id="askIn" rows="3" placeholder="' + esc(o.placeholder || '') + '" autofocus></textarea></label>' : '') +
       '<div class="btn-row"><button class="btn ghost" data-act="askNo">' + esc(o.cancel || t('cancel')) + '</button>' +
       '<button class="btn ' + (o.danger ? 'danger' : 'primary') + '" data-act="askYes">' + esc(o.ok || t('ok')) + '</button></div>',
-      { small: true, onClose: function () { fin(null); } });
+      { small: true, cls: typeof PV === 'object' && PV.el ? 'over-pv' : '', onClose: function () { fin(null); } }); // v4.11: សំណួរនៅពីលើរូបពេញអេក្រង់
     S.askFin = function (yes) {
       var v = yes ? (o.input ? ($('#askIn') ? $('#askIn').value.trim() : '') : true) : null;
       fin(v); closeSheet();
@@ -4375,7 +4404,7 @@ var PV = {
     if (PV.full[k]) return Promise.resolve(PV.full[k]);
     if (PV.pend[k]) return PV.pend[k];
     // v4.4.2: own = រូបខ្លួនឯង (បុគ្គលិកគ្រប់គ្នា) · ក្រៅពីនេះ = Admin មើលរូបបុគ្គលិកក្នុងវិសាលភាព
-    var p = call(own ? 'myPhoto' : 'adminPhoto', { logId: log, date: date }, { quiet: true }).then(function (r) {
+    var p = (date === 'wf' ? WF.photo(log) : call(own ? 'myPhoto' : 'adminPhoto', { logId: log, date: date }, { quiet: true })).then(function (r) {
       delete PV.pend[k];
       PV.full[k] = r; PV.keys.push(k);
       while (PV.keys.length > 24) delete PV.full[PV.keys.shift()];
@@ -4505,6 +4534,11 @@ var PV = {
     if (!PV.el) return;
     var it = PV.items[PV.i], r = it && PV.full[PV.key(it.log, it.date)], box = PV.el.querySelector('.pv-cap');
     if (!r) { box.innerHTML = ''; return; }
+    if (it.date === 'wf') { // v4.11: រូបក្នុងរបាយការណ៍
+      box.innerHTML = '<div class="t1 wr-prev">' + esc(r.name) + '</div>' + (r.size ? '<div class="t2 num">' + esc(WF.sz(r.size)) + '</div>' : '') +
+        (can('secrets') && !it.own ? '<button type="button" class="btn sm del" data-pv-act="del">' + icon('trash', 'i-sm') + esc(t('wf_del')) + '</button>' : '');
+      return;
+    }
     box.innerHTML = (it.own ? '' : '<div class="t1">' + esc(r.name) + ' <span style="opacity:.7;font-weight:500">' + esc(r.id) + '</span></div>') +
       '<div class="t2 num">' + esc(r.time) + (r.distance !== '' && r.distance !== undefined ? ' · ' + esc(r.distance) + ' m' : '') + '</div>' +
       '<div class="tags"><span class="pill ' + (r.action === 'IN' ? 'info' : 'vio') + '">' + esc(actLabel(r.action)) + '</span>' + attPill(r) + flagTags(r.flags && r.flags !== 'NO_GPS' ? r.flags : '') + '</div>' +
@@ -4553,6 +4587,7 @@ var PV = {
   del: async function () {
     var it = PV.items[PV.i];
     if (!it || it.own) return;
+    if (it.date === 'wf') { WF.del(it.log); return; }
     var ok = await ask({ title: t('pm_del_one_q'), text: esc(t('pm_del_one_txt')), ok: t('pm_del_one'), danger: true });
     if (!ok || !PV.el) return;
     try {
@@ -7151,18 +7186,20 @@ function drawStorage() {
     var keep = m.month > d.latestBefore;
     return '<tr' + (keep ? ' class="keep"' : '') + '><th scope="row">' + esc(monthLabel(m.month)) + (keep ? ' <span class="pill info">' + esc(t('sto_kept')) + '</span>' : '') + '</th>' +
       '<td class="num">' + (m.att || '–') + '</td><td class="num">' + (m.photos ? m.photos + ' <small class="muted">' + esc(fmtBytes(m.photoBytes)) + '</small>' : '–') + '</td>' +
+      '<td class="num">' + (m.wrf ? m.wrf + ' <small class="muted">' + esc(fmtBytes(m.wrfBytes)) + '</small>' : '–') + '</td>' +
       '<td>' + (m.roster ? icon('check', 'i-sm') : '–') + '</td><td class="num">' + (m.reqs || '–') + '</td><td class="num">' + (m.swaps || '–') + '</td></tr>';
   }).join('');
   box.innerHTML = stoGuide(d) + '<section class="panel"><div class="sto-top"><div><div class="sto-n">' + esc(used ? fmtBytes(used) : '—') + '</div><div class="small muted">' + esc(t('sto_of', { s: fmtBytes(limit) })) + '</div></div>' +
       '<span class="pill ' + lvl + '">' + pct + '%</span></div><div class="sto-bar ' + lvl + '"><i style="width:' + Math.max(2, pct) + '%"></i></div>' +
       '<div class="sto-facts"><span>' + icon('image', 'i-sm') + esc(t('sto_photos', { n: files.count, s: fmtBytes(files.bytes) })) + '</span>' +
       '<span>' + icon('history', 'i-sm') + esc(t('sto_audit', { n: (d.audit && d.audit.rows) || 0 })) + '</span></div>' +
+      '<a class="btn ghost sm" style="margin-top:12px" href="#/admin/settings/photos">' + icon('trash', 'i-sm') + esc(t('sto_wf_go')) + '</a>' +
       (pct >= 60 ? '<div class="note ' + lvl + '" style="margin-top:12px">' + icon('alert') + '<div>' + esc(t('sto_high')) + '</div></div>' : '') +
       '<p class="hint">' + esc(t('sto_tip')) + '</p>' +
       '<div class="sto-plan"><div class="grow"><b>' + esc(t('sto_plan')) + '</b><small>' + esc(t('sto_plan_d')) + '</small></div><div class="seg">' + [[1, 'Free · 1 GB'], [10, 'Workers Paid · 10 GB']].map(function (x) {
         return '<button data-act="stoPlan" data-v="' + x[0] + '" class="' + (paid === (x[0] > 1) ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div></section>' +
     '<section class="panel"><div class="panel-h"><h2>' + esc(t('sto_months')) + '</h2></div>' +
-      (months.length ? '<div class="sto-wrap"><table class="sto"><thead><tr><th scope="col">' + esc(t('month')) + '</th><th scope="col">' + esc(t('sto_c_att')) + '</th><th scope="col">' + esc(t('sto_c_photos')) + '</th><th scope="col">Roster</th><th scope="col">' + esc(t('sto_c_reqs')) + '</th><th scope="col">' + esc(t('sto_c_swaps')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyBox('db', t('no_data'))) +
+      (months.length ? '<div class="sto-wrap"><table class="sto"><thead><tr><th scope="col">' + esc(t('month')) + '</th><th scope="col">' + esc(t('sto_c_att')) + '</th><th scope="col">' + esc(t('sto_c_photos')) + '</th><th scope="col">' + esc(t('sto_c_wf')) + '</th><th scope="col">Roster</th><th scope="col">' + esc(t('sto_c_reqs')) + '</th><th scope="col">' + esc(t('sto_c_swaps')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyBox('db', t('no_data'))) +
     '</section>' +
     '<section class="panel"><div class="panel-h"><h2>' + esc(t('cu_title')) + '</h2>' + icon('trash') + '</div>' +
       '<p class="small muted" style="margin-bottom:10px">' + esc(t('cu_sub', { n: d.keepMonths })) + '</p>' +
@@ -7306,7 +7343,8 @@ ACT.backupDl = async function (btn) {
 function saveBlob(blob, name) {
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 2000);
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); // iPhone សួរមុនទាញយក → ទុកឱ្យយូរ
 }
 
 /* ---------- v4.2: Reset System (System Admin តែម្នាក់គត់) ---------- */
@@ -7362,10 +7400,12 @@ PAGES['/admin/photos'] = { title: 'nav_photos', perm: 'photos', render: async fu
 function pmPanels() {
   return '<div class="cols two"><div><section class="panel" id="pmPanel">' + skel(5) + '</section></div><div><section class="panel" id="pmKeep"></section>' +
     '<section class="panel"><div class="panel-h"><h2>' + esc(t('pm_one_title')) + '</h2>' + icon('image') + '</div><p class="small muted">' + esc(t('pm_one_sub')) + '</p>' +
-    '<a class="btn ghost" style="margin-top:10px" href="#/admin/overview">' + icon('grid') + esc(t('nav_overview')) + '</a></section></div></div>';
+    '<a class="btn ghost" style="margin-top:10px" href="#/admin/overview">' + icon('grid') + esc(t('nav_overview')) + '</a></section></div></div>' +
+    (can('secrets') ? '<section class="panel" id="wfPanel" style="margin-top:14px">' + skel(3) + '</section>' : ''); // v4.11
 }
 function fmtBytes(b) { b = +b || 0; return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(0, Math.round(b / 1024)) + ' KB'; }
 async function pmLoad() {
+  WF.monthsLoad();
   var box = $('#pmPanel'); if (!box) return;
   try { S.pm = await call('photoMonths', {}, { quiet: true }); } catch (e) { box.innerHTML = '<div class="note bad">' + icon('alert') + '<div>' + esc(errText(e)) + '</div></div>'; return; }
   pmDraw();
@@ -9360,7 +9400,8 @@ var Mock = (function () {
     },
     storageInfo: function (c) {
       var cur = today().slice(0, 7), pm = H.photoMonths(c).months, mm = {};
-      var b = function (m) { return mm[m] = mm[m] || { month: m, att: 0, photos: 0, photoBytes: 0, roster: false, reqs: 0, swaps: 0 }; };
+      var b = function (m) { return mm[m] = mm[m] || { month: m, att: 0, photos: 0, photoBytes: 0, roster: false, reqs: 0, swaps: 0, wrf: 0, wrfBytes: 0 }; };
+      wfMonthsD().months.forEach(function (p) { var x = b(p.month); x.wrf = p.photos + p.files; x.wrfBytes = p.bytes; });
       db.logs.forEach(function (l) { b(l.date.slice(0, 7)).att++; });
       Object.keys(db.roster).forEach(function (m) { b(m).roster = true; });
       pm.forEach(function (p) { var x = b(p.month); x.photos = p.photos; x.photoBytes = p.bytes; });
@@ -9643,10 +9684,74 @@ var Mock = (function () {
     var vr = roleOf(v); if (vr === 'SUPER_ADMIN') return true;
     return permsOfE(v).indexOf('wrReview') !== -1 && ((RANK[vr] || 0) > (RANK[roleOf(author)] || 0) || (vr === 'MANAGER' && roleOf(author) === 'HR'));
   }
+  /* ---- v4.11: រូប និង File ក្នុងរបាយការណ៍ (Demo) · ខ្លឹមសារនៅតែក្នុង Memory ---- */
+  var wfMem = {}, WF_EXT_D = ['pdf', 'xlsx', 'docx', 'pptx', 'xls', 'doc', 'ppt', 'csv', 'txt'], WF_PART_D = 524288;
+  function wfDb() {
+    if (db.wf) return db.wf;
+    var t0 = today().slice(0, 7), rs = wrDb(), ss = rs[0], sc = rs[2], out = [];
+    var add = function (r, name, kind, art) { if (r) out.push({ id: 'F' + tok(10), repId: r.id, empId: r.empId, name: name, kind: kind, ext: name.split('.').pop(), size: 0, month: t0, total: 1, art: art }); };
+    add(ss, 'Deposit queue.jpg', 'img', 1); add(ss, 'Night handover board.jpg', 'img', 2); add(ss, 'Internet down 02-40.jpg', 'img', 3);
+    add(ss, 'Handover checklist.pdf', 'file', 'pdf'); add(ss, 'Deposit check.csv', 'file', 'csv');
+    add(sc, 'Training list.csv', 'file', 'csv');
+    out.forEach(function (f) { f.size = wfData(f).size; });
+    return (db.wf = out);
+  }
+  function wfArt(n, W, H0) { // រូបគំរូ គូរដោយ Canvas
+    var c = document.createElement('canvas'); c.width = W; c.height = H0; var g = c.getContext('2d'), k = W / 900, R = function (col, x, y, w, h) { g.fillStyle = col; g.fillRect(x * k, y * k, w * k, h * k); };
+    var T = function (tx, x, y, sz, col, wt) { g.fillStyle = col; g.font = (wt || 600) + ' ' + Math.round(sz * k) + 'px Arial, sans-serif'; g.fillText(tx, x * k, y * k); };
+    if (n === 1) {
+      R('#0F1B2D', 0, 0, 900, 1200); T('Deposit queue', 50, 90, 46, '#fff', 700); T('Waiting time by hour (minutes)', 50, 138, 26, '#93A4BF', 400);
+      [3, 4, 2, 6, 9, 14, 11, 5, 3, 2].forEach(function (v, i) { R(v > 8 ? '#F59E0B' : '#38BDF8', 60 + i * 80, 700 - v * 34, 52, v * 34); T(String(19 + i > 23 ? i - 5 : 19 + i), 70 + i * 80, 742, 24, '#93A4BF', 400); });
+      [['Requests', '412'], ['Done under 3 min', '386'], ['Late', '26']].forEach(function (r, i) { R('#1B2B45', 50, 800 + i * 110, 800, 90); T(r[0], 80, 856 + i * 110, 30, '#CBD5E1', 400); T(r[1], 740, 856 + i * 110, 34, '#fff', 700); });
+    } else if (n === 2) {
+      R('#D6CBB8', 0, 0, 900, 1200); R('#FFFFFF', 60, 120, 780, 900); T('NIGHT HANDOVER', 110, 210, 46, '#1E3A8A', 700);
+      ['Bank KH: 2 open requests', 'Bank VN: all done', 'Chat: queue normal', 'New operator: 2 trained', 'Router room B: restart 02:40', 'Next lead: check line 2'].forEach(function (x, i) { T((i < 4 ? '✓ ' : '• ') + x, 120, 320 + i * 105, 36, i < 4 ? '#15803D' : '#B91C1C', 600); });
+    } else {
+      R('#F8FAFC', 0, 0, 900, 1200); R('#DC2626', 0, 0, 900, 150); T('No internet connection', 50, 95, 46, '#fff', 700); T('02:40', 330, 420, 96, '#0F172A', 700);
+      ['Operator Banking 03', 'Operator Banking 07'].forEach(function (x, i) { R('#E2E8F0', 60, 560 + i * 150, 780, 120); T(x, 100, 634 + i * 150, 34, '#0F172A', 600); T('Offline 40 min', 590, 634 + i * 150, 30, '#DC2626', 700); });
+    }
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+  function wfText(kind, name) {
+    if (kind === 'csv') return '\uFEFFTime,Site,Requests,Done,Late\r\n19:00,KH,62,60,2\r\n20:00,KH,71,69,2\r\n21:00,VN,58,57,1\r\n22:00,VN,64,55,9\r\n';
+    var body = 'BT /F1 22 Tf 60 760 Td (' + name.replace(/\.pdf$/, '') + ') Tj /F1 13 Tf 0 -40 Td (1. Open requests are written on the board) Tj 0 -24 Td (2. Next lead checked line 2) Tj 0 -24 Td (3. Router room B restarted at 02:40) Tj ET';
+    var ob = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', '<</Length ' + body.length + '>>\nstream\n' + body + '\nendstream', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+    var o = '%PDF-1.4\n', at0 = [];
+    ob.forEach(function (x, i) { at0.push(o.length); o += (i + 1) + ' 0 obj\n' + x + '\nendobj\n'; });
+    var xr = o.length; o += 'xref\n0 6\n0000000000 65535 f \n' + at0.map(function (n) { return ('0000000000' + n).slice(-10) + ' 00000 n \n'; }).join('') + 'trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n' + xr + '\n%%EOF';
+    return o;
+  }
+  /** { parts: [base64], thumb, size } · File ដែលអ្នកប្រើ Demo ដាក់ បាត់ពេលបើកទំព័រឡើងវិញ */
+  function wfData(f) {
+    var m = wfMem[f.id];
+    if (!m && f.art) {
+      if (f.kind === 'img') { var u = wfArt(f.art, 900, 1200); m = { parts: [u.split(',')[1]], thumb: wfArt(f.art, 240, 320) }; }
+      else m = { parts: [btoa(unescape(encodeURIComponent(wfText(f.art, f.name))))], thumb: '' };
+      m.size = Math.floor(m.parts[0].replace(/=+$/, '').length * 3 / 4); wfMem[f.id] = m;
+    }
+    return m || null;
+  }
+  function wfOf(repId) { return wfDb().filter(function (f) { return f.repId === repId; }); }
+  function wfOutD(f) { var o = { id: f.id, name: f.name, kind: f.kind, ext: f.ext, size: f.size }, m; if (f.gone) o.gone = 1; else if (f.kind === 'img') { m = wfData(f); if (m && m.thumb) o.thumb = m.thumb; } return o; }
+  function wfFindD(id) { var f = wfDb().filter(function (x) { return x.id === id; })[0]; if (!f) throw E('FILE_NOT_FOUND', 'File not found'); return f; }
+  function wfDropD(test) { db.wf = wfDb().filter(function (f) { if (!test(f)) return true; delete wfMem[f.id]; return false; }); }
+  function wfAttachD(me, ids, repId) {
+    if (!Array.isArray(ids)) return 0;
+    if (ids.length > 10) throw E('TOO_MANY_FILES', 'Up to 10 photos and files in one report');
+    ids.forEach(function (id) { var f = wfDb().filter(function (x) { return x.id === id; })[0], m = f && wfMem[id]; if (!f || f.empId !== me.id || (f.repId && f.repId !== repId) || (!f.repId && (!m || m.parts.length < f.total))) throw E('FILE_GONE', 'A photo or file did not upload completely. Remove it and add it again'); });
+    return ids.length;
+  }
+  function wfMonthsD() {
+    var cur = today().slice(0, 7), m = {}, rows = wfDb();
+    rows.forEach(function (f) { if (!f.repId || f.gone) return; var b = m[f.month] = m[f.month] || { month: f.month, photos: 0, files: 0, bytes: 0 }; b[f.kind === 'img' ? 'photos' : 'files']++; b.bytes += f.size; });
+    for (var k = 1; k < 5; k++) { var mm = shiftMonth(cur, -k); if ((db.wfGone || []).indexOf(mm) === -1 && !m[mm]) m[mm] = { month: mm, photos: 96 - k * 11, files: 34 - k * 4, bytes: (96 - k * 11) * 318000 + (34 - k * 4) * 742000 }; }
+    return { months: Object.keys(m).sort().reverse().map(function (x) { return m[x]; }), current: cur };
+  }
   function wrOutD(r, full) {
     var e = empById(r.empId) || {}, o = { id: r.id, type: r.type, period: r.period, status: r.status, at: r.at, editedAt: r.editedAt, lastAt: r.lastAt, name: e.name || '—', role: ROLE_LABEL[roleOf(e)] || '', seenBy: r.seenBy, n: r.thread.length,
-      issues: !!r.issues, preview: String(r.done).split('\n')[0].slice(0, 160), position: e.position, site: e.site || '', team: e.team || '', staffId: e.staffId || '', avatar: e.avatar || '', initials: initials(e.name || '?') };
-    if (full) { o.done = r.done; o.issues = r.issues; o.plan = r.plan; o.thread = r.thread.map(function (x) { return { a: x.a, by: x.by, role: x.role, at: x.at, text: x.text, st: x.st || '' }; }); }
+      issues: !!r.issues, preview: String(r.done).split('\n')[0].slice(0, 160), position: e.position, site: e.site || '', team: e.team || '', staffId: e.staffId || '', avatar: e.avatar || '', initials: initials(e.name || '?'),
+      nf: wfOf(r.id).filter(function (f) { return !f.gone; }).length };
+    if (full) { o.files = wfOf(r.id).map(wfOutD); o.done = r.done; o.issues = r.issues; o.plan = r.plan; o.thread = r.thread.map(function (x) { return { a: x.a, by: x.by, role: x.role, at: x.at, text: x.text, st: x.st || '' }; }); }
     return o;
   }
   /** v4.10: ក្រុមរបាយការណ៍ = តំណែង | ក្រុម | Site (ប្រចាំថ្ងៃ បូកវេន) */
@@ -9677,7 +9782,7 @@ var Mock = (function () {
   function wrMineD(c) {
     var d0 = today(), rows = wrDb().filter(function (r) { return r.empId === c.emp.id && !r.deleted; }).sort(function (a, b) { return String(b.lastAt).localeCompare(a.lastAt); });
     var now0 = {}; WR_T_D.forEach(function (t) { now0[t] = wrNowD(t, d0); });
-    return { types: wrTypesD(c.emp), due: wrDueD(c), team: wrTeamD(c.emp), unit: { position: c.emp.position, team: c.emp.team || '', site: c.emp.site || '' }, now: now0, today: d0, list: rows.map(function (r) { return wrOutD(r, false); }) };
+    return { types: wrTypesD(c.emp), due: wrDueD(c), team: wrTeamD(c.emp), unit: { position: c.emp.position, team: c.emp.team || '', site: c.emp.site || '' }, now: now0, today: d0, files: { max: 10, size: 5242880, part: WF_PART_D, ext: WF_EXT_D }, list: rows.map(function (r) { return wrOutD(r, false); }) };
   }
   function wrFindD(id) { var r = wrDb().filter(function (x) { return x.id === id && !x.deleted; })[0]; if (!r) throw E('NOT_FOUND', 'Report not found'); return r; }
   function wrNewD(c) { if (c.perms.indexOf('wrReview') === -1) return 0; return wrDb().filter(function (r) { return !r.deleted && r.status === 'NEW' && wrCanD(c.emp, empById(r.empId)); }).length; }
@@ -9714,12 +9819,57 @@ var Mock = (function () {
     return { notes: rows.map(mnOutD), max: 300, colors: ['', 'amber', 'blue', 'green', 'rose', 'violet'] };
   }
   function longD(v, max) { return String(v === undefined || v === null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').trim().slice(0, max); }
-  Object.assign(ACTS, { wrMine: 'wrSend', wrSave: 'wrSend', wrDelete: 'wrSend', wrGet: '', wrReply: '', wrList: 'wrReview', wrRulesSave: 'secrets',
+  Object.assign(ACTS, { wrUpload: 'wrSend', wrFile: '', wrFileDelete: 'secrets', wrFilesMonths: 'secrets', wrFilesDelete: 'secrets', wrMine: 'wrSend', wrSave: 'wrSend', wrDelete: 'wrSend', wrGet: '', wrReply: '', wrList: 'wrReview', wrRulesSave: 'secrets',
     fbMine: 'fbSend', fbPost: 'fbSend', fbAdd: 'fbSend', fbList: 'fbRead', fbGet: 'fbRead', fbReply: 'fbRead', fbHide: 'secrets', fbRulesSave: 'secrets',
     myNotes: '', myNoteSave: '', myNotePin: '', myNoteDelete: '' });
-  CONFIRM.wrRulesSave = 1; CONFIRM.fbRulesSave = 1; CONFIRM.fbHide = 1; CONFIRM.uaSave = 1;
+  CONFIRM.wrFileDelete = 1; CONFIRM.wrFilesDelete = 1; CONFIRM.wrRulesSave = 1; CONFIRM.fbRulesSave = 1; CONFIRM.fbHide = 1; CONFIRM.uaSave = 1;
   Object.assign(H, {
     wrMine: function (c) { return wrMineD(c); },
+    wrUpload: function (c, d) {
+      var me = c.emp, part = +d.part || 0, raw = String(d.data || '').replace(/^data:[^,]*,/, '');
+      if (!wrTypesD(me).length) throw E('NO_PERMISSION', 'Your role does not send reports');
+      if (!raw || raw.length > 699056) throw E('FILE_TOO_BIG', 'This file is too large');
+      if (part) {
+        var f0 = wfFindD(d.id), m0 = wfMem[f0.id];
+        if (f0.empId !== me.id || f0.repId || !m0) throw E('FILE_NOT_FOUND', 'File not found');
+        if (part === m0.parts.length) m0.parts.push(raw);
+        return { id: f0.id, part: m0.parts.length, done: m0.parts.length >= f0.total };
+      }
+      var img = d.kind === 'img', nm = String(d.name || '').replace(/^.*[\\\/]/, '').replace(/[\u0000-\u001F<>:"|?*\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '').trim(), ext = img ? 'jpg' : (/\.([A-Za-z0-9]{1,8})$/.exec(nm) || ['', ''])[1].toLowerCase();
+      if (!img && WF_EXT_D.indexOf(ext) === -1) throw E('BAD_FILE_TYPE', 'This file type is not allowed. Use a photo, PDF, Excel, Word, PowerPoint, CSV or text file');
+      if (!(+d.size > 0)) throw E('FILE_EMPTY', 'This file is empty');
+      if (+d.size > 5242880) throw E('FILE_TOO_BIG', 'This file is too large (up to 5 MB)');
+      var h0 = atob(raw.slice(0, 1400)), okType = img ? h0.slice(0, 2) === '\xFF\xD8' : ext === 'pdf' ? h0.indexOf('%PDF-') !== -1 : /^(xlsx|docx|pptx)$/.test(ext) ? /^(PK\x03\x04|\xD0\xCF\x11\xE0)/.test(h0) : true;
+      if (!okType) throw E('BAD_FILE_TYPE', img ? 'Please choose a photo' : 'This file does not look like a .' + ext + ' file');
+      var f = { id: 'F' + tok(10), repId: '', empId: me.id, name: (nm.replace(/\.[A-Za-z0-9]{1,8}$/, '').slice(0, 90) || (img ? 'photo' : 'file')) + '.' + ext, kind: img ? 'img' : 'file', ext: ext, size: +d.size, month: today().slice(0, 7), total: +d.total || 1 };
+      wfDb().push(f); wfMem[f.id] = { parts: [raw], thumb: d.thumb || (img ? 'data:image/jpeg;base64,' + raw : '') };
+      return { id: f.id, part: 1, done: f.total === 1 };
+    },
+    wrFile: function (c, d) {
+      var f = wfFindD(d.id), r = f.repId ? wrFindD(f.repId) : null, ok = r ? r.empId === c.emp.id || wrCanD(c.emp, empById(r.empId)) : f.empId === c.emp.id;
+      if (!ok) throw E('FILE_NOT_FOUND', 'File not found');
+      if (f.gone) throw E('FILE_DELETED', 'The System Admin deleted this file to save space');
+      var m = wfData(f), p = +d.part || 0;
+      if (!m || !m.parts[p]) throw E('FILE_NOT_FOUND', 'File not found');
+      return { id: f.id, name: f.name, kind: f.kind, ext: f.ext, size: f.size, part: p, total: m.parts.length, data: m.parts[p] };
+    },
+    wrFileDelete: function (c, d) {
+      var f = wfFindD(d.id), r = wrFindD(f.repId);
+      if (!f.gone) { f.gone = 1; delete wfMem[f.id]; audit(c, 'WRFILE_DELETE', f.empId, WR_LBL_D[r.type] + ' · ' + r.period + ' · ' + f.name); }
+      return { report: wrOutD(r, true), me: 'reviewer' };
+    },
+    wrFilesMonths: function () { return wfMonthsD(); },
+    wrFilesDelete: function (c, d) {
+      var why = needWhy(d.reason), cur = today().slice(0, 7), months = [].concat(d.months || []).map(String).filter(function (m) { return /^\d{4}-\d{2}$/.test(m); });
+      if (!months.length) throw E('MISSING', 'Please choose at least one month');
+      if (months.indexOf(cur) !== -1 && !d.current) throw E('BAD_MONTH', 'Tick "Include this month" to delete the files of this month too');
+      var n = 0, b = 0;
+      wfMonthsD().months.forEach(function (m) { if (months.indexOf(m.month) !== -1) { n += m.photos + m.files; b += m.bytes; } });
+      wfDb().forEach(function (f) { if (f.repId && !f.gone && months.indexOf(f.month) !== -1) { f.gone = 1; delete wfMem[f.id]; } });
+      db.wfGone = (db.wfGone || []).concat(months);
+      audit(c, 'WRFILES_DELETE', months.join(', '), n + ' files · ' + (b / 1048576).toFixed(1) + ' MB · ' + why);
+      return Object.assign(wfMonthsD(), { deleted: n, bytes: b });
+    },
     wrSave: function (c, d) {
       var me = c.emp, d0 = today(), now0 = new Date().toISOString(), type = WR_T_D.indexOf(d.type) !== -1 ? d.type : '';
       var done = longD(d.done, 2000), issues = longD(d.issues, 2000), plan = longD(d.plan, 2000);
@@ -9728,6 +9878,8 @@ var Mock = (function () {
         var r = wrFindD(d.id);
         if (r.empId !== me.id) throw E('NOT_FOUND', 'Report not found');
         if (r.status !== 'NEW') throw E('REPORT_READ', 'Your manager already opened this report. Add a comment instead');
+        wfAttachD(me, d.files, r.id);
+        if (Array.isArray(d.files)) { wfDropD(function (f) { return f.repId === r.id && !f.gone && d.files.indexOf(f.id) === -1; }); wfDb().forEach(function (f) { if (d.files.indexOf(f.id) !== -1) f.repId = r.id; }); }
         Object.assign(r, { done: done, issues: issues, plan: plan, editedAt: now0, lastAt: now0 }); audit(c, 'WREPORT_EDIT', r.id, WR_LBL_D[r.type] + ' · ' + r.period);
         return wrMineD(c);
       }
@@ -9738,16 +9890,18 @@ var Mock = (function () {
       var unit = wrUnitD(me), shift = wrShiftD(me, type, d.period), mate = wrDb().filter(function (x) { return x.empId !== me.id && wrCoversD(x, unit, shift, type, d.period); })[0];
       if (mate) { var mn = (empById(mate.empId) || {}).name || '—'; throw E('TEAM_SENT', mn + ' already sent this report for your team', { by: mn }); }
       var nr = { id: 'WR' + tok(8), empId: me.id, type: type, period: d.period, done: done, issues: issues, plan: plan, status: 'NEW', at: now0, editedAt: '', seenBy: '', thread: [], lastAt: now0, unit: unit, shift: shift };
-      wrDb().push(nr); audit(c, 'WREPORT_SEND', nr.id, WR_LBL_D[type] + ' · ' + d.period);
+      var nf = wfAttachD(me, d.files, nr.id);
+      wfDb().forEach(function (f) { if (nf && d.files.indexOf(f.id) !== -1) f.repId = nr.id; });
+      wrDb().push(nr); audit(c, 'WREPORT_SEND', nr.id, WR_LBL_D[type] + ' · ' + d.period + (nf ? ' · ' + nf + (nf === 1 ? ' file' : ' files') : ''));
       var to = db.emps.filter(function (x) { return wrCanD(x, me); }), ids = to.filter(function (x) { return roleOf(x) !== 'SUPER_ADMIN'; });
-      (ids.length ? ids : to).forEach(function (x) { notify(x.id, WR_LBL_D[type] + ' · ' + me.name, (issues ? 'Needs help · ' : '') + done.split('\n')[0].slice(0, 140), '/admin/wreports?id=' + nr.id, 'WREPORT'); });
+      (ids.length ? ids : to).forEach(function (x) { notify(x.id, WR_LBL_D[type] + ' · ' + me.name, (issues ? 'Needs help · ' : '') + (nf ? '📎 ' + nf + ' · ' : '') + done.split('\n')[0].slice(0, 140), '/admin/wreports?id=' + nr.id, 'WREPORT'); });
       return wrMineD(c);
     },
     wrDelete: function (c, d) {
       var r = wrFindD(d.id);
       if (r.empId !== c.emp.id) throw E('NOT_FOUND', 'Report not found');
       if (r.status !== 'NEW') throw E('REPORT_READ', 'Your manager already opened this report, so it cannot be deleted');
-      r.deleted = true; audit(c, 'WREPORT_DELETE', r.id, WR_LBL_D[r.type] + ' · ' + r.period);
+      r.deleted = true; wfDropD(function (f) { return f.repId === r.id; }); audit(c, 'WREPORT_DELETE', r.id, WR_LBL_D[r.type] + ' · ' + r.period);
       return wrMineD(c);
     },
     wrGet: function (c, d) {
@@ -11859,7 +12013,7 @@ Object.assign(L.en, {
   st_notify: "Notifications", st_notify_d: "Telegram bot and phone notifications",
   st_approvals: "Who approves", st_approvals_d: "Approval levels for each role",
   st_roles: "Roles & permissions", st_roles_d: "Tick what each role can do",
-  st_photos: "Photos", st_photos_d: "Delete photos and choose how long to keep them",
+  st_photos: "Photos & files", st_photos_d: "Delete check-in photos and report files, choose how long photos stay",
   st_storage: "Storage & clean-up", st_storage_d: "Database size and deleting old data",
   st_backup: "Backup", st_backup_d: "Excel download and daily Google Sheet backup",
   st_colors: "Roster colors", st_colors_d: "Colors of the roster codes",
@@ -11898,7 +12052,7 @@ Object.assign(L.en, {
   sto_of: "used of {s}",
   sto_plan: "Cloudflare plan",
   sto_plan_d: "The System Admin is told at 60%, 80% and 95%.",
-  sto_photos: "{n} photos · {s}",
+  sto_photos: "{n} photos and files · {s}",
   sto_audit: "{n} log rows",
   sto_high: "The database is getting full. Download a backup, then delete old photos or old months below.",
   sto_tip: "Photos take most of the space. Keeping 3 months of photos is usually enough.",
@@ -12216,7 +12370,7 @@ Object.assign(L.vi, {
   st_notify: "Thông báo", st_notify_d: "Bot Telegram và thông báo trên điện thoại",
   st_approvals: "Ai duyệt", st_approvals_d: "Cấp duyệt cho từng vai trò",
   st_roles: "Vai trò & quyền", st_roles_d: "Đánh dấu việc mỗi vai trò được làm",
-  st_photos: "Ảnh", st_photos_d: "Xóa ảnh và chọn thời gian giữ ảnh",
+  st_photos: "Ảnh và tệp", st_photos_d: "Xóa ảnh chấm công và tệp báo cáo, chọn thời gian giữ ảnh",
   st_storage: "Dung lượng & dọn dẹp", st_storage_d: "Kích thước Database và xóa dữ liệu cũ",
   st_backup: "Sao lưu", st_backup_d: "Tải Excel và sao lưu Google Sheet mỗi ngày",
   st_colors: "Màu lịch ca", st_colors_d: "Màu của các mã lịch ca",
@@ -12252,7 +12406,7 @@ Object.assign(L.vi, {
   sto_of: "đã dùng trên {s}",
   sto_plan: "Gói Cloudflare",
   sto_plan_d: "Quản trị hệ thống được báo khi đạt 60%, 80% và 95%.",
-  sto_photos: "{n} ảnh · {s}",
+  sto_photos: "{n} ảnh và tệp · {s}",
   sto_audit: "{n} dòng nhật ký",
   sto_high: "Database sắp đầy. Hãy tải bản sao lưu, rồi xóa ảnh cũ hoặc các tháng cũ bên dưới.",
   sto_tip: "Ảnh chiếm nhiều chỗ nhất. Giữ ảnh 3 tháng thường là đủ.",
@@ -12715,7 +12869,7 @@ Object.assign(L.en, {
   sg_title: "How Storage & Clean-up works",
   sg_what: "The server keeps up to 1 GB of data. This page shows how much is used and lets you delete old months to free space.",
   sg_w_photos: "Photos",
-  sg_w_photos_d: "Check-in photos take most of the space. They are deleted by themselves after the months set in Photo settings.",
+  sg_w_photos_d: "Check-in photos take most of the space. They are deleted by themselves after the months set in Photo settings. Report photos and files stay until you delete them there.",
   sg_w_att: "Check-ins, roster, requests",
   sg_w_att_d: "Small. Keep them as long as you like and delete only very old months.",
   sg_w_log: "Activity log",
@@ -12893,7 +13047,7 @@ Object.assign(L.vi, {
   sg_title: "Lưu trữ & Dọn dẹp hoạt động thế nào",
   sg_what: "Máy chủ chứa tối đa 1 GB dữ liệu. Trang này cho biết đã dùng bao nhiêu và cho phép xóa các tháng cũ để giải phóng chỗ.",
   sg_w_photos: "Ảnh",
-  sg_w_photos_d: "Ảnh chấm công chiếm nhiều chỗ nhất. Ảnh tự xóa sau số tháng đặt trong Cài đặt ảnh.",
+  sg_w_photos_d: "Ảnh chấm công chiếm nhiều chỗ nhất. Ảnh tự xóa sau số tháng đặt trong Cài đặt ảnh. Ảnh và tệp báo cáo được giữ đến khi bạn xóa ở đó.",
   sg_w_att: "Chấm công, lịch ca, đơn",
   sg_w_att_d: "Nhỏ. Giữ bao lâu tùy ý, chỉ xóa các tháng rất cũ.",
   sg_w_log: "Nhật ký hoạt động",
@@ -14589,7 +14743,7 @@ Object.assign(IC, {
   anon: '<path d="M3 3l18 18"/><path d="M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.6 3.2M6.6 7.6A17 17 0 0 0 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/><path d="M9.9 10a3 3 0 0 0 4.2 4.2"/>'
 });
 Object.assign(NTYPE, { WREPORT: ['report', 'info'], FEEDBACK: ['chat', 'vio'], MYNOTE: ['note', 'warn'] });
-CONFIRM_ACTS.wrRulesSave = 1; CONFIRM_ACTS.fbRulesSave = 1; CONFIRM_ACTS.fbHide = 1;
+CONFIRM_ACTS.wrFileDelete = 1; CONFIRM_ACTS.wrFilesDelete = 1; CONFIRM_ACTS.wrRulesSave = 1; CONFIRM_ACTS.fbRulesSave = 1; CONFIRM_ACTS.fbHide = 1;
 NAV_ADMIN.splice(5, 0, ['/admin/wreports', 'report', 'nav_wreports', 'wrReview'], ['/admin/feedback', 'chat', 'nav_feedback', 'fbRead']);
 SET_TABS.splice(SET_TABS.map(function (x) { return x.id; }).indexOf('roles') + 1, 0, { id: 'wrfb', ic: 'report' });
 PAGES['/admin/settings/wrfb'] = { title: 'nav_settings', perm: 'settings', render: settingsPage, swap: settingsSwap };
@@ -14872,7 +15026,7 @@ ACT.rpSend = function (btn) {
         S.fbCur = d.item; openSheet(fbSheetHtml(d.item, d.sa)); fbrLoad(S.rid);
       } else {
         var w = await call('wrReply', { id: cur.id, text: text, status: st });
-        S.wrCur = w.report; openSheet(wrSheetHtml(w.report, w.me));
+        S.wrCur = w.report; S.wrMe = w.me; openSheet(wrSheetHtml(w.report, w.me));
         if (S.route === '/admin/wreports') wrrLoad(S.rid); else if (S.route === '/wreports') wrMineLoad(S.rid);
       }
       toast(t('rp_sent'));
@@ -14883,6 +15037,246 @@ ACT.fbHide = function (btn) {
   ask({ title: t('fb_hide_q'), text: esc(t('fb_hide_txt')), ok: t('fb_hide'), danger: true }).then(function (ok) {
     if (!ok) return;
     call('fbHide', Object.assign({ id: btn.dataset.id }, S.fbF)).then(function (d) { S.fbr = d; closeSheet(); fbrDraw(); toast(t('fb_hidden')); }, handleErr);
+  });
+};
+
+/* =====================================================================
+ *  v4.11: រូបភាព និង File ក្នុងរបាយការណ៍ការងារ
+ *  · រូប៖ បង្រួមលើទូរស័ព្ទ (≤ 500 KB) · File៖ PDF, Excel, Word, PowerPoint, CSV, Text ≤ 5 MB
+ *  · ផ្ញើម្តងមួយផ្នែក ពេលជ្រើស (មុនចុចផ្ញើរបាយការណ៍) · បណ្តាញដាច់ → សាកម្តងទៀតដោយខ្លួនឯង
+ * ===================================================================== */
+var WF_ACCEPT = '.pdf,.xlsx,.xls,.csv,.docx,.doc,.pptx,.ppt,.txt,application/pdf,text/plain,text/csv,application/vnd.ms-excel,application/msword,application/vnd.ms-powerpoint,' +
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation';
+var WF_MIME = { pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', csv: 'text/csv', txt: 'text/plain', doc: 'application/msword', ppt: 'application/vnd.ms-powerpoint',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+var WF = {
+  items: [], n: 0, run: 0, busy: false, wait: [],
+  lim: function () { return (S.wrm && S.wrm.files) || { max: 10, size: 5242880, part: 524288, ext: ['pdf', 'xlsx', 'docx', 'pptx', 'xls', 'doc', 'ppt', 'csv', 'txt'] }; },
+  start: function (files) {
+    WF.run++; WF.busy = false; WF.wait = [];
+    WF.items = (files || []).filter(function (f) { return !f.gone; }).map(function (f) { return { k: f.id, id: f.id, kind: f.kind, name: f.name, ext: f.ext, size: f.size, thumb: f.thumb || '', st: 'ok', pct: 100 }; });
+  },
+  stop: function () { WF.run++; WF.busy = false; WF.items = []; WF.flush(); },
+  ids: function () { return WF.items.map(function (x) { return x.id; }); },
+  sz: function (b) { return fmtBytes(Math.max(1024, +b || 0)); },
+  ext: function (name) { var m = /\.([a-z0-9]{1,8})$/i.exec(String(name || '')); return m ? m[1].toLowerCase() : ''; },
+  tag: function (ext) { var c = String(ext).slice(0, 3); return '<span class="wf-ext ' + esc(c) + '" aria-hidden="true">' + esc(String(ext).toUpperCase()) + '</span>'; },
+  add: function (list) {
+    var lim = WF.lim(), over = false;
+    Array.prototype.forEach.call(list || [], function (f) {
+      if (WF.items.length >= lim.max) { over = true; return; }
+      var img = /^image\//.test(f.type || '') || /\.(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(f.name || ''), ext = WF.ext(f.name);
+      if (/svg/.test(f.type || '') || (!img && lim.ext.indexOf(ext) === -1)) { toast(t('wf_bad_type', { n: f.name }), 'warn'); return; }
+      if (!f.size) { toast(t('e_FILE_EMPTY'), 'warn'); return; }
+      if (!img && f.size > lim.size) { toast(t('wf_too_big', { n: f.name, s: Math.round(lim.size / 1048576) }), 'warn'); return; }
+      WF.items.push({ k: 'L' + (++WF.n), id: '', kind: img ? 'img' : 'file', name: f.name || (img ? 'photo.jpg' : 'file'), ext: img ? 'jpg' : ext, size: f.size, file: f, st: 'wait', pct: 0 });
+    });
+    if (over) toast(t('wf_too_many', { m: lim.max }), 'warn');
+    WF.draw(); WF.pump();
+  },
+  /** រូបពីកាមេរ៉ា 3–12 MB → JPEG ≤ 500 KB (អក្សរក្នុង Screenshot នៅអានបាន) + រូបតូច */
+  shrink: function (file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), im = new Image(), bad = function () { URL.revokeObjectURL(url); var e = new Error('photo'); e.code = 'wf_photo'; rej(e); };
+      im.onload = function () {
+        try {
+          var w = im.naturalWidth, h = im.naturalHeight, max = 500 * 1024 * 4 / 3, data = '', q = 0.84, k = Math.min(1, 2560 / Math.max(w, h), Math.sqrt(2600000 / (w * h)));
+          if (!w || !h) return bad();
+          var draw = function (cw, ch) {
+            var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(cw)); c.height = Math.max(1, Math.round(ch));
+            var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+            return c;
+          };
+          for (var i = 0; i < 4; i++) {
+            var c = draw(w * k, h * k);
+            for (q = 0.84; q > 0.45; q -= 0.12) { data = c.toDataURL('image/jpeg', q); if (data.length <= max) break; }
+            if (data.length <= max) break;
+            k *= 0.75;
+          }
+          if (data.length > max || data.indexOf('data:image/jpeg') !== 0) return bad();
+          var tk = Math.min(1, 260 / Math.min(w, h), 700 / Math.max(w, h)), tc = draw(w * tk, h * tk), th = '';
+          for (q = 0.74; q > 0.2; q -= 0.12) { th = tc.toDataURL('image/jpeg', q); if (th.length < 38000) break; }
+          URL.revokeObjectURL(url);
+          res({ data: data, thumb: th.length < 39000 ? th : '' });
+        } catch (e) { bad(); }
+      };
+      im.onerror = bad;
+      im.src = url;
+    });
+  },
+  b64: function (blob) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(String(fr.result).replace(/^data:[^,]*,/, '')); };
+      fr.onerror = function () { var e = new Error('read'); e.code = 'wf_read'; rej(e); };
+      fr.readAsDataURL(blob);
+    });
+  },
+  /** ផ្ញើម្តងមួយ File តាមលំដាប់ */
+  pump: function () {
+    if (WF.busy) return;
+    var x = WF.items.filter(function (i) { return i.st === 'wait'; })[0], run = WF.run;
+    if (!x) { WF.flush(); return; }
+    WF.busy = true; x.st = 'up'; x.err = ''; WF.draw();
+    var alive = function () { return run === WF.run && WF.items.indexOf(x) !== -1; };
+    WF.send(x, alive).then(function () { x.st = 'ok'; x.pct = 100; x.file = null; }, function (e) {
+      x.st = 'bad'; x.err = e && e.code === 'wf_photo' ? t('wf_photo_bad') : e && e.code === 'wf_read' ? t('wf_read_bad') : errText(e);
+      if (alive() && /^(AUTH|IDLE|SIGNED_ELSEWHERE|DEVICE_LOCKED|ACCOUNT_OFF|INACTIVE)$/.test((e && e.code) || '')) handleErr(e);
+      else if (alive() && e && e.code !== 'GONE') toast(x.name + ': ' + x.err, 'bad');
+    }).then(function () {
+      if (run !== WF.run) return;
+      WF.busy = false; WF.draw(); WF.pump();
+    });
+  },
+  send: async function (x, alive) {
+    var P = WF.lim().part, gone = function () { var e = new Error('gone'); e.code = 'GONE'; return e; }, parts, thumb = '';
+    if (x.kind === 'img') {
+      if (!x.jpg) { x.jpg = await WF.shrink(x.file); x.thumb = x.jpg.thumb || x.jpg.data; }
+      if (!alive()) throw gone();
+      var raw = x.jpg.data.replace(/^data:[^,]*,/, '');
+      x.size = raw.length / 4 * 3 - (/==$/.test(raw) ? 2 : /=$/.test(raw) ? 1 : 0);
+      thumb = x.jpg.thumb; parts = [raw];
+      PV.full[PV.key(x.k, 'wf')] = { dataUrl: x.jpg.data, name: x.name, size: x.size }; PV.keys.push(PV.key(x.k, 'wf'));
+      WF.draw();
+    } else {
+      parts = [];
+      for (var o = 0; o < x.file.size; o += P) parts.push(x.file.slice(o, o + P));
+    }
+    for (var i = x.id ? x.next || 0 : 0; i < parts.length; i++) {
+      var data = typeof parts[i] === 'string' ? parts[i] : await WF.b64(parts[i]);
+      var d = i ? { id: x.id, part: i, data: data } : { kind: x.kind, name: x.name, size: x.size, total: parts.length, thumb: thumb, data: data }, r = null;
+      for (var tr = 0; !r; tr++) {
+        if (!alive()) throw gone();
+        try { r = await call('wrUpload', d, { quiet: true, ms: 90000 }); }
+        catch (e) { if ((e.code !== 'NETWORK' && e.code !== 'BUSY') || tr >= 3) throw e; await new Promise(function (ok) { setTimeout(ok, 1500 * (tr + 1)); }); }
+      }
+      x.id = r.id; x.next = i + 1; x.pct = Math.round(100 * (i + 1) / parts.length);
+      WF.draw();
+    }
+  },
+  flush: function () { var w = WF.wait; WF.wait = []; w.forEach(function (f) { f(); }); },
+  /** រង់ចាំផ្ញើចប់ មុនរក្សាទុករបាយការណ៍ · false = មាន File ដែលផ្ញើមិនបាន */
+  ready: async function () {
+    if (WF.items.some(function (x) { return x.st === 'wait' || x.st === 'up'; })) {
+      toast(t('wf_wait'), 'warn');
+      var run = WF.run;
+      await new Promise(function (ok) { WF.wait.push(ok); WF.pump(); });
+      if (run !== WF.run) return false;
+    }
+    if (WF.items.some(function (x) { return x.st !== 'ok'; })) { toast(t('wf_fix'), 'warn'); return false; }
+    return true;
+  },
+  /** បញ្ជីក្នុង Form */
+  draw: function () {
+    var box = $('#wfBox'); if (!box) return;
+    var pics = WF.items.filter(function (x) { return x.kind === 'img'; }), files = WF.items.filter(function (x) { return x.kind !== 'img'; });
+    var rm = function (x, cls) { return '<button type="button" class="' + cls + '" data-act="wfRemove" data-k="' + esc(x.k) + '" aria-label="' + esc(t('wf_remove', { n: x.name })) + '">' + icon('x', 'i-sm') + '</button>'; };
+    box.innerHTML = (pics.length ? '<div class="wf-grid" data-pv>' + pics.map(function (x) {
+      return '<div class="wf-pic ' + x.st + '"><button type="button" class="ph-th" data-act="viewPhoto" data-ok="1" data-own="1" data-log="' + esc(x.k) + '" data-date="wf" aria-label="' + esc(x.name) + '">' + (x.thumb ? '<img src="' + esc(x.thumb) + '" alt="">' : icon('image')) + '</button>' +
+        (x.st === 'up' || x.st === 'wait' ? '<span class="wf-pct"><i style="width:' + Math.max(8, x.pct) + '%"></i></span>' : '') +
+        (x.st === 'bad' ? '<button type="button" class="wf-bad" data-act="wfRetry" data-k="' + esc(x.k) + '">' + icon('refresh', 'i-sm') + esc(t('wf_retry')) + '</button>' : '') + rm(x, 'wf-rm') + '</div>';
+    }).join('') + '</div>' : '') +
+    (files.length ? '<ul class="wf-files">' + files.map(function (x) {
+      return '<li class="wf-file ' + x.st + '">' + WF.tag(x.ext) + '<div class="grow"><div class="t1">' + esc(x.name) + '</div>' +
+        (x.st === 'bad' ? '<div class="t2 bad">' + esc(x.err || '') + '</div>' : '<div class="t2 num">' + esc(WF.sz(x.size)) + (x.st === 'ok' ? '' : ' · ' + (x.st === 'wait' ? esc(t('wf_waiting')) : x.pct + '%')) + '</div>') +
+        (x.st === 'up' ? '<div class="wf-bar"><i style="width:' + Math.max(4, x.pct) + '%"></i></div>' : '') + '</div>' +
+        (x.st === 'bad' ? '<button type="button" class="btn ghost sm" data-act="wfRetry" data-k="' + esc(x.k) + '">' + icon('refresh', 'i-sm') + esc(t('wf_retry')) + '</button>' : '') + rm(x, 'btn ghost sm icon') + '</li>';
+    }).join('') + '</ul>' : '');
+  },
+  /** រូប និង File ក្នុងរបាយការណ៍ដែលបានផ្ញើ */
+  html: function (files) {
+    if (!files || !files.length) return '';
+    var pics = files.filter(function (f) { return f.kind === 'img' && !f.gone; }), rest = files.filter(function (f) { return f.kind !== 'img' || f.gone; }), sa = can('secrets');
+    return '<div class="wr-sec"><h4>' + icon('clip', 'i-sm') + ' ' + esc(t('wf_title')) + '</h4>' +
+      (pics.length ? '<div class="wf-grid" data-pv>' + pics.map(function (f) {
+        return '<div class="wf-pic"><button type="button" class="ph-th" data-act="viewPhoto" data-ok="1" data-log="' + esc(f.id) + '" data-date="wf" aria-label="' + esc(t('photo') + ' · ' + f.name) + '">' + (f.thumb ? '<img src="' + esc(f.thumb) + '" alt="">' : icon('image')) + '</button></div>';
+      }).join('') + '</div>' : '') +
+      (rest.length ? '<ul class="wf-files">' + rest.map(function (f) {
+        if (f.gone) return '<li class="wf-file gone">' + WF.tag(f.ext) + '<div class="grow"><div class="t1">' + esc(f.name) + '</div><div class="t2">' + esc(t('wf_gone')) + '</div></div></li>';
+        return '<li class="wf-file' + (sa ? ' sa' : '') + '">' + WF.tag(f.ext) + '<div class="grow"><div class="t1">' + esc(f.name) + '</div><div class="t2 num">' + esc(WF.sz(f.size)) + '</div></div>' +
+          '<button type="button" class="btn ghost sm" data-act="wfGet" data-id="' + esc(f.id) + '" aria-label="' + esc(t('wf_get') + ' · ' + f.name) + '">' + icon('download', 'i-sm') + '<span>' + esc(t('wf_get')) + '</span></button>' +
+          (sa ? '<button type="button" class="btn ghost sm icon danger-t" data-act="wfDel" data-id="' + esc(f.id) + '" aria-label="' + esc(t('wf_del') + ' · ' + f.name) + '">' + icon('trash', 'i-sm') + '</button>' : '') + '</li>';
+      }).join('') + '</ul>' : '') + (sa && pics.length ? '<small class="hint">' + esc(t('wf_sa_hint')) + '</small>' : '') + '</div>';
+  },
+  fetchAll: async function (id) {
+    var out = [], total = 1, r = null;
+    for (var i = 0; i < total; i++) {
+      for (var tr = 0, ok = false; !ok; tr++) {
+        try { r = await call('wrFile', { id: id, part: i }, { quiet: true, ms: 90000 }); ok = true; }
+        catch (e) { if (e.code !== 'NETWORK' || tr >= 2) throw e; await new Promise(function (go) { setTimeout(go, 1200); }); }
+      }
+      total = r.total; out.push(r.data);
+    }
+    return { r: r, parts: out };
+  },
+  photo: function (id) { return WF.fetchAll(id).then(function (x) { return { dataUrl: 'data:image/jpeg;base64,' + x.parts.join(''), name: x.r.name, size: x.r.size }; }); },
+  bytes: function (b) { var s0 = atob(b), a = new Uint8Array(s0.length); for (var i = 0; i < s0.length; i++) a[i] = s0.charCodeAt(i); return a; },
+  /** System Admin លុបរូប ឬ File មួយ */
+  del: function (id) {
+    var f = ((S.wrCur && S.wrCur.files) || []).filter(function (x) { return x.id === id; })[0]; if (!f) return;
+    var back = function () { if (PV.el) PV.close(); if (S.wrCur) openSheet(wrSheetHtml(S.wrCur, S.wrMe)); };
+    ask({ title: t('wf_del_q'), text: '<b>' + esc(f.name) + '</b> · ' + esc(WF.sz(f.size)) + '<br>' + esc(t('wf_del_txt')), ok: t('wf_del'), danger: true }).then(function (ok) {
+      if (!ok) { back(); return; }
+      call('wrFileDelete', { id: id }).then(function (r) {
+        S.wrCur = r.report; S.wrMe = r.me; delete PV.full[PV.key(id, 'wf')]; back(); toast(t('wf_deleted_1'));
+        var c = ((S.wrr && S.wrr.list) || []).filter(function (x) { return x.id === r.report.id; })[0]; if (c) { c.nf = r.report.nf; wrrDraw(); }
+      }, function (e) { back(); handleErr(e); });
+    });
+  },
+  /* ---- Settings → Photos: លុបតាមខែ (System Admin) ---- */
+  monthsLoad: async function () {
+    var box = $('#wfPanel'); if (!box) return;
+    try { S.wfm = await call('wrFilesMonths', {}, { quiet: true }); } catch (e) { box.innerHTML = '<div class="note bad">' + icon('alert') + '<div>' + esc(errText(e)) + '</div></div>'; return; }
+    WF.monthsDraw();
+  },
+  monthsDraw: function () {
+    var d = S.wfm, box = $('#wfPanel'); if (!box || !d) return;
+    var max = Math.max.apply(null, [1].concat(d.months.map(function (m) { return m.bytes; }))), total = d.months.reduce(function (a, m) { return a + m.bytes; }, 0);
+    box.innerHTML = '<div class="panel-h"><h2>' + esc(t('wf_p_title')) + '</h2>' + icon('clip') + '</div><p class="small muted" style="margin-bottom:6px">' + esc(t('wf_p_sub')) + (d.months.length ? ' ' + esc(t('pm_total', { s: fmtBytes(total) })) : '') + '</p>' +
+      (d.months.length ? '<div>' + d.months.map(function (m) {
+        var cur = m.month === d.current;
+        return '<label class="pm-row"><input type="checkbox" data-wfm="' + esc(m.month) + '"' + (cur ? ' data-cur="1"' : '') + '><div class="grow"><div class="t1">' + esc(monthLabel(m.month)) + (cur ? ' <span class="pill info">' + esc(t('pm_current')) + '</span>' : '') + '</div>' +
+          '<div class="t2">' + esc(t('wf_p_count', { p: m.photos, f: m.files, s: fmtBytes(m.bytes) })) + '</div><div class="pm-bar"><i style="width:' + Math.round(100 * m.bytes / max) + '%"></i></div></div></label>';
+      }).join('') + '</div><label class="rs-opt" style="margin-top:10px"><input type="checkbox" id="wfCur"><span><b>' + esc(t('pm_cur_tick')) + '</b><small>' + esc(t('wf_p_cur_d')) + '</small></span></label>' +
+        '<button class="btn danger" data-act="wfMonthsDel" style="margin-top:12px">' + icon('trash') + esc(t('wf_p_del')) + '</button>' : emptyBox('clip', t('wf_p_none'))) +
+      '<p class="hint">' + esc(t('wf_p_note')) + '</p>';
+  }
+};
+ACT.wfPick = function (el) {
+  var lim = WF.lim();
+  if (WF.items.length >= lim.max) { toast(t('wf_too_many', { m: lim.max }), 'warn'); return; }
+  var inp = document.createElement('input');
+  inp.type = 'file'; inp.multiple = true; inp.accept = el.dataset.k === 'img' ? 'image/*' : WF_ACCEPT; inp.id = 'wfIn'; inp.hidden = true;
+  inp.onchange = function () { var fs = inp.files; inp.remove(); WF.add(fs); };
+  var old = $('#wfIn'); if (old) old.remove();
+  document.body.appendChild(inp); inp.click();
+};
+ACT.wfRemove = function (el) {
+  WF.items = WF.items.filter(function (x) { return x.k !== el.dataset.k; }); WF.draw(); // File ដែលផ្ញើរួចតែមិនភ្ជាប់ → Server លុបដោយខ្លួនឯង
+};
+ACT.wfRetry = function (el) { WF.items.forEach(function (x) { if (x.k === el.dataset.k && x.st === 'bad') x.st = 'wait'; }); WF.draw(); WF.pump(); };
+ACT.wfGet = function (btn) {
+  withBtn(btn, async function () {
+    try { var x = await WF.fetchAll(btn.dataset.id); saveBlob(new Blob(x.parts.map(WF.bytes), { type: WF_MIME[x.r.ext] || 'application/octet-stream' }), x.r.name); }
+    catch (e) { handleErr(e); }
+  });
+};
+ACT.wfDel = function (el) { WF.del(el.dataset.id); };
+document.addEventListener('change', function (ev) {
+  var tg = ev.target; if (!tg || !tg.matches) return;
+  if (tg.id === 'wfCur') $$('[data-wfm][data-cur]').forEach(function (x) { x.checked = tg.checked; });
+  if (tg.matches('[data-wfm][data-cur]') && $('#wfCur')) $('#wfCur').checked = tg.checked;
+});
+ACT.wfMonthsDel = async function (btn) {
+  var months = $$('[data-wfm]:checked').map(function (x) { return x.dataset.wfm; });
+  if (!months.length) { toast(t('pm_pick'), 'warn'); return; }
+  var pick = S.wfm.months.filter(function (m) { return months.indexOf(m.month) !== -1; }), n = pick.reduce(function (a, m) { return a + m.photos + m.files; }, 0), b = pick.reduce(function (a, m) { return a + m.bytes; }, 0);
+  var why = await ask({ title: t('wf_p_del_q', { n: n }), text: esc(months.map(monthLabel).join(', ')) + ' · ' + esc(fmtBytes(b)) + '<br>' + esc(t('wf_del_txt')), input: true, inputLabel: t('dt_why'), placeholder: t('pm_why_ph'), ok: t('wf_p_del'), danger: true });
+  if (why === null) return;
+  if (why.length < 3) { toast(t('dt_why_need'), 'warn'); return; }
+  withBtn(btn, async function () {
+    try { var r = await call('wrFilesDelete', { months: months, current: months.indexOf(S.wfm.current) !== -1, reason: why }); S.wfm = r; WF.monthsDraw(); toast(t('wf_p_deleted', { n: r.deleted, s: fmtBytes(r.bytes) })); }
+    catch (e) { handleErr(e); }
   });
 };
 
@@ -14923,7 +15317,7 @@ function wrRow(x, reviewer) {
     '<div class="t2">' + (reviewer ? esc(t('wr_t_' + x.type)) + ' · ' : '') + esc(wrPeriodLabel(x.type, x.period)) + (reviewer && x.position ? ' · ' + esc(x.position) : '') + '</div>' +
     (x.preview ? '<div class="t2 wr-prev">' + esc(x.preview) + '</div>' : '') +
     '<div class="tags">' + stPill(x.status) + (x.issues ? '<span class="pill bad">' + icon('alert', 'i-sm') + esc(t('wr_help')) + '</span>' : '') +
-    (x.n ? '<span class="pill">' + icon('chat', 'i-sm') + x.n + '</span>' : '') + '<small class="muted">' + esc(whenText(x.lastAt)) + '</small></div></div>' + icon('right') + '</li>';
+    (x.nf ? '<span class="pill" aria-label="' + esc(t('wf_n', { n: x.nf })) + '">' + icon('clip', 'i-sm') + x.nf + '</span>' : '') + (x.n ? '<span class="pill">' + icon('chat', 'i-sm') + x.n + '</span>' : '') + '<small class="muted">' + esc(whenText(x.lastAt)) + '</small></div></div>' + icon('right') + '</li>';
 }
 ACT.wrNew = function (el) {
   var d = S.wrm, type = el.dataset.t, cur = d.list.filter(function (x) { return x.type === type && x.period === d.now[type]; })[0];
@@ -14947,14 +15341,19 @@ function wrEdit(type, rep) {
     '<label class="field"><span>' + esc(t('wr_f_done')) + ' *</span><textarea class="input" id="wrD" rows="6" maxlength="2000" placeholder="' + esc(t('wr_f_done_p')) + '"' + (rep ? '' : ' autofocus') + '>' + esc(rep ? rep.done : '') + '</textarea></label>' +
     '<label class="field"><span>' + esc(t('wr_f_issues')) + '</span><textarea class="input" id="wrI" rows="3" maxlength="2000" placeholder="' + esc(t('wr_f_issues_p')) + '">' + esc(rep ? rep.issues : '') + '</textarea></label>' +
     '<label class="field"><span>' + esc(t('wr_f_plan')) + '</span><textarea class="input" id="wrN" rows="3" maxlength="2000" placeholder="' + esc(t('wr_f_plan_p')) + '">' + esc(rep ? rep.plan : '') + '</textarea></label>' +
-    '<button class="btn primary block lg" data-act="wrSend">' + icon('send') + esc(t(rep ? 'wr_save_edit' : 'wr_send')) + '</button>');
+    '<div class="field"><span>' + esc(t('wf_title')) + '</span><div class="wf-add"><button type="button" class="btn ghost" data-act="wfPick" data-k="img">' + icon('image') + esc(t('wf_add_photos')) + '</button>' +
+      '<button type="button" class="btn ghost" data-act="wfPick" data-k="file">' + icon('clip') + esc(t('wf_add_files')) + '</button></div>' +
+      '<div id="wfBox" aria-live="polite"></div><small class="hint">' + esc(t('wf_hint', { m: WF.lim().max, s: Math.round(WF.lim().size / 1048576) })) + '</small></div>' +
+    '<button class="btn primary block lg" data-act="wrSend">' + icon('send') + esc(t(rep ? 'wr_save_edit' : 'wr_send')) + '</button>', { onClose: WF.stop });
+  WF.start(rep ? rep.files : []); WF.draw();
 }
 ACT.wrSend = function (btn) {
   var done = $('#wrD').value.trim();
   if (done.length < 3) { toast(t('wr_need_done'), 'warn'); $('#wrD').focus(); return; }
   withBtn(btn, async function () {
     try {
-      var r = await call('wrSave', { id: S.wrEd.id, type: S.wrEd.type, period: $('#wrP').value, done: done, issues: $('#wrI').value, plan: $('#wrN').value });
+      if (!(await WF.ready())) return; // v4.11: រង់ចាំរូប និង File ផ្ញើចប់
+      var r = await call('wrSave', { id: S.wrEd.id, type: S.wrEd.type, period: $('#wrP').value, done: $('#wrD').value.trim(), issues: $('#wrI').value, plan: $('#wrN').value, files: WF.ids() });
       S.wrm = r; closeSheet(); wrMineDraw(); toast(t(S.wrEd.id ? 'wr_saved' : 'wr_sent'));
       if (S.home) { S.home.wrDue = r.due; }
     } catch (e) {
@@ -14968,7 +15367,7 @@ ACT.wrOpen = function (el) { wrOpen(el.dataset.id); };
 async function wrOpen(id) {
   try {
     var d = await call('wrGet', { id: id });
-    S.wrCur = d.report;
+    S.wrCur = d.report; S.wrMe = d.me;
     openSheet(wrSheetHtml(d.report, d.me));
     if (d.me === 'reviewer' && S.wrr) { var c = S.wrr.list.filter(function (x) { return x.id === id; })[0]; if (c && c.status === 'NEW') { c.status = 'SEEN'; if (S.wrr.counts.NEW) S.wrr.counts.NEW--; wrrDraw(); if (S.home && S.home.inbox) { S.home.inbox.wr = S.wrr.counts.NEW; updateBadge(); } } }
   } catch (e) { handleErr(e); }
@@ -14978,7 +15377,7 @@ function wrSheetHtml(x, me) {
   var head = me === 'reviewer' ? '<div class="wr-who">' + miniAv(x) + '<div><b>' + esc(x.name) + '</b><div class="small muted">' + esc([x.position, x.site && x.team ? siteTxt(x.site) + ' · ' + x.team : x.team].filter(Boolean).join(' · ')) + '</div></div></div>' : '';
   return '<h3>' + icon('report', 'i-sm') + ' ' + esc(t('wr_t_' + x.type)) + '</h3><p class="sub">' + esc(wrPeriodLabel(x.type, x.period)) + ' · ' + stPill(x.status) + '</p>' + head +
     '<div class="small muted" style="margin:-4px 0 10px">' + esc(t('wr_sent_at', { d: relTime(x.at) })) + (x.editedAt ? ' · ' + esc(t('wr_edited')) : '') + (x.seenBy ? ' · ' + esc(t('wr_seen_by', { n: x.seenBy })) : '') + '</div>' +
-    sec('wr_f_done', x.done) + (x.issues ? '<div class="wr-sec help"><h4>' + icon('alert', 'i-sm') + ' ' + esc(t('wr_f_issues')) + '</h4><p>' + multiText(x.issues) + '</p></div>' : '') + sec('wr_f_plan', x.plan) +
+    sec('wr_f_done', x.done) + (x.issues ? '<div class="wr-sec help"><h4>' + icon('alert', 'i-sm') + ' ' + esc(t('wr_f_issues')) + '</h4><p>' + multiText(x.issues) + '</p></div>' : '') + sec('wr_f_plan', x.plan) + WF.html(x.files) +
     (x.thread.length ? '<h4 class="th-h">' + esc(t('wr_comments')) + '</h4><div class="thread">' + x.thread.map(threadItem).join('') + '</div>' : '') +
     (me === 'reviewer' ? replyBox('wr', x.status)
       : '<div class="reply-box"><label class="field"><span>' + esc(t('rp_reply')) + '</span><textarea class="input" id="rpX" rows="3" maxlength="1000" placeholder="' + esc(t('wr_answer_p')) + '"></textarea></label>' +
@@ -15306,7 +15705,7 @@ Object.assign(L.vi, {
   au_USER_ACCESS: "Đổi quyền của một người"
 });
 
-Object.assign(READ_ACTS, { wrMine: 1, wrList: 1, fbMine: 1, fbList: 1, myNotes: 1 });
+Object.assign(READ_ACTS, { wrUpload: 1, wrFile: 1, wrFilesMonths: 1, wrMine: 1, wrList: 1, fbMine: 1, fbList: 1, myNotes: 1 });
 
 Object.assign(L.en, {
   am_title: "Admin tools",
@@ -16205,7 +16604,7 @@ Object.assign(L.en, {
   hm_saved_upd: "A clearer location was saved for an Executive to confirm.",
   sd_HOME_AUTO: "Staff with no home location: the first check-in location is saved, then an Executive, HR or a Manager confirms it",
   hap_title: "Vibrate on PIN and Pattern", hap_sub: "A light tap for each number or dot. A wrong PIN or Pattern vibrates longer, 3 times",
-  hap_sub_ios: "A light tap for each PIN number, and more taps when it is wrong. iPhone needs iOS 18 or newer with System Haptics on. New iPhone versions don't let web apps vibrate while you draw a Pattern",
+  hap_sub_ios: "A light tap for each PIN number. iPhone needs iOS 18 or newer with System Haptics on. New iPhone versions don't let web apps vibrate while you draw a Pattern or when it is wrong: the screen turns red and shakes instead",
   nav_feedback_send: "Feedback", tl_fb_d: "Tell management about a problem or an idea",
   fb_title: "Feedback", fb_anon_t: "Your name isn't shown", fb_anon: "Your team, Team Lead and Manager see only the topic, the message and the day. They don't see your name or the time.",
   fb_left: "You can send {n} more this week (up to {m} a week).", fb_left_1: "You can send 1 more this week (up to {m} a week).", fb_left0: "You already sent {m} this week. You can send again next Monday.",
@@ -16272,7 +16671,7 @@ Object.assign(L.vi, {
   hm_saved_upd: "Đã lưu vị trí rõ hơn để Executive xác nhận.",
   sd_HOME_AUTO: "Nhân viên chưa có vị trí nhà: lưu vị trí lần chấm công đầu, rồi Executive, HR hoặc Manager xác nhận",
   hap_title: "Rung khi nhập PIN và Hình vẽ", hap_sub: "Rung nhẹ mỗi số hoặc mỗi điểm. Sai PIN hoặc Hình vẽ sẽ rung dài 3 lần",
-  hap_sub_ios: "Rung nhẹ mỗi số PIN, và rung nhiều lần khi sai. iPhone cần iOS 18 trở lên và bật Cảm ứng hệ thống. iPhone đời mới không cho ứng dụng web rung khi đang vẽ",
+  hap_sub_ios: "Rung nhẹ mỗi số PIN. iPhone cần iOS 18 trở lên và bật Cảm ứng hệ thống. iPhone đời mới không cho ứng dụng web rung khi đang vẽ hoặc khi nhập sai: màn hình sẽ hiện đỏ và lắc",
   nav_feedback_send: "Góp ý", tl_fb_d: "Báo vấn đề hoặc ý tưởng cho quản lý",
   fb_title: "Góp ý", fb_anon_t: "Không hiện tên bạn", fb_anon: "Nhóm, Team Lead và Manager chỉ thấy chủ đề, nội dung và ngày. Họ không thấy tên bạn hay giờ gửi.",
   fb_left: "Tuần này bạn còn gửi được {n} lần (tối đa {m} lần/tuần).", fb_left_1: "Tuần này bạn còn gửi được 1 lần (tối đa {m} lần/tuần).", fb_left0: "Tuần này bạn đã gửi {m} lần. Thứ Hai tới bạn gửi tiếp được.",
@@ -16305,6 +16704,48 @@ Object.assign(L.vi, {
   rd_done: "Đã xóa {n} lịch ca", rd_kept: "giữ số dư ngày nghỉ của {n} nhân viên",
   e_KEEP_RECENT: "Chỉ xóa được tháng đã qua", e_PAYROLL_OPEN: "Hãy chốt lương tháng đó trước",
   au_ROSTER_DELETE: "Đã xóa lịch ca cũ"
+});
+
+/* ---------- v4.11 texts ---------- */
+Object.assign(L.en, {
+  wf_title: "Photos and files", wf_add_photos: "Add photos", wf_add_files: "Add files",
+  wf_hint: "Up to {m} in one report. Files: PDF, Excel, Word, PowerPoint, CSV or text, up to {s} MB each. Photos are made smaller by themselves.",
+  wf_n: "{n} photos and files", wf_n_1: "1 photo or file", wf_get: "Download", wf_waiting: "Waiting", wf_retry: "Try again", wf_remove: "Remove {n}",
+  wf_wait: "Photos and files are still uploading. The report is sent right after that.", wf_fix: "One photo or file didn't upload. Try again or remove it.",
+  wf_too_many: "Up to {m} photos and files in one report", wf_too_big: "{n} is larger than {s} MB", wf_bad_type: "{n}: this file type isn't allowed",
+  wf_photo_bad: "This photo can't be read. Choose a JPG or PNG photo", wf_read_bad: "This file can't be read. Choose it again",
+  wf_gone: "Deleted by the System Admin to save space", wf_sa_hint: "Open a photo to delete it.",
+  wf_del: "Delete", wf_del_q: "Delete this from the server?", wf_del_txt: "The report text stays. This can't be undone.", wf_deleted_1: "Deleted",
+  wf_p_title: "Report photos and files", wf_p_sub: "Added by staff to their work reports.", wf_p_count: "{p} photos · {f} files · {s}", wf_p_none: "No photos or files in reports",
+  wf_p_cur_d: "Also delete the photos and files sent this month", wf_p_del: "Delete selected months", wf_p_del_q: "Delete {n} photos and files?", wf_p_del_q_1: "Delete 1 photo or file?",
+  wf_p_deleted: "{n} photos and files deleted ({s})", wf_p_deleted_1: "1 photo or file deleted ({s})",
+  wf_p_note: "The text of the reports stays. To delete only one, open the report. The backup keeps file names only, so download what you need first.",
+  sto_c_wf: "Report files", sto_wf_go: "Delete photos and files",
+  e_FILE_NOT_FOUND: "File not found", e_FILE_TOO_BIG: "This file is too large (up to 5 MB)", e_FILE_EMPTY: "This file is empty", e_FILE_BROKEN: "The file did not arrive completely. Add it again",
+  e_FILE_GONE: "A photo or file did not upload completely. Remove it and add it again", e_FILE_WAIT: "You added many files. Send the report, or try again in 10 minutes", e_FILE_DELETED: "The System Admin deleted this file to save space",
+  e_BAD_FILE_TYPE: "This file type isn't allowed", e_TOO_MANY_FILES: "Up to 10 photos and files in one report", e_STORAGE_FULL: "Storage is almost full, so files can't be added now. Tell the System Admin. You can still send the report without files",
+  e_USE_REPORTS: "Delete report photos and files inside the report, or in Settings → Photos & files",
+  au_WRFILE_DELETE: "Report file deleted", au_WRFILES_DELETE: "Report files deleted by month"
+});
+Object.assign(L.vi, {
+  wf_title: "Ảnh và tệp", wf_add_photos: "Thêm ảnh", wf_add_files: "Thêm tệp",
+  wf_hint: "Tối đa {m} mục trong một báo cáo. Tệp: PDF, Excel, Word, PowerPoint, CSV hoặc văn bản, mỗi tệp tối đa {s} MB. Ảnh được tự thu nhỏ.",
+  wf_n: "{n} ảnh và tệp", wf_get: "Tải xuống", wf_waiting: "Đang chờ", wf_retry: "Thử lại", wf_remove: "Bỏ {n}",
+  wf_wait: "Ảnh và tệp đang tải lên. Báo cáo sẽ được gửi ngay sau đó.", wf_fix: "Có ảnh hoặc tệp chưa tải lên được. Hãy thử lại hoặc bỏ đi.",
+  wf_too_many: "Tối đa {m} ảnh và tệp trong một báo cáo", wf_too_big: "{n} lớn hơn {s} MB", wf_bad_type: "{n}: loại tệp này không được phép",
+  wf_photo_bad: "Không đọc được ảnh này. Hãy chọn ảnh JPG hoặc PNG", wf_read_bad: "Không đọc được tệp này. Hãy chọn lại",
+  wf_gone: "System Admin đã xóa để tiết kiệm dung lượng", wf_sa_hint: "Mở ảnh để xóa.",
+  wf_del: "Xóa", wf_del_q: "Xóa mục này khỏi máy chủ?", wf_del_txt: "Nội dung báo cáo vẫn còn. Không thể hoàn tác.", wf_deleted_1: "Đã xóa",
+  wf_p_title: "Ảnh và tệp trong báo cáo", wf_p_sub: "Nhân viên đính kèm trong báo cáo công việc.", wf_p_count: "{p} ảnh · {f} tệp · {s}", wf_p_none: "Báo cáo chưa có ảnh hoặc tệp",
+  wf_p_cur_d: "Xóa cả ảnh và tệp gửi trong tháng này", wf_p_del: "Xóa các tháng đã chọn", wf_p_del_q: "Xóa {n} ảnh và tệp?",
+  wf_p_deleted: "Đã xóa {n} ảnh và tệp ({s})",
+  wf_p_note: "Nội dung báo cáo vẫn còn. Muốn xóa từng mục, hãy mở báo cáo. Bản sao lưu chỉ giữ tên tệp, nên hãy tải về trước những gì cần.",
+  sto_c_wf: "Tệp báo cáo", sto_wf_go: "Xóa ảnh và tệp",
+  e_FILE_NOT_FOUND: "Không tìm thấy tệp", e_FILE_TOO_BIG: "Tệp quá lớn (tối đa 5 MB)", e_FILE_EMPTY: "Tệp này trống", e_FILE_BROKEN: "Tệp chưa tới đầy đủ. Hãy thêm lại",
+  e_FILE_GONE: "Có ảnh hoặc tệp chưa tải lên xong. Hãy bỏ đi và thêm lại", e_FILE_WAIT: "Bạn đã thêm nhiều tệp. Hãy gửi báo cáo, hoặc thử lại sau 10 phút", e_FILE_DELETED: "System Admin đã xóa tệp này để tiết kiệm dung lượng",
+  e_BAD_FILE_TYPE: "Loại tệp này không được phép", e_TOO_MANY_FILES: "Tối đa 10 ảnh và tệp trong một báo cáo", e_STORAGE_FULL: "Bộ nhớ gần đầy nên chưa thể thêm tệp. Hãy báo System Admin. Bạn vẫn gửi được báo cáo không kèm tệp",
+  e_USE_REPORTS: "Xóa ảnh và tệp báo cáo trong báo cáo, hoặc ở Cài đặt → Ảnh và tệp",
+  au_WRFILE_DELETE: "Đã xóa tệp báo cáo", au_WRFILES_DELETE: "Đã xóa tệp báo cáo theo tháng"
 });
 
 /* ---------- v4.4: ការពារកុំឱ្យគេដាក់ App ក្នុង iframe គេហទំព័រផ្សេង (clickjacking) ---------- */
