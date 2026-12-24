@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-H1+0KDvT/yJVpOiNkk9gPzYmlj7sOy5raKij/1UTERQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zEZK374rZpnKtTrDHh9px6//xmpG7ZjqdGdE4Mkijy4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1330">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -546,7 +546,7 @@ table.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
 .uc-find.big .input{font-size:17px}
 .uc-res{margin-bottom:14px}
 .uc-all-bar{display:flex;justify-content:center;margin:4px 0 12px}
-.ci-list .ci-row{flex-wrap:wrap;row-gap:8px}
+.ci-list .ci-row{flex-wrap:wrap;row-gap:8px} .ci-list .ci-row>.grow{flex:1 1 180px}
 .ci-seg{flex:1 1 300px;display:flex;justify-content:stretch}
 .ci-seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;font-size:13.5px;white-space:nowrap}
 .ci-seg button.on{color:var(--ink);font-weight:600}
@@ -7507,7 +7507,7 @@ ACT.dtLogDel = async function (btn) {
 };
 ACT.dtAdd = function () {
   openSheet('<h3>' + esc(t('dt_add')) + '</h3><p class="sub">' + esc(t('dt_add_sub')) + '</p><form id="daF">' +
-    '<label class="field"><span>' + esc(t('name')) + '</span><select class="input" name="emp" required>' + S.staff.list.filter(function (e) { return e.status === 'Active'; }).map(function (e) { return '<option value="' + esc(e.id) + '" ' + (e.id === S.dt.emp ? 'selected' : '') + '>' + esc(e.name + ' (' + e.id + ')') + '</option>'; }).join('') + '</select></label>' +
+    '<label class="field"><span>' + esc(t('name')) + '</span><select class="input" name="emp" required>' + S.staff.list.filter(function (e) { return e.status === 'Active' && e.role !== 'SUPER_ADMIN'; }).map(function (e) { return '<option value="' + esc(e.id) + '" ' + (e.id === S.dt.emp ? 'selected' : '') + '>' + esc(e.name + ' (' + e.id + ')') + '</option>'; }).join('') + '</select></label>' +
     '<div class="grid2"><label class="field"><span>' + esc(t('date')) + '</span><input class="input" type="date" name="date" value="' + esc(today()) + '" max="' + esc(today()) + '"></label>' +
     '<label class="field"><span>' + esc(t('time')) + '</span><input class="input" type="time" name="time" value="' + esc(hm(now())) + '"></label></div>' +
     '<div class="grid2"><label class="field"><span>' + esc(t('action')) + '</span><select class="input" name="action"><option value="IN">' + esc(t('check_in')) + '</option><option value="OUT">' + esc(t('check_out')) + '</option></select></label>' +
@@ -7928,6 +7928,7 @@ var Mock = (function () {
         var ro = mk(e, sd, k, 'OUT', outT); ro.workMin = Math.round((outT - inT) / 60000);
       }
     });
+    delete state.ADMIN; logs = logs.filter(function (l) { return l.empId !== 'ADMIN'; }); // System Admin មិន Check-in
     var reqs = [], rq = function (e, type, from, to, status, extra) {
       var r = { reqId: 'R' + (reqs.length + 101), createdAt: new Date(Date.now() - (reqs.length + 1) * 3600000 * 5).toISOString(), empId: e, name: '', position: '', team: '', type: type, from: from, to: to,
         days: daysBetween(from, to), reason: '', status: status, level: 1, approverId: '', actedBy: '', actedAt: '', via: '', note: '', deleted: false };
@@ -7972,7 +7973,7 @@ var Mock = (function () {
       { id: 'N5', time: ago(0.3), empId: 'ADMIN', type: 'CHANGE', title: '✏️ Staff accounts: update user', body: 'Chan Sreyneang (HR Admin) · Trần Văn Minh · Team: Chat → Banking', link: '/admin/audit', read: false },
       { id: 'N6', time: ago(5), empId: 'SC01', type: 'REQ_NEW', title: '📩 New leave request', body: 'Lê Thị Hoa · Leave (1 day ahead) · 4 days', link: '/admin/requests', read: false },
       { id: 'N7', time: ago(28), empId: 'ADMIN', type: 'AUTO_CLOSED', title: '⚠️ Missed check-out', body: 'Ouk Dalin forgot to check out · closed by the system', link: '/admin/overview', read: true },
-      { id: 'N8', time: ago(0.5), empId: 'EX01', type: 'REQ_L2', title: '🔔 Request needs level 2 approval', body: 'Mao Sophea · 3 days · approved by Kim Vanna', link: '/admin/requests', read: false }
+      { id: 'N8', time: ago(0.5), empId: 'EX01', type: 'REQ_L2', title: '🔔 Request needs Executive approval', body: 'Mao Sophea · 3 days · approved by Kim Vanna', link: '/admin/requests', read: false }
     ];
     if (swAsk) notifs.push({ id: 'N9', time: ago(1.5), empId: 'OB01', type: 'SWAP_ASK', title: '🔁 Day-off swap request', body: 'Phan Rithy asks to swap with you · ' + swaps[0].days[0].date + ': ' + swaps[0].days[0].a + ' ↔ ' + swaps[0].days[0].b, link: '/leave/swap', read: false });
     notifs.push({ id: 'N10', time: ago(0.4), empId: 'SS01', type: 'SWAP_NEW', title: '🔁 New day-off swap to approve', body: 'Mao Sophea ↔ Phan Rithy', link: '/admin/requests/swap', read: false });
@@ -7984,7 +7985,7 @@ var Mock = (function () {
       { time: ago(9), actorId: 'HR01', actor: 'Chan Sreyneang', action: 'DATA_EDIT', target: 'L12', detail: 'OB01 ' + addDays(t0, -2) + ' · Time: 07:24:10 → 07:02:00 · Reason: phone was offline' },
       { time: ago(6), actorId: 'HR01', actor: 'Chan Sreyneang', action: 'USER_UNBIND', target: 'OC02', detail: 'Android · Chrome' },
       { time: ago(3), actorId: 'OB01', actor: 'Chea Bopha', action: 'LOGIN', target: 'OB01', detail: '' },
-      { time: ago(1), actorId: 'MG01', actor: 'Pich Sothea', action: 'REQUEST_APPROVED', target: 'R104', detail: 'OC01 ' + m + '-02→' + m + '-03 via App' }];
+      { time: ago(1), actorId: 'EX01', actor: 'Sok Dara', action: 'REQUEST_APPROVED', target: 'R106', detail: 'OC01 ' + m + '-02→' + m + '-03 via App' }];
     // v4.1: រាល់ Login និង Check-in/out ក៏នៅក្នុង Activity log ដែរ
     var cut = new Date(Date.now() - 3 * 86400000).toISOString();
     logs.forEach(function (l) {
@@ -8661,7 +8662,7 @@ var Mock = (function () {
       if (fin === 'APPROVED' || fin === 'REJECTED') notify(r.empId, fin === 'APPROVED' ? '🎉 Leave request approved' : '❌ Leave request rejected', rangeLabel(r.from, r.to) + (r.note ? ' · ' + r.note : ''), '/leave');
       var l2 = l2List();
       if (!l2.length) l2 = db.emps.filter(function (e) { return e.status === 'Active' && rules()[roleOf(e)] === 'ALL' && roleOf(e) !== 'SUPER_ADMIN'; });
-      if (fin === 'PENDING_L2') l2.forEach(function (e) { notify(e.id, '🔔 Request needs level 2 approval', r.name + ' · ' + daysTxtD(r, run), '/admin/requests', 'REQ_L2'); });
+      if (fin === 'PENDING_L2') l2.forEach(function (e) { notify(e.id, '🔔 Request needs Executive approval', r.name + ' · ' + daysTxtD(r, run), '/admin/requests', 'REQ_L2'); });
       audit(c, 'REQUEST_' + fin, r.reqId, r.empId);
       return { status: fin };
     },
@@ -10991,7 +10992,7 @@ L.en = {
   fs_done: "Welcome! The system is ready.",
   shift_changed_note: "Your roster says {r}. If you check in on the other shift, your team lead will see it.",
   shift_pick_hint: "No roster for today: tap the shift you are working.",
-  shift_locked: "Your shift comes from the roster. Ask your team lead to change it.",
+  shift_locked: "Your shift comes from the roster. Ask HR or an Executive to change it.",
   wait_in: "Checking you in…",
   wait_out: "Checking you out…",
   wait_photo: "Sending your photo and location",
@@ -11636,7 +11637,7 @@ L.vi = {
   fs_done: "Chào mừng! Hệ thống đã sẵn sàng.",
   shift_changed_note: "Lịch ca của bạn là {r}. Nếu chấm công ca khác, trưởng nhóm sẽ thấy.",
   shift_pick_hint: "Hôm nay không có lịch ca: hãy bấm ca bạn đang làm.",
-  shift_locked: "Ca làm theo lịch ca. Hãy nhờ trưởng nhóm đổi.",
+  shift_locked: "Ca làm theo lịch ca. Hãy nhờ HR hoặc Executive đổi.",
   wait_in: "Đang Check-in…",
   wait_out: "Đang Check-out…",
   wait_photo: "Đang gửi ảnh và vị trí",
@@ -11853,7 +11854,7 @@ Object.assign(L.en, {
   st_closed: "Closed",
   st_general: "General", st_general_d: "Company name, announcement, open or close the system",
   st_features: "Features", st_features_d: "Turn check-in, leave, swaps, photo and GPS on or off",
-  st_rules: "Rules", st_rules_d: "Late minutes, auto check-out, GPS distance, level 2 approval",
+  st_rules: "Rules", st_rules_d: "Late minutes, auto check-out, GPS distance, Executive approval",
   st_security: "Security & sign-in", st_security_d: "Phone-only check-in, phone lock, auto sign-out",
   st_notify: "Notifications", st_notify_d: "Telegram bot and phone notifications",
   st_approvals: "Who approves", st_approvals_d: "Approval levels for each role",
@@ -11877,7 +11878,7 @@ Object.assign(L.en, {
   rp_save: "Save permissions",
   rp_saved: "Permissions saved",
   rp_admin: "Admin area", rp_admin_d: "See the management menu",
-  rp_viewAll: "See all staff", rp_viewAll_d: "Everyone, not only their own team",
+  rp_viewAll: "See all staff", rp_viewAll_d: "Everyone, not only their own Site",
   rp_manageUsers: "Manage staff accounts", rp_manageUsers_d: "Add staff, edit details, reset passwords",
   rp_editRoster: "Edit the roster", rp_editRoster_d: "Plan shifts and days off",
   rp_reports: "Reports", rp_reports_d: "Open and export reports",
@@ -12210,7 +12211,7 @@ Object.assign(L.vi, {
   st_closed: "Đang đóng",
   st_general: "Chung", st_general_d: "Tên công ty, thông báo, mở hoặc đóng hệ thống",
   st_features: "Tính năng", st_features_d: "Bật hoặc tắt chấm công, nghỉ phép, đổi ngày, ảnh và GPS",
-  st_rules: "Quy định", st_rules_d: "Phút đi trễ, tự Check-out, khoảng cách GPS, duyệt cấp 2",
+  st_rules: "Quy định", st_rules_d: "Phút đi trễ, tự Check-out, khoảng cách GPS, Executive duyệt",
   st_security: "Bảo mật & đăng nhập", st_security_d: "Chấm công chỉ bằng điện thoại, khóa điện thoại, tự đăng xuất",
   st_notify: "Thông báo", st_notify_d: "Bot Telegram và thông báo trên điện thoại",
   st_approvals: "Ai duyệt", st_approvals_d: "Cấp duyệt cho từng vai trò",
@@ -12233,7 +12234,7 @@ Object.assign(L.vi, {
   rp_save: "Lưu quyền",
   rp_saved: "Đã lưu quyền",
   rp_admin: "Khu quản lý", rp_admin_d: "Thấy menu quản lý",
-  rp_viewAll: "Xem tất cả nhân viên", rp_viewAll_d: "Mọi người, không chỉ nhóm của mình",
+  rp_viewAll: "Xem tất cả nhân viên", rp_viewAll_d: "Mọi người, không chỉ Site của mình",
   rp_manageUsers: "Quản lý tài khoản", rp_manageUsers_d: "Thêm nhân viên, sửa thông tin, đặt lại mật khẩu",
   rp_editRoster: "Sửa lịch ca", rp_editRoster_d: "Xếp ca và ngày nghỉ",
   rp_reports: "Báo cáo", rp_reports_d: "Mở và xuất báo cáo",
@@ -13835,7 +13836,7 @@ Object.assign(L.en, {
   sr_info: "Sent automatically at {t} to {r}, in the app and on Telegram.",
   sr_info_off: "Automatic shift reports are off. Press Right now to see the current shift.",
   sr_change: "Change",
-  sr_mine: "You see your own section only.",
+  sr_mine: "You see your own Site only.",
   sr_none_today: "No shift report yet today. Reports are sent at {t}.",
   sr_none: "No shift reports were sent on this day.",
   sr_min: "{n} min",
@@ -13877,7 +13878,7 @@ Object.assign(L.en, {
   s_SHIFT_REPORT_TIMES: "Shift report times",
   sd_SHIFT_REPORT_TIMES: "24-hour times separated by commas, for example 08:30,20:30. Leave it empty to stop the reports.",
   s_SHIFT_REPORT_ROLES: "Shift report goes to",
-  sd_SHIFT_REPORT_ROLES: "Roles that see all staff get every section. Other roles get their own section only.",
+  sd_SHIFT_REPORT_ROLES: "Roles that see all staff get every section. Other roles get their own Site only.",
   s_SHIFT_REPORT_TELEGRAM: "Also send the shift report on Telegram",
   sd_SHIFT_REPORT_TELEGRAM: "Goes to people who linked Telegram, while Telegram is on.",
   au_ROSTER_SHOW: "Roster shown to staff",
@@ -13939,7 +13940,7 @@ Object.assign(L.vi, {
   sr_info: "Tự động gửi lúc {t} cho {r}, trong app và qua Telegram.",
   sr_info_off: "Báo cáo ca tự động đang tắt. Bấm Ngay bây giờ để xem ca hiện tại.",
   sr_change: "Thay đổi",
-  sr_mine: "Bạn chỉ xem được bộ phận của mình.",
+  sr_mine: "Bạn chỉ xem được Site của mình.",
   sr_none_today: "Hôm nay chưa có báo cáo ca. Báo cáo được gửi lúc {t}.",
   sr_none: "Không có báo cáo ca nào trong ngày này.",
   sr_min: "{n} phút",
@@ -13981,7 +13982,7 @@ Object.assign(L.vi, {
   s_SHIFT_REPORT_TIMES: "Giờ gửi báo cáo ca",
   sd_SHIFT_REPORT_TIMES: "Giờ 24h, cách nhau bằng dấu phẩy, ví dụ 08:30,20:30. Để trống để dừng báo cáo.",
   s_SHIFT_REPORT_ROLES: "Báo cáo ca gửi đến",
-  sd_SHIFT_REPORT_ROLES: "Vai trò xem được toàn bộ nhân viên nhận mọi bộ phận. Vai trò khác chỉ nhận bộ phận của mình.",
+  sd_SHIFT_REPORT_ROLES: "Vai trò xem được toàn bộ nhân viên nhận mọi bộ phận. Vai trò khác chỉ nhận Site của mình.",
   s_SHIFT_REPORT_TELEGRAM: "Gửi báo cáo ca qua Telegram",
   sd_SHIFT_REPORT_TELEGRAM: "Gửi cho người đã liên kết Telegram, khi Telegram đang bật.",
   au_ROSTER_SHOW: "Hiện lịch ca cho nhân viên",
