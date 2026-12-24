@@ -3,7 +3,7 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-L+9yvop8Jor0vB0xTylWtTX6I4VLkoaYPrw1/HTvip0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-H1+0KDvT/yJVpOiNkk9gPzYmlj7sOy5raKij/1UTERQ='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://go7-attendance.sinsophort010.workers.dev; media-src 'self' blob:; connect-src 'self' https://go7-attendance.sinsophort010.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A1330">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1120,6 +1120,7 @@ button.pd:hover{filter:brightness(1.08)}
 .bal-dot{width:5px;height:5px;border-radius:50%;background:var(--amber);display:inline-block;flex:none}
 .bal-now{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 14px}
 .bal-now div{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
+.bal-now.four{grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px} .bal-now.four div{padding:9px 4px}
 .bal-now b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
 .bal-now span{font-size:12px;color:var(--muted)}
 .bal-step{display:flex;align-items:center;gap:8px}
@@ -5742,7 +5743,7 @@ PAGES['/roster'] = { title: 'nav_team_roster', render: async function (el, rid) 
   var mode = S.trMode === 'att' ? 'att' : 'plan', m = S.trMonth || thisMonth();
   var swapBtn = S.home && S.home.flags.swapEnabled && S.home.flags.swapMe !== false ? '<button class="btn ghost" data-act="newSwap">' + icon('refresh') + esc(t('sw_new')) + '</button>' : '';
   el.innerHTML = '<div class="page-head"><h1>' + esc(t('nav_team_roster')) + '</h1><div class="tools">' + monthNav(m, 'trMonth') + swapBtn + Fs.btn() + '</div></div>' + Fs.hint() +
-    '<div class="ro-mode">' + segBtns([['plan', t('ro_plan')], ['att', t('ro_my_att')]], mode, 'trMode') + '<span class="small muted">' + esc(t(mode === 'att' ? 'tr_att_d' : 'tr_plan_d')) + '</span></div>' +
+    '<div class="ro-mode">' + segBtns([['plan', t('ro_plan')], ['att', t('ro_my_att')]], mode, 'trMode') + '<span class="small muted">' + esc(t(mode === 'att' ? 'tr_att_d' : can('viewAll') || can('viewTeam') ? 'ro_plan_d' : 'tr_plan_d')) + '</span></div>' +
     '<div id="trBody">' + skel(8) + '</div>';
   var ok = function (d) { return $('#trBody') && (S.trMode === 'att' ? 'att' : 'plan') === mode && d.month === (S.trMonth || thisMonth()); };
   if (mode === 'att') await swr('tra_' + m, 'rosterAttend', { month: m, mine: true }, rid, function (d) { if (ok(d)) drawMyAttend(d); });
@@ -5773,11 +5774,20 @@ function drawTeamRoster(d) {
     return (multi ? groupRow(r, d.rows[ri - 1], d.days) : '') + '<tr' + (r.me ? ' class="me"' : '') + '><td class="nm" title="' + esc(r.name) + '">' + esc(r.name) + (r.me ? ' <span class="pill info">' + esc(t('tr_me')) + '</span>' : '') + '<small>' + esc(r.position) + '</small></td>' + cells + '</tr>';
   }).join('');
   var asCards = RV.get('tr') === 'card';
-  box.innerHTML = note + '<div class="tr-head"><b>' + esc(place || t('tr_only_me')) + '</b><span class="small muted">' + esc(t('n_people', { n: d.rows.length })) + '</span>' +
+  box.innerHTML = note + myBalPanel(d) + '<div class="tr-head"><b>' + esc(place || t('tr_only_me')) + '</b><span class="small muted">' + esc(t('n_people', { n: d.rows.length })) + '</span>' +
     (d.hidden ? '<span class="pill warn" title="' + esc(t('ro_hidden_d2')) + '">' + icon('eyeoff', 'i-sm') + esc(t('ro_hidden')) + '</span>' : '') + '<span class="grow"></span>' + RV.seg('tr') + '</div>' +
     (asCards ? rcView('tr', { month: d.month, days: d.days, rows: d.rows, codeAt: get, multi: multi })
       : '<div class="tbl-wrap" id="trWrap"><table class="ro trv"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + shiftCountRows(d.rows, d.days, get) + '</tfoot></table></div>' + legendHtml(legendCodes(d.codes, usesExec(d.rows, d.days, get))));
   if (asCards) rcCenter('tr', false); else scrollToDay('#trWrap', todayD);
+}
+/** v4.10: Day off សល់ / ជំពាក់ របស់ខ្លួនឯង (Server ផ្ញើតែរបស់ម្ចាស់) · ខែធ្នូ៖ ប្រាប់ពីការកាត់ចុងឆ្នាំ */
+function myBalPanel(d) {
+  var me = d.rows.filter(function (r) { return r.me; })[0], b = me && me.bal;
+  if (!b || d.hidden) return '';
+  var tone = function (v) { return v > 0 ? 'ok-t' : v < 0 ? 'bad-t' : ''; }, box = function (v, txt, k) { return '<div><b class="' + (k || '') + '">' + v + '</b><span>' + esc(txt) + '</span></div>'; };
+  return '<section class="panel" id="myBal" style="margin-bottom:12px"><div class="panel-h"><h2>' + esc(t('mb_t')) + '</h2></div><div class="bal-now four">' +
+    box(signed(b.open), t('mb_in'), tone(b.open)) + box('+' + (+b.allow || 0), t('mb_allow')) + box(b.used ? '−' + b.used : '0', t('mb_used')) + box(signed(b.close), t(b.close < 0 ? 'mb_owed' : 'mb_left'), tone(b.close)) + '</div>' +
+    '<p class="small muted" style="margin:0">' + esc(t(b.after === 0 ? 'mb_dec' : 'mb_d')) + '</p></section>';
 }
 function drawMyAttend(d) {
   var box = $('#trBody');
@@ -7932,8 +7942,8 @@ var Mock = (function () {
     [3, 4, 5].forEach(function (i) { var x = addDays(t0, i); roster[x.slice(0, 7)].OB03[+x.slice(8, 10) - 1] = i === 5 ? '19' : '7'; });
     rq('OB03', 'LEAVE', addDays(t0, 4), addDays(t0, 4), 'PENDING', { reason: 'Đưa con đi khám bệnh' });
     rq('OC02', 'LEAVE', addDays(t0, 6), addDays(t0, 9), 'PENDING', { reason: 'Về quê dự đám cưới em gái' });
-    rq('OB04', 'URGENT', t0, addDays(t0, 2), 'PENDING_L2', { reason: 'Fever', level: 2, actedBy: '✅ Kim Vanna (SS01)', via: 'Telegram' });
-    rq('OC01', 'LEAVE', m + '-02', m + '-03', 'APPROVED', { reason: 'Family ceremony', actedBy: '✅ Long Sokha (SC01)', via: 'App' });
+    rq('OB04', 'URGENT', t0, addDays(t0, 2), 'PENDING_L2', { reason: 'Fever', level: 2, actedBy: '✅ Kim Vanna (SS01)', via: 'App' });
+    rq('OC01', 'LEAVE', m + '-02', m + '-03', 'APPROVED', { reason: 'Family ceremony', actedBy: '✅ Sok Dara (EX01)', via: 'App' });
     rq('OB01', 'LEAVE', addDays(t0, 12), addDays(t0, 12), 'REJECTED', { reason: 'Paperwork at a government office', actedBy: '❌ Kim Vanna (SS01)', via: 'App', note: 'We are short of staff that day, please pick another day' });
     var swaps = [], used = {}, byId = function (id) { return emps.filter(function (x) { return x.id === id; })[0]; };
     var mkSwap = function (a, b, status, reason, from) {
@@ -8843,7 +8853,13 @@ var Mock = (function () {
         return sameSection(me, e) && TEAM_POS.indexOf(e.position) !== -1;
       }).map(function (e) {
         var codes = r && r[e.id] ? r[e.id].slice(0, days) : []; while (codes.length < days) codes.push('');
-        return { name: e.name, position: e.position, team: e.team, site: e.site || '', me: e.id === me.id, codes: codes };
+        var o = { name: e.name, position: e.position, team: e.team, site: e.site || '', me: e.id === me.id, codes: codes };
+        if (o.me) { // v4.10: Day off សល់/ជំពាក់ = ឃើញតែរបស់ខ្លួនឯង (ដូច Server)
+          var al = +payRules().offPerMonth || 0, bi = demoBalIn(m, e.id, al), us = codes.filter(function (x) { return x === 'OFF'; }).length;
+          o.bal = { open: bi.open, src: bi.src, allow: al, used: us, close: bi.open + al - us };
+          if (resetRow(m)) o.bal.after = 0;
+        }
+        return o;
       });
       rows.sort(byPlace);
       return { month: m, days: days, exists: !!r, hidden: !!r && !pubShown(m), site: me.site || '', team: me.team || '', wide: wide, all: all, rows: rows, codes: CODES, colors: colors(), shifts: SH };
@@ -10487,6 +10503,9 @@ L.en = {
   tr_plan_d: "Your section's plan: who works which day and shift",
   tr_att_d: "Your real check-in and check-out compared with your shifts",
   tr_no_place: "Your Site or team is not set yet, so you only see your own row. Ask HR to set it.",
+  mb_t: "My day off", mb_in: "From last month", mb_allow: "This month", mb_used: "OFF in roster", mb_left: "Left at month end", mb_owed: "Owed at month end",
+  mb_d: "Only you see this. The balance moves to next month.",
+  mb_dec: "Only you see this. On 31 December, days owed are taken from your December salary, days left end without extra pay, and January starts at 0.",
   tr_only_me: "Only you",
   tr_me: "You",
   tr_morning: "Morning",
@@ -11290,6 +11309,9 @@ L.vi = {
   e_ROSTER_CHANGED: 'Lịch ca đã thay đổi sau khi gửi yêu cầu. Hãy từ chối và xin đổi lại', e_NOT_IN_ROSTER: 'Bạn hoặc đồng nghiệp chưa có trong lịch ca tháng đó',
   nav_team_roster: 'Lịch ca', ro_plan: 'Kế hoạch', ro_att: 'Chấm công', ro_plan_d: 'Ai làm ngày nào, ca nào', ro_att_d: 'Giờ vào/ra thực tế so với từng ca', ro_my_att: 'Chấm công của tôi',
   tr_plan_d: 'Kế hoạch của bộ phận bạn: ai làm ngày nào, ca nào', tr_att_d: 'Giờ vào/ra thực tế của bạn so với ca', tr_no_place: 'Site hoặc nhóm của bạn chưa được cài, nên bạn chỉ thấy dòng của mình. Hãy nhờ HR cài.',
+  mb_t: 'Ngày nghỉ của tôi', mb_in: 'Từ tháng trước', mb_allow: 'Tháng này', mb_used: 'OFF trong lịch', mb_left: 'Còn lại cuối tháng', mb_owed: 'Nợ cuối tháng',
+  mb_d: 'Chỉ bạn thấy phần này. Số dư chuyển sang tháng sau.',
+  mb_dec: 'Chỉ bạn thấy phần này. Ngày 31/12: ngày nợ trừ vào lương tháng 12, ngày còn lại hết hạn và không trả tiền, tháng 1 bắt đầu lại từ 0.',
   tr_only_me: 'Chỉ mình bạn', tr_me: 'Bạn', tr_morning: 'Ca sáng', tr_night: 'Ca đêm', site: 'Site', site_all: 'Mọi Site', site_none: 'Chưa có Site', site_hint: 'KH hoặc VN. Nhân viên xem lịch ca của Site và nhóm mình.', team_none: 'Chưa có nhóm',
   e_BAD_SITE: 'Site phải là KH hoặc VN', off_today_cs: 'Hôm nay là CS: đổi ca sau ca 12 tiếng. Không cần Check-in/Check-out. Có lương, không tính ngày nghỉ.',
   at_OK: 'Đúng giờ', at_LATE: 'Đi muộn', at_EARLY: 'Về sớm', at_LE: 'Muộn và về sớm', at_MISS: 'Không Check-out', at_ABS: 'Vắng mặt', at_NOTIN: 'Chưa Check-in', at_W: 'Đang làm', at_LV: 'Nghỉ phép', at_OFF: 'Ngày nghỉ',
